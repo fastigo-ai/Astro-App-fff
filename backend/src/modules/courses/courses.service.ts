@@ -85,24 +85,33 @@ export const coursesService = {
   },
 
   getCourseDetail(courseId: string, identity: RequestIdentity) {
-    const program = courseRepository.findById(courseId);
+    let program = courseRepository.findById(courseId);
+    if (!program) {
+      const norm = (courseId || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const all = courseRepository.findAll();
+      program = all.find((p) => {
+        const pNorm = (p.id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return pNorm === norm || pNorm.includes(norm) || norm.includes(pNorm);
+      }) || null;
+    }
     if (!program) {
       throw new AppError(`Course with ID ${courseId} not found`, 404, 'COURSE_NOT_FOUND');
     }
 
+    const resolvedCourseId = program.id;
     const entitlement = entitlementService.getUserEntitlement(identity.phone, identity.userId);
-    const rawLessons = courseLessonRepository.findByProgramId(courseId, false);
+    const rawLessons = courseLessonRepository.findByProgramId(resolvedCourseId, false);
     const userProgress = lessonProgressRepository.findByUser(
       identity.phone,
       identity.userId,
-      courseId
+      resolvedCourseId
     );
     const progressMap = new Map(userProgress.map((p) => [p.itemId, p]));
 
     const lessons = rawLessons.map((lesson) => {
       const isUnlocked = entitlementService.hasAccessToProgram(
         entitlement,
-        courseId,
+        resolvedCourseId,
         lesson.isFreePreview
       );
       return {
@@ -139,20 +148,20 @@ export const coursesService = {
 
     const liveClasses = liveClassRepository
       .findNonCancelled()
-      .filter((c) => c.programId === courseId)
+      .filter((c) => c.programId === resolvedCourseId)
       .map((c) =>
         normalizeLiveClass(c, {
           isRegistered: registeredSet.has(c.id),
-          isUnlocked: entitlementService.hasAccessToProgram(entitlement, courseId, c.isFreePreview),
+          isUnlocked: entitlementService.hasAccessToProgram(entitlement, resolvedCourseId, c.isFreePreview),
         })
       );
 
     const recordedClasses = recordedClassRepository
       .findPublished()
-      .filter((r) => r.programId === courseId)
+      .filter((r) => r.programId === resolvedCourseId)
       .map((r) =>
         normalizeRecordedClass(r, {
-          isUnlocked: entitlementService.hasAccessToProgram(entitlement, courseId, r.isFreePreview),
+          isUnlocked: entitlementService.hasAccessToProgram(entitlement, resolvedCourseId, r.isFreePreview),
           progress: progressMap.get(r.id) || null,
         })
       );
@@ -163,7 +172,7 @@ export const coursesService = {
 
     return {
       ...program,
-      isSubscribed: entitlementService.hasAccessToProgram(entitlement, courseId, false),
+      isSubscribed: entitlementService.hasAccessToProgram(entitlement, resolvedCourseId, false),
       curriculumModules: Array.from(moduleMap.values()),
       lessons,
       liveClasses,

@@ -56,6 +56,7 @@ export interface ICourseExperience {
   title: string;
   hindiTitle?: string;
   taglinePill: string;
+  themeColor?: string;
   timelineMode: 'pregnancy_months' | 'conception_phases' | 'infant_months' | 'consultations';
   timelineLabel: string;
   mentor: {
@@ -85,6 +86,10 @@ export interface ICourseExperience {
     duration: string;
     imageKey?: string;
   }>;
+  audioLibTitle?: string;
+  audioLibSubtitle?: string;
+  toolsTitle?: string;
+  toolPills?: string[];
   widgets: {
     showThoughtOfDay?: boolean;
     showLiveSessions?: boolean;
@@ -100,6 +105,7 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
     title: 'Garbh Sanskar',
     hindiTitle: 'गर्भ संस्कार',
     taglinePill: 'मैं से माँ तक की आनंदमयी यात्रा',
+    themeColor: '#BE123C',
     timelineMode: 'pregnancy_months',
     timelineLabel: 'Pregnancy Month',
     mentor: {
@@ -121,7 +127,7 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       sub: 'in Pregnancy',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Garbh Sanskar Demo Features',
+    featureReelTitle: 'Garbh Sanskar Daily Activities',
     reelItems: [
       { id: 1, title: '1. Jeevan Sutra (जीवन सूत्र)', subtitle: 'Daily morning inspiring life lessons & sacred positive thoughts for fetus development.', duration: '6:30 Mins (Vocal Guide)', imageKey: 'consultations' },
       { id: 2, title: '2. Garbh Music (432Hz Raagas)', subtitle: 'Scientifically tuned 432Hz Vedic classical soundwaves stimulating fetal brain neurons.', duration: '18:45 Mins (432Hz Audio)', imageKey: 'garbh_sanskar' },
@@ -129,10 +135,16 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       { id: 4, title: '4. Garbh Samvad (गर्भ संवाद)', subtitle: 'Soul-to-soul womb conversation scripts strengthening the mother-child emotional bond.', duration: '12:00 Mins (Guided Samvad)', imageKey: 'garbhdhaan_sanskar' },
       { id: 5, title: '5. Vedic Mantra Vrushti (मंत्र वृष्टि)', subtitle: 'Potent Vedic chanting creating an aura of serenity, protection and spiritual energy.', duration: '14:20 Mins (Sacred Chants)', imageKey: 'bal_sanskar' },
     ],
+    audioLibTitle: 'Vedic Audio Library',
+    audioLibSubtitle: '432Hz Raagas, Garbh Samvad, Vedic Mantras & Sleep Lullabies 🎵',
+    toolsTitle: 'Interactive Support Tools',
+    toolPills: ['🩺 Fetal Kick Counter', '🎮 Interactive Womb Game', '💧 Water Intake Tracker'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: true,
       showBrainupedia: true,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Art to Live Happy Life',
@@ -147,29 +159,30 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
   beej_sanskar: {
     title: 'Beej Sanskar',
     hindiTitle: 'बीज संस्कार',
-    taglinePill: 'पवित्र गर्भाधान हेतु बीज एवं शरीर शुद्धि',
+    taglinePill: 'बीज शुद्धि से श्रेष्ठ संतान का निर्माण',
+    themeColor: '#BE185D',
     timelineMode: 'conception_phases',
     timelineLabel: 'Conception Phase',
     mentor: {
       showBanner: true,
-      classTitle: 'Cellular & DNA Purification',
-      mentorName: 'Dr. Sunita & Vedic Team',
-      subtitle: 'Beej Sanskar Masterclass',
+      classTitle: 'Beej Shuddhi Protocol',
+      mentorName: 'Dr. Radhika Sen',
+      subtitle: 'Ayurvedic Fertility Masterclass',
       avatarKey: 'mentor_prof',
     },
     activityCard: {
       title: 'Beej Sanskar',
-      titleBig: 'Detox Rituals',
-      sub: 'for Couple Purity',
+      titleBig: 'Protocols',
+      sub: 'for Couples',
       imageKey: 'beej_sanskar',
     },
     importanceCard: {
       titleSmall: 'Importance of',
-      titleBig: 'PHASE {month}',
-      sub: 'in Beej Sanskar',
+      titleBig: 'PRECONCEPTION DETOX',
+      sub: 'in Natural Conception',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Beej Sanskar Demo Features',
+    featureReelTitle: 'Beej Sanskar Daily Activities',
     reelItems: [
       { id: 1, title: '1. Beej Shuddhi Vidhi', subtitle: 'Vedic body purification mantras and cellular detoxification routines for couples.', duration: '8:00 Mins (Daily Routine)', imageKey: 'beej_sanskar' },
       { id: 2, title: '2. Panchakarma Diet', subtitle: 'Ayurvedic sattvic nutritional diet plan enhancing ovum and sperm vitality.', duration: '12:15 Mins (Diet Guide)', imageKey: 'consultations' },
@@ -177,10 +190,16 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       { id: 4, title: '4. Beej Dhyan', subtitle: 'Conscious meditation to invite a noble, healthy, and highly elevated soul.', duration: '10:30 Mins (Meditation)', imageKey: 'garbhdhaan_sanskar' },
       { id: 5, title: '5. Vedic Mantra Jaap', subtitle: 'Vedic sacred chants to remove hereditary doshas and negative planetary impressions.', duration: '14:00 Mins (Sacred Chants)', imageKey: 'bal_sanskar' },
     ],
+    audioLibTitle: 'Beej Shuddhi Audio Library',
+    audioLibSubtitle: 'Fertility Mantras, 432Hz Ojas Raagas, Couple Dhyan & Sleep Chants 🎵',
+    toolsTitle: 'Couple Fertility & Detox Tools',
+    toolPills: ['🌱 Fertile Window Tracker', '🍵 Sattvic Detox Diet Tracker', '💧 Couple Hydration Log'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: true,
       showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Ayurvedic Couple Detox Protocol',
@@ -194,14 +213,15 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
   garbhdhaan_sanskar: {
     title: 'Garbhadhaan Sanskar',
     hindiTitle: 'गर्भाधान संस्कार',
-    taglinePill: 'दिव्य संतान के आगमन की पावन शुरुआत',
+    taglinePill: 'शुभ मुहूर्त एवं दिव्य आत्मा का आह्वान',
+    themeColor: '#3730A3',
     timelineMode: 'conception_phases',
-    timelineLabel: 'Pre-Conception Month',
+    timelineLabel: 'Planning Window',
     mentor: {
       showBanner: true,
-      classTitle: 'Sacred Conception & Muhurat',
-      mentorName: 'Prof. Vipin Joshi',
-      subtitle: 'Garbhadhaan Sanskar Class',
+      classTitle: 'Auspicious Muhurat & Conception',
+      mentorName: 'Acharya Shastri',
+      subtitle: 'Garbhadhaan Masterclass',
       avatarKey: 'mentor_prof',
     },
     activityCard: {
@@ -211,12 +231,12 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       imageKey: 'garbhdhaan_sanskar',
     },
     importanceCard: {
-      titleSmall: 'Significance of',
-      titleBig: 'MONTH {month}',
-      sub: 'in Baby Planning',
+      titleSmall: 'Importance of',
+      titleBig: 'AUSPICIOUS TIMING',
+      sub: 'in Planetary Alignment',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Garbhadhaan Demo Features',
+    featureReelTitle: 'Garbhadhaan Key Activities',
     reelItems: [
       { id: 1, title: '1. Rutu-Kaal Shuddhi', subtitle: 'Sacred timing and astrological favorable windows for blissful conception.', duration: '7:45 Mins (Vedic Guide)', imageKey: 'garbhdhaan_sanskar' },
       { id: 2, title: '2. Couple Mind Harmonization', subtitle: 'Harmonizing heart frequencies between mother and father before conception.', duration: '11:20 Mins (Audio Guide)', imageKey: 'consultations' },
@@ -224,10 +244,16 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       { id: 4, title: '4. Santan Gopal Jaap', subtitle: 'Daily rhythmic recitation of Shri Santan Gopal Stotram for divine blessings.', duration: '16:00 Mins (Sacred Chants)', imageKey: 'garbh_sanskar' },
       { id: 5, title: '5. Mental Serenity Sutra', subtitle: 'Stress-busting affirmations ensuring a tranquil home atmosphere.', duration: '8:30 Mins (Affirmations)', imageKey: 'bal_sanskar' },
     ],
+    audioLibTitle: 'Garbhadhaan Audio Sanctuary',
+    audioLibSubtitle: 'Santan Gopal Stotram, Mind Harmonization Soundscapes & Vedic Sutras 🎵',
+    toolsTitle: 'Auspicious Planning Tools',
+    toolPills: ['✨ Shubh Muhurat Calendar', '🧘 Couple Harmony Timer', '🌿 Ojas Nutrition Guide'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: true,
       showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Auspicious Muhurat Calculation',
@@ -240,13 +266,14 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
   bal_sanskar: {
     title: 'Bal Sanskar',
     hindiTitle: 'बाल संस्कार',
-    taglinePill: 'शिशु के प्रथम 2 वर्ष - मस्तिष्क और संस्कार की नींव',
+    taglinePill: '०-२ वर्ष शिशु संस्कार एवं मस्तिष्क विकास',
+    themeColor: '#0F766E',
     timelineMode: 'infant_months',
-    timelineLabel: 'Infant Age Month',
+    timelineLabel: 'Infant Milestone',
     mentor: {
       showBanner: true,
-      classTitle: '0-2 Yrs Brain Stimulation',
-      mentorName: 'Dr. Anita Rao & Team',
+      classTitle: 'Early Brain Stimulation (0-2 Yrs)',
+      mentorName: 'Dr. Ananya Roy',
       subtitle: 'Bal Sanskar Workshop',
       avatarKey: 'mentor_prof',
     },
@@ -257,23 +284,29 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       imageKey: 'bal_sanskar',
     },
     importanceCard: {
-      titleSmall: 'Milestones of',
-      titleBig: 'MONTH {month}',
-      sub: 'in Baby Development',
+      titleSmall: 'Importance of',
+      titleBig: 'FIRST 1000 DAYS',
+      sub: 'in Cognitive Growth',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Bal Sanskar Demo Features',
+    featureReelTitle: 'Bal Sanskar Daily Activities',
     reelItems: [
       { id: 1, title: '1. Suvarnaprashan Samskara', subtitle: 'Vedic golden drops ritual for boosting immunity, memory, and cognitive sharpness.', duration: '6:15 Mins (Health Ritual)', imageKey: 'bal_sanskar' },
-      { id: 2, title: '2. Shishu Lullabies (432Hz)', subtitle: 'Soothing Vedic lullabies and 432Hz sleep melodies for calm and peaceful sleep.', duration: '20:00 Mins (Lullaby Audio)', imageKey: 'garbh_sanskar' },
+      { id: 2, title: '2. Shishu Lullabies (432Hz)', subtitle: 'Soothing Vedic lullabies and 432Hz sleep melodies for calm and peaceful sleep.', duration: '20:00 Mins (Lullaby Audio)', imageKey: 'baby_cute' },
       { id: 3, title: '3. Sensory High-Contrast Cards', subtitle: 'High contrast black and white flashcards stimulating optic nerve development.', duration: '8:45 Mins (Visual Session)', imageKey: 'mentor_prof' },
       { id: 4, title: '4. Panchatantra Audio Tale', subtitle: 'Moral storytelling cultivating noble character and subconscious wisdom.', duration: '10:00 Mins (Audio Story)', imageKey: 'garbhdhaan_sanskar' },
       { id: 5, title: '5. Baby Motor Skills & Play', subtitle: 'Gentle physical exercises enhancing neck control and body coordination.', duration: '12:30 Mins (Activity Guide)', imageKey: 'consultations' },
     ],
+    audioLibTitle: 'Shishu Lullabies & Sanskar Audio',
+    audioLibSubtitle: 'Soothing 432Hz Lullabies, Panchatantra Tales & Sanskrit Shlokas 🎵',
+    toolsTitle: '0-2 Yrs Milestone Trackers',
+    toolPills: ['🚼 Motor Milestone Tracker', '🍼 Feed & Diaper Log', '🧠 High-Contrast Sensory Cards'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: true,
       showBrainupedia: true,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Daily 0-2 Years Brain Puzzles & Sensory Cards',
@@ -286,13 +319,14 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
   infant_care: {
     title: 'Infant Care',
     hindiTitle: 'शिशु देखभाल',
-    taglinePill: 'वैज्ञानिक और पारंपरिक नवजात शिशु देखभाल',
+    taglinePill: 'प्रसूता स्वास्थ्य एवं नवजात शिशु सुरक्षा',
+    themeColor: '#B45309',
     timelineMode: 'infant_months',
-    timelineLabel: 'Infant Care Month',
+    timelineLabel: 'Postpartum Week',
     mentor: {
       showBanner: true,
-      classTitle: 'Neonatal & Mother Wellness',
-      mentorName: 'Dr. Anita Rao (MD)',
+      classTitle: 'Postpartum Healing & Lactation',
+      mentorName: 'Sister Mary & Dr. Radhika',
       subtitle: 'Infant Wellness Guide',
       avatarKey: 'mentor_prof',
     },
@@ -303,23 +337,29 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       imageKey: 'infant_care',
     },
     importanceCard: {
-      titleSmall: 'Essentials of',
-      titleBig: 'MONTH {month}',
-      sub: 'in Baby Care',
+      titleSmall: 'Importance of',
+      titleBig: '40 DAYS REST (JAAPA)',
+      sub: 'in Mother Healing',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Infant Care Demo Features',
+    featureReelTitle: 'Infant Care Daily Activities',
     reelItems: [
       { id: 1, title: '1. Abhyanga Massage Guide', subtitle: 'Traditional warm sesame/almond oil massage strengthening baby bones and muscles.', duration: '12:00 Mins (Video Guide)', imageKey: 'infant_care' },
-      { id: 2, title: '2. Colic & Burp Relief', subtitle: 'Gentle tummy massage and upright holding methods relieving infant gas.', duration: '8:30 Mins (Doctor Tutorial)', imageKey: 'consultations' },
+      { id: 2, title: '2. Colic & Burp Relief', subtitle: 'Gentle tummy massage and upright holding methods relieving infant gas.', duration: '8:30 Mins (Doctor Tutorial)', imageKey: 'baby_cute' },
       { id: 3, title: '3. Baby Sleep Training', subtitle: 'Creating rhythmic circadian rhythms for uninterrupted infant night sleep.', duration: '14:00 Mins (Masterclass)', imageKey: 'mentor_prof' },
       { id: 4, title: '4. Postpartum Lactation Diet', subtitle: 'Nutrient-rich post-partum diet increasing milk flow and maternal strength.', duration: '10:15 Mins (Diet Routine)', imageKey: 'garbhdhaan_sanskar' },
       { id: 5, title: '5. Gentle Hygiene & Bath', subtitle: 'Natural herbal bath and diaper rash prevention tips from pediatricians.', duration: '7:50 Mins (Care Guide)', imageKey: 'garbh_sanskar' },
     ],
+    audioLibTitle: 'Postpartum & Infant Healing Audio',
+    audioLibSubtitle: 'Deep Maternal Recovery Chants, Calming Soundscapes & Sleep White Noise 🎵',
+    toolsTitle: 'Newborn Care & Recovery Tools',
+    toolPills: ['🤱 Lactation Timer', '💆 Abhyanga Massage Guide', '😴 Infant Wake Windows'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: false,
       showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Doctor-Guided Newborn First 100 Days Care',
@@ -332,13 +372,14 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
   consultations: {
     title: 'Bhavitavyam',
     hindiTitle: 'भवितव्यम् ज्योतिष',
-    taglinePill: 'जन्म कुंडली, नक्षत्र एवं दिव्य मार्गदर्शन',
+    taglinePill: 'विशेषज्ञ चिकित्सकों व आचार्यों से १-ऑन-१ परामर्श',
+    themeColor: '#6B21A8',
     timelineMode: 'consultations',
-    timelineLabel: 'Consultation Session',
+    timelineLabel: 'Care Session',
     mentor: {
       showBanner: true,
-      classTitle: 'Kundali & Nakshatra Guidance',
-      mentorName: 'Acharya Raman Shastri',
+      classTitle: 'Personalized Kundli & Consultation',
+      mentorName: 'Chief Astrologer & OB-GYN Team',
       subtitle: 'Vedic Astrology Consultation',
       avatarKey: 'mentor_prof',
     },
@@ -350,11 +391,11 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
     },
     importanceCard: {
       titleSmall: 'Importance of',
-      titleBig: 'SESSION {month}',
-      sub: 'in Vedic Guidance',
+      titleBig: 'JANMA KUNDLI',
+      sub: 'in Planetary Harmony',
       imageKey: 'baby_cute',
     },
-    featureReelTitle: 'Astrology Demo Features',
+    featureReelTitle: 'Astrology Demo Activities',
     reelItems: [
       { id: 1, title: '1. Janma Kundali Analysis', subtitle: 'In-depth analysis of child planetary positions and auspicious yogas.', duration: '25:00 Mins (Consultation)', imageKey: 'consultations' },
       { id: 2, title: '2. Nakshatra Sanskar', subtitle: 'Identifying primary birth constellation and protective gemstones / deities.', duration: '15:30 Mins (Guidance)', imageKey: 'garbhdhaan_sanskar' },
@@ -362,10 +403,16 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       { id: 4, title: '4. Ishta Devata Puja', subtitle: 'Establishing family guardian deity worship for lifetime protection.', duration: '12:45 Mins (Spiritual Puja)', imageKey: 'garbh_sanskar' },
       { id: 5, title: '5. Auspicious Naming Sanskar', subtitle: 'Auspicious first-letter syllable selection based on Nakshatra Charana.', duration: '10:00 Mins (Naming Guide)', imageKey: 'bal_sanskar' },
     ],
+    audioLibTitle: 'Navagraha & Vedic Chanting Library',
+    audioLibSubtitle: 'Graha Shanti Stotras, Navagraha Beej Mantras & Spiritual Meditation 🎵',
+    toolsTitle: 'Astrological Guidance Tools',
+    toolPills: ['🪐 Janma Kundali Chart', '📅 Shubh Muhurat Finder', '📞 1-on-1 Acharya Video Slot'],
     widgets: {
       showThoughtOfDay: true,
       showLiveSessions: true,
       showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
     },
     featuresSummaryList: [
       'Comprehensive Birth Chart (Janma Kundali)',
@@ -403,6 +450,7 @@ const resolveExperience = (
     ...base,
     title: serverCourse?.title || base.title,
     hindiTitle: serverCourse?.hindiTitle || base.hindiTitle,
+    themeColor: cfg.themeColor || base.themeColor || '#BE123C',
     taglinePill: cfg.taglinePill || (isHindi && base.hindiTitle ? base.hindiTitle : base.taglinePill),
     timelineMode: cfg.timelineMode || base.timelineMode,
     timelineLabel: cfg.timelineLabel || base.timelineLabel,
@@ -426,6 +474,10 @@ const resolveExperience = (
     },
     featureReelTitle: cfg.featureReelTitle || base.featureReelTitle,
     reelItems: (cfg.reelItems && Array.isArray(cfg.reelItems) && cfg.reelItems.length > 0) ? cfg.reelItems : base.reelItems,
+    audioLibTitle: cfg.audioLibTitle || base.audioLibTitle,
+    audioLibSubtitle: cfg.audioLibSubtitle || base.audioLibSubtitle,
+    toolsTitle: cfg.toolsTitle || base.toolsTitle,
+    toolPills: (cfg.toolPills && Array.isArray(cfg.toolPills) && cfg.toolPills.length > 0) ? cfg.toolPills : base.toolPills,
     widgets: {
       showThoughtOfDay: cfg.widgets?.showThoughtOfDay !== undefined ? cfg.widgets.showThoughtOfDay : (base.widgets?.showThoughtOfDay ?? true),
       showLiveSessions: cfg.widgets?.showLiveSessions !== undefined ? cfg.widgets.showLiveSessions : (base.widgets?.showLiveSessions ?? true),
@@ -630,9 +682,13 @@ export const CoursePreviewScreen = () => {
 
             <View style={styles.mentorRow}>
               <View style={styles.mentorTextCol}>
-                <Text style={styles.classSub}>{experience.mentor?.subtitle || 'Course Masterclass'}</Text>
+                <Text style={styles.classSub}>
+                  {(experience.mentor?.subtitle && !experience.mentor?.subtitle.startsWith('—')) 
+                    ? experience.mentor.subtitle 
+                    : `${experience.title} Masterclass`}
+                </Text>
                 <Text style={styles.classMain}>{experience.mentor?.classTitle || experience.title}</Text>
-                <Text style={styles.classBy}>— By {experience.mentor?.mentorName || 'Prof. Vipin Joshi'}. —</Text>
+                <Text style={styles.classBy}>— By {experience.mentor?.mentorName || 'Senior Faculty'} —</Text>
 
                 <TouchableOpacity 
                   style={styles.viewDetailsBtn}
@@ -730,49 +786,79 @@ export const CoursePreviewScreen = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Dynamic Demo Features Section (Numbered horizontal cards) */}
-        <View style={styles.demoFeaturesSection}>
-          <View style={styles.demoFeaturesHeaderPill}>
-            <Text style={styles.demoFeaturesHeaderText}>{experience.featureReelTitle}</Text>
+        {/* ======================================================== */}
+        {/* COURSE ACTIVITIES BOX (ALL ACTIVITIES IN CIRCLE VIEW)     */}
+        {/* (No left-to-right scroll: enclosed box with circular UI) */}
+        {/* ======================================================== */}
+        <View style={styles.activitiesBoxContainer}>
+          {/* Header Pill */}
+          <View style={[styles.activitiesBoxHeaderPill, { backgroundColor: experience.themeColor || '#4B5563' }]}>
+            <Sparkles size={12} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.activitiesBoxHeaderText}>{experience.featureReelTitle}</Text>
           </View>
 
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.demoCardsScroll}
-          >
-            {experience.reelItems.map((item, idx) => (
-              <TouchableOpacity 
-                key={item.id || idx}
-                style={styles.demoFeatureCard}
-                activeOpacity={0.88}
-                onPress={() => {
-                  setPreviewContent({
-                    id: item.id || (idx + 1),
-                    title: item.title,
-                    subtitle: item.subtitle,
-                    duration: item.duration,
-                  });
-                  setShowPreviewModal(true);
-                }}
-              >
-                <RNImage
-                  source={COURSE_ASSET_IMAGES[item.imageKey || 'garbh_sanskar'] || COURSE_ASSET_IMAGES.garbh_sanskar}
-                  style={styles.demoCardBg}
-                  resizeMode="cover"
-                />
-                <View style={styles.demoCardOverlay}>
-                  <Text style={styles.demoCardNumber}>{idx + 1}</Text>
-                  <View style={styles.demoCardPlayRow}>
-                    <Play size={12} color="#FFFFFF" fill="#FFFFFF" />
-                    <Text style={styles.demoCardTitle} numberOfLines={1}>
-                      {item.title.replace(/^\d+\.\s*/, '')}
-                    </Text>
+          <Text style={styles.activitiesBoxSubHint}>
+            {isHindi 
+              ? 'दैनिक क्रियाएं — किसी भी क्रिया पर टैप करके ऑडियो व विवरण देखें' 
+              : 'Key Course Activities — Tap any activity to preview guided audio & steps'}
+          </Text>
+
+          {/* Grid of Circular Activities */}
+          <View style={styles.activitiesCircleGrid}>
+            {experience.reelItems.map((item, idx) => {
+              const cleanTitle = item.title.replace(/^\d+\.\s*/, '');
+              const imageSource = COURSE_ASSET_IMAGES[item.imageKey || 'garbh_sanskar'] || COURSE_ASSET_IMAGES.garbh_sanskar;
+              return (
+                <TouchableOpacity 
+                  key={item.id || idx}
+                  style={styles.activityCircleItem}
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    setPreviewContent({
+                      id: item.id || (idx + 1),
+                      title: item.title,
+                      subtitle: item.subtitle,
+                      duration: item.duration,
+                    });
+                    setShowPreviewModal(true);
+                  }}
+                >
+                  {/* Outer circle with glow & border */}
+                  <View style={styles.activityCircleWrapper}>
+                    <RNImage
+                      source={imageSource}
+                      style={styles.activityCircleImage}
+                      resizeMode="cover"
+                    />
+                    
+                    {/* Number Badge at Top Left of Circle */}
+                    <View style={[styles.activityNumberBadge, { backgroundColor: experience.themeColor || '#E11D48' }]}>
+                      <Text style={styles.activityNumberBadgeText}>{idx + 1}</Text>
+                    </View>
+
+                    {/* Small Play Badge at Bottom Right of Circle */}
+                    <View style={styles.activityPlayBadge}>
+                      <Play size={8} color="#FFFFFF" fill="#FFFFFF" />
+                    </View>
                   </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+
+                  {/* Activity Name / Title */}
+                  <Text style={styles.activityCircleName} numberOfLines={2}>
+                    {cleanTitle}
+                  </Text>
+
+                  {/* Duration Tag */}
+                  {item.duration ? (
+                    <View style={styles.activityDurationPill}>
+                      <Text style={styles.activityDurationText} numberOfLines={1}>
+                        {item.duration.split(' ')[0]}
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* Thought of the Day Card (Conditional) */}
@@ -823,10 +909,10 @@ export const CoursePreviewScreen = () => {
             onPress={() => {
               setPreviewContent({
                 id: 99,
-                title: isHindi ? 'वैदिक ऑडियो लाइब्रेरी (432Hz राग)' : 'Vedic Audio Library (432Hz Raagas)',
-                subtitle: isHindi 
+                title: isHindi ? `${experience.title} ऑडियो लाइब्रेरी` : (experience.audioLibTitle || 'Vedic Audio Library'),
+                subtitle: experience.audioLibSubtitle || (isHindi 
                   ? 'दैनिक श्लोक, गर्भ संवाद, 432Hz ध्यान संगीत एवं शांत निद्रा राग' 
-                  : 'Daily Shlokas, Soulful Garbh Samvad, 432Hz Vedic Soundwaves & Peaceful Sleep Lullabies',
+                  : 'Daily Shlokas, Soulful Garbh Samvad, 432Hz Vedic Soundwaves & Peaceful Sleep Lullabies'),
                 duration: 'Unlimited Access',
               });
               setShowPreviewModal(true);
@@ -838,13 +924,13 @@ export const CoursePreviewScreen = () => {
               </View>
               <View style={styles.audioTextCol}>
                 <View style={styles.audioTitleRow}>
-                  <Text style={styles.audioLibraryTitle}>Vedic Audio Library</Text>
+                  <Text style={styles.audioLibraryTitle}>{experience.audioLibTitle || 'Vedic Audio Library'}</Text>
                   <View style={styles.audioBadge}>
                     <Text style={styles.audioBadgeText}>INCLUDED</Text>
                   </View>
                 </View>
                 <Text style={styles.audioLibrarySub}>
-                  432Hz Raagas, Garbh Samvad, Vedic Mantras & Sleep Lullabies 🎵
+                  {experience.audioLibSubtitle || '432Hz Raagas, Garbh Samvad, Vedic Mantras & Sleep Lullabies 🎵'}
                 </Text>
               </View>
             </View>
@@ -865,7 +951,7 @@ export const CoursePreviewScreen = () => {
           </TouchableOpacity>
         )}
 
-        {/* Interactive Support Tools (Kick Counter, Womb Game, Water Tracker) */}
+        {/* Interactive Support Tools (Contextual to Course) */}
         {experience.widgets?.showTools !== false && (
           <View style={styles.toolsSupportCard}>
             <View style={styles.toolsHeaderRow}>
@@ -873,20 +959,20 @@ export const CoursePreviewScreen = () => {
                 <Sparkles size={18} color="#059669" />
               </View>
               <View>
-                <Text style={styles.toolsTitle}>Interactive Support Tools</Text>
+                <Text style={styles.toolsTitle}>{experience.toolsTitle || 'Interactive Support Tools'}</Text>
                 <Text style={styles.toolsSub}>Included with your program</Text>
               </View>
             </View>
             <View style={styles.toolsPillRow}>
-              <View style={styles.toolPill}>
-                <Text style={styles.toolPillText}>🩺 Fetal Kick Counter</Text>
-              </View>
-              <View style={styles.toolPill}>
-                <Text style={styles.toolPillText}>🎮 Interactive Womb Game</Text>
-              </View>
-              <View style={styles.toolPill}>
-                <Text style={styles.toolPillText}>💧 Water Intake Tracker</Text>
-              </View>
+              {(experience.toolPills && experience.toolPills.length > 0 ? experience.toolPills : [
+                '🩺 Fetal Kick Counter',
+                '🎮 Interactive Womb Game',
+                '💧 Water Intake Tracker',
+              ]).map((pill, pIdx) => (
+                <View key={pIdx} style={styles.toolPill}>
+                  <Text style={styles.toolPillText}>{pill}</Text>
+                </View>
+              ))}
             </View>
           </View>
         )}
@@ -1586,67 +1672,141 @@ const styles = StyleSheet.create({
     width: 60,
     height: 70,
   },
-  // Demo Features Section
-  demoFeaturesSection: {
+  // Course Activities Box (Enclosed container with all activities in circle view)
+  activitiesBoxContainer: {
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderStyle: 'dashed',
-    borderRadius: 16,
-    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#F1F5F9',
+    paddingTop: 14,
+    paddingBottom: 14,
+    paddingHorizontal: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  demoFeaturesHeaderPill: {
+  activitiesBoxHeaderPill: {
     alignSelf: 'center',
-    backgroundColor: '#4B5563',
-    paddingHorizontal: 16,
-    paddingVertical: 5,
-    borderRadius: 14,
-    marginBottom: 12,
-  },
-  demoFeaturesHeaderText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  demoCardsScroll: {
-    gap: 10,
-  },
-  demoFeatureCard: {
-    width: 105,
-    height: 125,
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  demoCardBg: {
-    width: '100%',
-    height: '100%',
-  },
-  demoCardOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-  },
-  demoCardNumber: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    lineHeight: 24,
-  },
-  demoCardPlayRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 5.5,
+    borderRadius: 14,
+    marginBottom: 5,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
   },
-  demoCardTitle: {
+  activitiesBoxHeaderText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  activitiesBoxSubHint: {
+    fontSize: 10.5,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 14,
+    fontWeight: '500',
+  },
+  activitiesCircleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  activityCircleItem: {
+    width: 96,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  activityCircleWrapper: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    position: 'relative',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 5,
+    elevation: 4,
+  },
+  activityCircleImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 33,
+  },
+  activityNumberBadge: {
+    position: 'absolute',
+    top: -4,
+    left: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#BE123C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  activityNumberBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  activityPlayBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  activityCircleName: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#1E293B',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 14,
+    height: 28,
+  },
+  activityDurationPill: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginTop: 3,
+  },
+  activityDurationText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#64748B',
   },
   // Thought of the day
   thoughtCard: {
