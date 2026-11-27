@@ -21,6 +21,8 @@ import {
   Stethoscope,
   Phone,
   Clock,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
@@ -43,6 +45,7 @@ const MONTH_NAMES = [
 export default function UsersManagementPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [stageFilter, setStageFilter] = useState('all');
   const [birthMonthFilter, setBirthMonthFilter] = useState('all');
@@ -60,12 +63,14 @@ export default function UsersManagementPage() {
   const loadUsers = async () => {
     try {
       setLoading(true);
+      setError(null);
       const res = await api.getUsers();
-      if (res.success && res.data) {
+      if (res && res.data) {
         setUsers(res.data);
       }
     } catch (err: any) {
-      console.error(err);
+      console.error('[loadUsers error]:', err);
+      setError(err.message || 'Failed to load users from backend. Please re-login or check connection.');
     } finally {
       setLoading(false);
     }
@@ -245,9 +250,20 @@ export default function UsersManagementPage() {
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium pt-2 border-t border-slate-100">
-            <div>
-              Showing <span className="font-bold text-purple-700">{filtered.length}</span> of{' '}
-              <span className="font-bold text-slate-800">{users.length}</span> verified accounts
+            <div className="flex items-center space-x-3">
+              <div>
+                Showing <span className="font-bold text-purple-700">{filtered.length}</span> of{' '}
+                <span className="font-bold text-slate-800">{users.length}</span> verified accounts
+              </div>
+              <button
+                onClick={loadUsers}
+                disabled={loading}
+                className="inline-flex items-center space-x-1 text-slate-500 hover:text-purple-700 font-semibold transition"
+                title="Refresh user data"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-purple-600' : ''}`} />
+                <span>Refresh</span>
+              </button>
             </div>
             {(searchTerm || stageFilter !== 'all' || birthMonthFilter !== 'all' || subFilter !== 'all') && (
               <button
@@ -264,6 +280,33 @@ export default function UsersManagementPage() {
             )}
           </div>
         </div>
+
+        {/* Error Alert Banner */}
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between text-xs shadow-xs">
+            <div className="flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={loadUsers}
+                className="px-3 py-1.5 rounded-xl font-bold bg-rose-600 text-white hover:bg-rose-700 transition"
+              >
+                Retry
+              </button>
+              <button
+                onClick={() => {
+                  api.clearAuth();
+                  window.location.href = '/login';
+                }}
+                className="px-3 py-1.5 rounded-xl font-semibold bg-white text-rose-700 border border-rose-300 hover:bg-rose-100 transition"
+              >
+                Re-login
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Users Table */}
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">

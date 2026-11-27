@@ -21,9 +21,23 @@ class ApiClient {
     }
   }
 
+  private getRefreshToken(): string | null {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('astrobaby_admin_refresh_token');
+    }
+    return null;
+  }
+
+  private setRefreshToken(token: string) {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('astrobaby_admin_refresh_token', token);
+    }
+  }
+
   public clearAuth() {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('astrobaby_admin_token');
+      localStorage.removeItem('astrobaby_admin_refresh_token');
       localStorage.removeItem('astrobaby_admin_user');
     }
   }
@@ -47,6 +61,8 @@ class ApiClient {
       localStorage.setItem('astrobaby_admin_user', JSON.stringify(user));
     }
   }
+
+  private isRefreshing = false;
 
   private async request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
@@ -74,6 +90,37 @@ class ApiClient {
       const json = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        // If unauthorized and we have a refresh token, try refreshing
+        if (response.status === 401 && !this.isRefreshing && endpoint !== '/auth/refresh-token' && endpoint !== '/auth/verify-otp') {
+          const refreshToken = this.getRefreshToken();
+          if (refreshToken) {
+            try {
+              this.isRefreshing = true;
+              const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refreshToken }),
+              });
+              const refreshJson = await refreshRes.json();
+              if (refreshRes.ok && refreshJson?.data?.accessToken) {
+                this.setToken(refreshJson.data.accessToken);
+                this.isRefreshing = false;
+                // Retry original request with fresh token
+                return this.request<T>(endpoint, options);
+              }
+            } catch (e) {
+              console.warn('[API Auth] Refresh token attempt failed:', e);
+            } finally {
+              this.isRefreshing = false;
+            }
+          }
+
+          // If refresh failed or unavailable, clear stale token so user re-authenticates cleanly
+          if (typeof window !== 'undefined') {
+            this.clearAuth();
+          }
+        }
+
         throw new Error(json.error || json.message || `Request failed with status ${response.status}`);
       }
 
@@ -109,6 +156,9 @@ class ApiClient {
 
     if (res?.data?.accessToken) {
       this.setToken(res.data.accessToken);
+      if (res.data.refreshToken) {
+        this.setRefreshToken(res.data.refreshToken);
+      }
       this.setStoredUser(res.data.user);
     }
     return res;

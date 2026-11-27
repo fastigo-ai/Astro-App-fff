@@ -66,7 +66,8 @@ export const authService = {
       role: currentRole,
     };
 
-    const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' });
+    const expiresIn = currentRole === 'admin' || currentRole === 'super_admin' ? '7d' : '24h';
+    const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn });
     const refreshToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '30d' });
 
     return {
