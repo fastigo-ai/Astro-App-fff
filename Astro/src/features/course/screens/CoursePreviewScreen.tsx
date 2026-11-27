@@ -123,7 +123,7 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
     },
     importanceCard: {
       titleSmall: 'Importance of',
-      titleBig: 'MONTH {month}',
+      titleBig: '{month} MONTH',
       sub: 'in Pregnancy',
       imageKey: 'baby_cute',
     },
@@ -489,6 +489,333 @@ const resolveExperience = (
   };
 };
 
+const MONTH_WORD_MAP: Record<number, string> = {
+  1: 'FIRST',
+  2: 'SECOND',
+  3: 'THIRD',
+  4: 'FOURTH',
+  5: 'FIFTH',
+  6: 'SIXTH',
+  7: 'SEVENTH',
+  8: 'EIGHTH',
+  9: 'NINTH',
+};
+
+export interface IImportanceDetail {
+  stageTitle: string;
+  milestoneBadge: string;
+  overview: string;
+  developmentPoints: {
+    title: string;
+    description: string;
+  }[];
+  motherChanges: string[];
+  vedicGuidance: {
+    mantraOrRaag: string;
+    dietTip: string;
+    lifestyleTip: string;
+  };
+}
+
+const GARBH_SANSKAR_MONTH_DETAILS: Record<number, IImportanceDetail> = {
+  1: {
+    stageTitle: '1st Month: Sacred Implantation & Genesis',
+    milestoneBadge: 'Month 1 • Sacred Genesis',
+    overview: 'The fertilized blastocyst implants deep into the nourishing uterine wall. The neural tube, spinal column, and primitive cardiovascular heartbeat begin taking shape.',
+    developmentPoints: [
+      { title: 'Neural Tube Closure', description: 'The foundation of baby’s central nervous system, brain, and spinal column begins closing around day 28.' },
+      { title: 'Microscopic Heartbeat', description: 'The primitive heart tube begins faint rhythmic pulsations by the 3rd to 4th week.' },
+      { title: 'Amniotic Shield', description: 'A protective fluid cushioning sac envelopes the embryo for gentle thermal safety and security.' },
+    ],
+    motherChanges: [
+      'Missed menstrual cycle and subtle pelvic warmth',
+      'Heightened sense of smell and mild tender sensations',
+      'Elevated natural progesterone maintaining restorative rest',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Gayatri Mantra & Punsavan Sankalpa',
+      dietTip: 'Warm A2 cow milk with cardamom, soaked almonds, and fresh sweet seasonal fruits',
+      lifestyleTip: 'Maintain mental tranquility, avoid strenuous physical strain, and nurture calm, loving thoughts',
+    },
+  },
+  2: {
+    stageTitle: '2nd Month: Vital Organogenesis & Heartbeat (Free Demo)',
+    milestoneBadge: 'Month 2 • Free Demo Month',
+    overview: 'Vital organs (4-chambered heart, brain hemispheres, liver, and kidneys) rapidly develop. Tiny limb paddles sprout fingers and toes with a strong heartbeat around 150 bpm.',
+    developmentPoints: [
+      { title: 'Limb Buds & Facial Contours', description: 'Arm and leg paddles blossom into tiny hands, feet, visible ears, and tip of the nose.' },
+      { title: 'Vigorous Heartbeat (150-160 BPM)', description: 'The 4-chambered heart pumps embryonic blood rhythmically throughout the tiny body.' },
+      { title: 'Brain Synapse Explosion', description: 'Cerebral hemispheres divide; thousands of neural pathways form every minute.' },
+    ],
+    motherChanges: [
+      'Morning nausea and shifts in digestive appetite',
+      'Increased blood volume causing mild fatigue and natural desire to rest',
+      'Heightened emotional sensitivity and motherly nesting feelings',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Raag Bhairav & Garbh Samvad (Soulful Mother-Baby Heart Dialogue)',
+      dietTip: 'Cooling tender coconut water, desi cow ghee in warm milk, and sweet pomegranate',
+      lifestyleTip: 'Practice 15 minutes of calm deep breathing and listen to soothing 432Hz strings',
+    },
+  },
+  3: {
+    stageTitle: '3rd Month: Reflexes, Movement & Sensory Genesis',
+    milestoneBadge: 'Month 3 • Completing 1st Trimester',
+    overview: 'The embryo officially transitions into a fetus. Vocal cords, fingernails, and tiny reflexive muscles allow baby to curl toes and make subtle movements.',
+    developmentPoints: [
+      { title: 'Reflexive Motions & Swallowing', description: 'Baby can curl tiny toes, clench fists, and practice subtle amniotic swallowing motions.' },
+      { title: 'Facial Contours Defined', description: 'Eyes move into front position, eyelids form, and tiny ear canals take structural shape.' },
+      { title: 'Endocrine System Maturation', description: 'Thyroid, pancreas, and liver begin producing embryonic enzymes and blood cells.' },
+    ],
+    motherChanges: [
+      'Early pregnancy nausea begins to ease and appetite stabilizes',
+      'Uterus expands to the size of a grapefruit, softening pelvic joints',
+      'Skin glows with increased microcirculation and hormonal balance',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Raag Yaman & Shri Vishnu Sahasranama Stotram',
+      dietTip: 'Iron-rich organic raisins, pomegranate juice, and wholesome seasonal pulses',
+      lifestyleTip: 'Introduce gentle morning sun exposure and affirmative gratitude meditations',
+    },
+  },
+  4: {
+    stageTitle: '4th Month: Senses Awaken (Douhrida Phase)',
+    milestoneBadge: 'Month 4 • Golden 2nd Trimester',
+    overview: 'Ayurveda calls Month 4 the Douhrida (two-hearted) stage. Mother feels baby’s subconscious desires. Baby’s taste buds, fingerprints, and hearing reflexes awaken.',
+    developmentPoints: [
+      { title: 'Douhrida (Two-Hearted Consciousness)', description: 'Mother and child share psychic impulses; fulfilling sattvic desires instills virtue.' },
+      { title: 'Sensory Taste Buds & Fingerprints', description: 'Baby tastes subtle flavors in amniotic fluid; permanent unique fingerprints form.' },
+      { title: 'Auditory Structure Hardening', description: 'Cochlear bones begin solidifying to transmit mother’s resonant heartbeat and voice.' },
+    ],
+    motherChanges: [
+      'Energy surge returns with second trimester vibrancy',
+      'Cute, round baby bump begins showing gracefully',
+      'Wholesome cravings for distinct nourishing flavors and colors',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Santan Gopal Stotram & Raag Kafi',
+      dietTip: 'Cooked red rice, fresh homemade butter, sweet figs, and seasonal fruits',
+      lifestyleTip: 'Read inspiring biographies of noble leaders and recite shlokas aloud to baby',
+    },
+  },
+  5: {
+    stageTitle: '5th Month: Mind (Manas) Awakens & The First Kicks',
+    milestoneBadge: 'Month 5 • Mind Activation',
+    overview: 'Ancient Ayurvedic texts declare that in Month 5, the Mind (Manas) of the baby awakens. Mother feels magical first flutter kicks (Quickening) as baby moves actively.',
+    developmentPoints: [
+      { title: 'Manas (Conscious Mind) Activation', description: 'The subtle mental plane begins absorbing maternal feelings, moods, and musical tones.' },
+      { title: 'First Flutter Kicks (Quickening)', description: 'Distinct turns, kicks, and playful acrobatics are felt against the mother’s belly.' },
+      { title: 'Vernix Caseosa Shield', description: 'A nourishing white natural barrier protects baby’s skin within the amniotic fluid.' },
+    ],
+    motherChanges: [
+      'Joyous sensation of baby fluttering and moving',
+      'Abdominal muscles stretch; mild lower back relaxation needed',
+      'Calm, happy maternal glow as pregnancy reaches midway mark',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Gayatri Mantra & Raag Todi',
+      dietTip: 'Pure cow milk with saffron, soaked walnuts, and ghee-infused whole grains',
+      lifestyleTip: 'Father-mother interactive belly touch talks (Samvad) and solving creative puzzles',
+    },
+  },
+  6: {
+    stageTitle: '6th Month: Intellect (Buddhi) & Auditory Sharpness',
+    milestoneBadge: 'Month 6 • Intellect Activation',
+    overview: 'Ayurveda notes that Intellect (Buddhi) sharpens in Month 6. Baby hears distinct external speech, recognizes mother’s voice, and opens delicate eyelids.',
+    developmentPoints: [
+      { title: 'Buddhi (Intellect) Neural Networks', description: 'Cognitive brain cells proliferate rapidly; baby forms auditory memory circuits.' },
+      { title: 'Auditory Sensitivity & Response', description: 'Baby startles at sudden loud noises and relaxes noticeably to peaceful Vedic music.' },
+      { title: 'Eyelashes & Grasping Power', description: 'Eyelashes and eyebrows form; baby grasps the umbilical cord with strong grip strength.' },
+    ],
+    motherChanges: [
+      'Baby movement develops regular daily waking and sleeping cycles',
+      'Increased nutritional and hydration requirements',
+      'Belly expands comfortably upward toward lower ribs',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Saraswati Stotram & Raag Malkauns',
+      dietTip: 'Plentiful hydration, tender gourds, green vegetables, and protein-packed dal',
+      lifestyleTip: 'Engage in classical 432Hz listening sessions and read timeless moral stories',
+    },
+  },
+  7: {
+    stageTitle: '7th Month: Senses Complete & Simantonayana Sanskar',
+    milestoneBadge: 'Month 7 • 3rd Trimester',
+    overview: 'All physical organs and sensory faculties are fully differentiated. Celebrated with Simantonayana Sanskar to provide serene mental bliss to both mother and child.',
+    developmentPoints: [
+      { title: 'Visual Light Sensitivity', description: 'Baby turns eyes towards warm light shining across mother’s abdomen.' },
+      { title: 'Dream & REM Sleep Cycles', description: 'Brainwave recordings show REM sleep patterns indicating active dream states.' },
+      { title: 'Cerebral Cortex Convolution', description: 'Smooth brain surface develops its characteristic grooves for advanced memory.' },
+    ],
+    motherChanges: [
+      'Baby grows significantly, taking up more abdominal space',
+      'Mild shortness of breath when walking up stairs as diaphragm elevates',
+      'Nesting instincts and desire for emotional reassurance and family warmth',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Simantonayana Mantras & Raag Bageshri',
+      dietTip: 'Desi ghee with sweet dates, nutrient-rich kheer, and fresh leafy greens',
+      lifestyleTip: 'Adorn living space with soothing scents, flowers, and gentle Yognidra meditation',
+    },
+  },
+  8: {
+    stageTitle: '8th Month: Ojas Stability & Antibody Transfer',
+    milestoneBadge: 'Month 8 • Ojas Stability',
+    overview: 'Vedic science explains that Ojas (vital cosmic immunity) oscillates between mother and baby in Month 8. Massive maternal antibody transfer gives baby lifelong resistance.',
+    developmentPoints: [
+      { title: 'Ojas Circulation & Vitality', description: 'Cosmic vitality stabilizes between maternal aura and fetal biofield.' },
+      { title: 'Subcutaneous Fat Layer', description: 'Baby gains 200-250 grams per week, rounding out cheeks and smoothing skin.' },
+      { title: 'Maternal Antibody Transfer', description: 'Protective immunoglobulins cross the placenta to build infant immune armor.' },
+    ],
+    motherChanges: [
+      'Practice Braxton Hicks tightenings conditioning the uterine muscles',
+      'Baby rests lower on pelvis leading to frequent light trips to restroom',
+      'Need for frequent restful pauses and supportive body pillows',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Maha Mrityunjaya & Raag Bhupali',
+      dietTip: 'Warm vegetable soups, easily digestible khichdi with cow ghee, and fennel tea',
+      lifestyleTip: 'Prioritize restorative afternoon naps, slow walking, and complete stress avoidance',
+    },
+  },
+  9: {
+    stageTitle: '9th Month: Full Term Maturity & Fearless Birth',
+    milestoneBadge: 'Month 9 • Divine Arrival',
+    overview: 'Baby is fully developed, rotates head downward into the birth pelvis, and lungs mature with surfactant. The sacred journey culminates in a joyous, confident natural birth.',
+    developmentPoints: [
+      { title: 'Head-Down Pelvic Engagement', description: 'Baby settles into the pelvis, relieving rib pressure and easing maternal breathing.' },
+      { title: 'Lung Surfactant Maturity', description: 'Respiratory sacs are fully primed for baby’s first independent cry and breath.' },
+      { title: 'Full Consciousness & Readiness', description: 'Baby is mentally and physically ready to step into the world as a healthy, noble child.' },
+    ],
+    motherChanges: [
+      'Belly drops downward (Lightening effect) easing lung breathing',
+      'Deep maternal bonding and anticipation of holding baby in arms',
+      'Pelvic ligaments supple and ready for smooth, natural labor',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Sukha Prasava Mantra & Raag Darbari',
+      dietTip: 'Warm organic milk with A2 cow ghee, soft dates, and continuous warm hydration',
+      lifestyleTip: 'Fearless birth affirmations, perineal oil compress, and loving family blessing circles',
+    },
+  },
+};
+
+const COURSE_SPECIFIC_IMPORTANCE_DETAILS: Record<string, IImportanceDetail> = {
+  beej_sanskar: {
+    stageTitle: 'Preconception Cellular Detox (Beej Shuddhi)',
+    milestoneBadge: 'Preconception • Fertility Vitality',
+    overview: 'Ancient Ayurvedic wisdom emphasizes purifying both maternal ovum (Beej) and paternal sperm (Beej) 90 days prior to conception for superior genetic expression.',
+    developmentPoints: [
+      { title: '90-Day Cellular Maturation', description: 'Human egg and sperm follicles take 90 days to develop. Cellular detox clears environmental toxins and oxidative stress.' },
+      { title: 'Balancing Tridosha & Agni', description: 'Balanced Vata, Pitta, and Kapha ensures healthy reproductive tissue (Shukra & Artava Dhatu).' },
+      { title: 'Epigenetic Sanctification', description: 'Calm mental state and positive lifestyle silence stress genes and foster vitality.' },
+    ],
+    motherChanges: [
+      'Harmonious menstrual cycles & clear ovulation',
+      'Heightened daily energy and mental clarity',
+      'Strong digestive metabolic fire (Agni)',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Beej Mantra Jaap & 432Hz Ojas Raagas',
+      dietTip: 'Sattvic organic food, soaked almonds, figs, pumpkin seeds, and pure A2 cow ghee',
+      lifestyleTip: 'Daily synchronous couple breathing (Swara Yoga) and gratitude journaling',
+    },
+  },
+  garbhdhaan_sanskar: {
+    stageTitle: 'Sacred Conception Timing & Shubh Muhurat',
+    milestoneBadge: 'Garbhadhaan • Auspicious Timing',
+    overview: 'Garbhadhaan is the sacred invocation of a divine, righteous soul at an astrologically harmonious and emotionally tranquil moment.',
+    developmentPoints: [
+      { title: 'Planetary Alignment (Muhurat)', description: 'Selecting auspicious Nakshatras and lunar tithis aligns positive cosmic vibrations.' },
+      { title: 'Heart Frequencies Synchronization', description: 'A couple bonded in unconditional love and mutual respect invokes an elevated consciousness.' },
+      { title: 'Purity of Intent (Sankalpa)', description: 'Invoking the soul with a selfless prayer for wisdom, health, and virtuous character.' },
+    ],
+    motherChanges: [
+      'Emotional peace & mutual couple intimacy',
+      'Stress-free hormonal balance',
+      'Deep spiritual connection between partners',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Shri Santan Gopal Stotram',
+      dietTip: 'Ojas-building milk decoction with saffron, cardamom, and lotus seeds (makhana)',
+      lifestyleTip: 'Create a sanctuary of pleasant aromas, soft music, and harmonious thoughts',
+    },
+  },
+  bal_sanskar: {
+    stageTitle: 'First 1000 Days & Infant Brain Stimulation',
+    milestoneBadge: '0-2 Years • Brain Architecture',
+    overview: 'Over 85% of core brain architecture develops during the first 1000 days. Early sanskar rituals stimulate sensory pathways and subconscious memory.',
+    developmentPoints: [
+      { title: '1 Million Synapses Per Second', description: 'Neural connections form faster than any other time in life through love, touch, and sound.' },
+      { title: 'Suvarnaprashan Samskara', description: 'Ayurvedic 24k gold bhasma with Medhya herbs boosts intellect (Medha), immunity, and speech clarity.' },
+      { title: 'Sensory & Motor Pathway Awakening', description: 'High-contrast visuals and rhythmic lullabies refine auditory and visual cortexes.' },
+    ],
+    motherChanges: [
+      'Bonding through responsive motherly intuition',
+      'Post-delivery emotional stabilization',
+      'Joy of witnessing developmental leaps',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Shishu Lullabies & Saraswati Vandana',
+      dietTip: 'Mother’s nutrient-rich diet supporting breastmilk quality, or age-appropriate Annaprashan',
+      lifestyleTip: 'Daily warm oil Abhyanga massage followed by gentle lullabies',
+    },
+  },
+  infant_care: {
+    stageTitle: '40 Days Sacred Postpartum Rest (Jaapa)',
+    milestoneBadge: 'Postpartum • 40 Days Healing',
+    overview: 'The 40 days after delivery (Sutika Kaal) are crucial to restore maternal bone density, uterine involution, hormonal equilibrium, and uninterrupted bonding.',
+    developmentPoints: [
+      { title: 'Uterine Involution & Healing', description: 'Uterus returns to pre-pregnancy size; pelvic organs and abdominal tissues rejuvenate.' },
+      { title: 'Lactation Establishment', description: 'Prolactin and oxytocin surge to create steady, nourishing breastmilk supply.' },
+      { title: 'Infant Circadian Rhythm & Digestion', description: 'Gentle tummy care, burping techniques, and circadian rhythm soothing.' },
+    ],
+    motherChanges: [
+      'Gradual pelvic floor recovery',
+      'Lactation transition from colostrum to mature milk',
+      'Emotional sensitivity requiring family support',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: '432Hz Deep Healing Soundscapes & Shanti Mantras',
+      dietTip: 'Warm Harira, gond ladoos with dried fruits, carom/fennel warm water',
+      lifestyleTip: 'Strict warm baths, gentle abdominal wrap, and complete resting support',
+    },
+  },
+  consultations: {
+    stageTitle: 'Astrological Alignment & Vedic Horoscope Guidance',
+    milestoneBadge: 'Vedic Horoscope • Soul Blueprint',
+    overview: 'Aligning parental and child astrological charts reveals nakshatra influences, karmic tendencies, and customized planetary remedies for lifelong peace.',
+    developmentPoints: [
+      { title: 'Janma Nakshatra Influence', description: 'Reveals dominant elemental nature, temperament, and auspicious name initials.' },
+      { title: 'Planetary Dosha Harmonization', description: 'Specific mantras and charitable acts alleviate prenatal stress and ancestral doshas.' },
+      { title: 'Isht Devta Meditation', description: 'Connects the family to their personal divine guardian deity for protection and blessings.' },
+    ],
+    motherChanges: [
+      'Clarity and freedom from superstitious anxiety',
+      'Deep inner tranquility and grounded trust',
+      'Confidence in parenting path',
+    ],
+    vedicGuidance: {
+      mantraOrRaag: 'Personalized Isht Mantra & Navagraha Shanti',
+      dietTip: 'Sattvic wholesome meals offered with gratitude before eating',
+      lifestyleTip: 'Regular family prayers and fostering peace and harmony at home',
+    },
+  },
+};
+
+const resolveImportanceData = (courseId: string, month: number, timelineMode: string): IImportanceDetail => {
+  const normId = (courseId || '').toLowerCase();
+  if (timelineMode === 'pregnancy_months' || normId.includes('garbh_sanskar') || normId === 'garbh') {
+    return GARBH_SANSKAR_MONTH_DETAILS[month] || GARBH_SANSKAR_MONTH_DETAILS[2];
+  }
+  if (normId.includes('beej')) return COURSE_SPECIFIC_IMPORTANCE_DETAILS.beej_sanskar;
+  if (normId.includes('dhaan') || normId.includes('dhan')) return COURSE_SPECIFIC_IMPORTANCE_DETAILS.garbhdhaan_sanskar;
+  if (normId.includes('bal')) return COURSE_SPECIFIC_IMPORTANCE_DETAILS.bal_sanskar;
+  if (normId.includes('infant')) return COURSE_SPECIFIC_IMPORTANCE_DETAILS.infant_care;
+  if (normId.includes('bhavi') || normId.includes('consult')) return COURSE_SPECIFIC_IMPORTANCE_DETAILS.consultations;
+  return GARBH_SANSKAR_MONTH_DETAILS[month] || GARBH_SANSKAR_MONTH_DETAILS[2];
+};
+
 const { width } = Dimensions.get('window');
 
 export const CoursePreviewScreen = () => {
@@ -541,6 +868,7 @@ export const CoursePreviewScreen = () => {
   // Thought & Brainupedia Modals
   const [showThoughtModal, setShowThoughtModal] = useState<boolean>(false);
   const [showBrainupediaModal, setShowBrainupediaModal] = useState<boolean>(false);
+  const [showImportanceModal, setShowImportanceModal] = useState<boolean>(false);
 
   // Month & LMP Details inside modal
   const [date, setDate] = useState(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
@@ -635,6 +963,8 @@ export const CoursePreviewScreen = () => {
     });
   };
 
+  const importanceData = resolveImportanceData(currentCourseId, selectedMonth, experience.timelineMode);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       {/* Top Header Bar */}
@@ -660,13 +990,8 @@ export const CoursePreviewScreen = () => {
           </View>
         </View>
 
-        <TouchableOpacity 
-          style={styles.headerPlansBtn}
-          onPress={() => handleOpenPricing(selectedMonth)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.headerPlansBtnText}>👑 Plans</Text>
-        </TouchableOpacity>
+        {/* Symmetric placeholder to keep title centered without Plans button */}
+        <View style={{ width: 34 }} />
       </View>
 
       <ScrollView 
@@ -710,23 +1035,25 @@ export const CoursePreviewScreen = () => {
           </View>
         )}
 
-        {/* Dynamic Running Month / Phase / Session Selector Pill */}
-        <View style={styles.monthPillWrapper}>
-          <TouchableOpacity 
-            style={styles.monthSelectorPill}
-            onPress={handleMonthPillPress}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.monthSelectorPillText}>
-              {selectedMonth === 2 
-                ? `${experience.timelineLabel} 2 (Free Demo)` 
-                : `${experience.timelineLabel} ${selectedMonth}`}
-            </Text>
-            <View style={styles.monthArrowBox}>
-              <ChevronDown size={18} color="#FFFFFF" />
-            </View>
-          </TouchableOpacity>
-        </View>
+        {/* Dynamic Running Month Selector Pill - ONLY for Garbh Sanskar */}
+        {experience.timelineMode === 'pregnancy_months' && (
+          <View style={styles.monthPillWrapper}>
+            <TouchableOpacity 
+              style={styles.monthSelectorPill}
+              onPress={handleMonthPillPress}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.monthSelectorPillText}>
+                {selectedMonth === 2 
+                  ? `${experience.timelineLabel} 2 (Free Demo)` 
+                  : `${experience.timelineLabel} ${selectedMonth}`}
+              </Text>
+              <View style={styles.monthArrowBox}>
+                <ChevronDown size={18} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 2 Quick Action Cards (Side-by-side: Month Activities & Importance of Month) */}
         <View style={styles.twoActionCardsRow}>
@@ -758,14 +1085,12 @@ export const CoursePreviewScreen = () => {
             />
           </TouchableOpacity>
 
-          {/* Sky Blue Card: Fetus Development / Importance Visual */}
+          {/* Sky Blue Card: Fetus Development / Dynamic Importance Visual */}
           <TouchableOpacity 
             style={[styles.quickCard, styles.quickCardBlue]}
             activeOpacity={0.88}
             onPress={() => {
-              setTempMonth(selectedMonth);
-              setModalStep('pregnancy_details');
-              setShowMonthModal(true);
+              setShowImportanceModal(true);
             }}
           >
             <View style={styles.quickCardTextCol}>
@@ -773,7 +1098,7 @@ export const CoursePreviewScreen = () => {
               <Text style={styles.quickCardTitleBig}>
                 {(experience.importanceCard?.titleBig || 'MONTH {month}').replace(
                   '{month}',
-                  selectedMonth === 2 ? 'SECOND' : String(selectedMonth)
+                  MONTH_WORD_MAP[selectedMonth] || (selectedMonth === 2 ? 'SECOND' : String(selectedMonth))
                 )}
               </Text>
               <Text style={styles.quickCardSub}>{experience.importanceCard?.sub || 'in Pregnancy'}</Text>
@@ -861,7 +1186,7 @@ export const CoursePreviewScreen = () => {
           </View>
         </View>
 
-        {/* Thought of the Day Card (Conditional) */}
+        {/* Thought of the Day Card (Conditional) - Warm, peaceful Vedic aesthetic */}
         {experience.widgets?.showThoughtOfDay !== false && (
           <TouchableOpacity 
             style={styles.thoughtCard}
@@ -869,12 +1194,13 @@ export const CoursePreviewScreen = () => {
             onPress={() => setShowThoughtModal(true)}
           >
             <View style={styles.thoughtHeaderPill}>
+              <Sparkles size={11} color="#92400E" style={{ marginRight: 5 }} />
               <Text style={styles.thoughtHeaderPillText}>Thought of the day</Text>
             </View>
             <Text style={styles.thoughtBodyText}>
               भाई-बहन का रिश्ता बचपन की यादों, निस्वार्थ स्नेह और जीवनभर साथ निभाने वाले विश्वास से संवरता है।
             </Text>
-            <Text style={styles.thoughtDateText}>11th Nov '26 • Tap for meaning</Text>
+            <Text style={styles.thoughtDateText}>11th Nov '26 • Tap for meaning ✨</Text>
           </TouchableOpacity>
         )}
 
@@ -1353,7 +1679,7 @@ export const CoursePreviewScreen = () => {
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 4: THOUGHT OF THE DAY POPUP                        */}
+      {/* MODAL 4: THOUGHT OF THE DAY POPUP (Warm Vedic Theme)      */}
       {/* ======================================================== */}
       <Modal
         visible={showThoughtModal}
@@ -1364,17 +1690,23 @@ export const CoursePreviewScreen = () => {
         <View style={styles.modalBackdrop}>
           <View style={styles.thoughtPopupCard}>
             <View style={styles.thoughtPopupHeader}>
-              <Text style={styles.thoughtPopupTitle}>Thought of the Day</Text>
-              <TouchableOpacity onPress={() => setShowThoughtModal(false)}>
-                <X size={20} color="#FFFFFF" />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={16} color="#92400E" />
+                <Text style={styles.thoughtPopupTitle}>Thought of the Day</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowThoughtModal(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <X size={20} color="#78350F" />
               </TouchableOpacity>
             </View>
             <Text style={styles.thoughtPopupBody}>
               भाई-बहन का रिश्ता बचपन की यादों, निस्वार्थ स्नेह और जीवनभर साथ निभाने वाले विश्वास से संवरता है।
             </Text>
-            <Text style={styles.thoughtPopupMeaning}>
-              Meaning: Sibling bonds are nurtured by pure affection, shared memories, and lifelong trust. Cultivating harmonious thoughts in pregnancy creates emotional balance in your baby.
-            </Text>
+            <View style={styles.thoughtPopupMeaning}>
+              <Text style={styles.thoughtPopupMeaningTitle}>Vedic Insight & Meaning:</Text>
+              <Text style={styles.thoughtPopupMeaningText}>
+                Sibling bonds are nurtured by pure affection, shared memories, and lifelong trust. Cultivating harmonious thoughts and warm familial love in pregnancy creates profound emotional tranquility and security in your baby.
+              </Text>
+            </View>
             <TouchableOpacity
               style={styles.thoughtCloseBtn}
               onPress={() => setShowThoughtModal(false)}
@@ -1421,6 +1753,124 @@ export const CoursePreviewScreen = () => {
                 UNLOCK ALL BRAINUPEDIA SESSIONS →
               </Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ======================================================== */}
+      {/* MODAL 6: DYNAMIC MONTH / STAGE IMPORTANCE DETAILS MODAL  */}
+      {/* ======================================================== */}
+      <Modal
+        visible={showImportanceModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowImportanceModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.importanceSheetCard}>
+            {/* Header with Badge & Close */}
+            <View style={styles.sheetHeaderRow}>
+              <View style={styles.importanceBadgePill}>
+                <Sparkles size={13} color="#0284C7" />
+                <Text style={styles.importanceBadgePillText}>
+                  {importanceData.milestoneBadge}
+                </Text>
+              </View>
+              <TouchableOpacity 
+                onPress={() => setShowImportanceModal(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={22} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView 
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.importanceScrollContent}
+            >
+              <Text style={styles.importanceSheetTitle}>
+                {importanceData.stageTitle}
+              </Text>
+              <Text style={styles.importanceSheetOverview}>
+                {importanceData.overview}
+              </Text>
+
+              {/* Section 1: Development Highlights */}
+              <View style={styles.importanceSection}>
+                <Text style={styles.importanceSectionTitle}>
+                  {experience.timelineMode === 'pregnancy_months' 
+                    ? '🌱 Fetus Growth & Key Milestones' 
+                    : '🌱 Core Phase Milestones'}
+                </Text>
+                {importanceData.developmentPoints.map((pt, idx) => (
+                  <View key={idx} style={styles.milestonePointCard}>
+                    <View style={styles.milestoneBulletDot} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.milestonePointTitle}>{pt.title}</Text>
+                      <Text style={styles.milestonePointDesc}>{pt.description}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* Section 2: Mother's Physical & Emotional State */}
+              <View style={styles.importanceSection}>
+                <Text style={styles.importanceSectionTitle}>
+                  {experience.timelineMode === 'pregnancy_months' 
+                    ? "🌸 Mother's Body & Mind Changes" 
+                    : "🌸 Body & Emotional Focus"}
+                </Text>
+                <View style={styles.motherChangesCard}>
+                  {importanceData.motherChanges.map((change, idx) => (
+                    <View key={idx} style={styles.motherChangeRow}>
+                      <CheckCircle2 size={16} color="#059669" style={{ marginTop: 2, marginRight: 8 }} />
+                      <Text style={styles.motherChangeText}>{change}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              {/* Section 3: Vedic Sanskar Guidance */}
+              <View style={styles.importanceSection}>
+                <Text style={styles.importanceSectionTitle}>
+                  ✨ Vedic Garbh Sanskar Care & Nutrition
+                </Text>
+                <View style={styles.vedicGuidanceCard}>
+                  <View style={styles.vedicGuideRow}>
+                    <Text style={styles.vedicGuideLabel}>🎵 Mantra & Raag:</Text>
+                    <Text style={styles.vedicGuideVal}>{importanceData.vedicGuidance.mantraOrRaag}</Text>
+                  </View>
+                  <View style={styles.vedicGuideRow}>
+                    <Text style={styles.vedicGuideLabel}>🥗 Sattvic Diet:</Text>
+                    <Text style={styles.vedicGuideVal}>{importanceData.vedicGuidance.dietTip}</Text>
+                  </View>
+                  <View style={styles.vedicGuideRow}>
+                    <Text style={styles.vedicGuideLabel}>🧘 Lifestyle Tip:</Text>
+                    <Text style={styles.vedicGuideVal}>{importanceData.vedicGuidance.lifestyleTip}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Action Buttons */}
+              <TouchableOpacity
+                style={styles.exploreActivitiesBtn}
+                onPress={() => {
+                  setShowImportanceModal(false);
+                  if (experience.timelineMode === 'pregnancy_months' && selectedMonth === 2) {
+                    handleActivateDemo(2);
+                  } else {
+                    handleOpenPricing(selectedMonth);
+                  }
+                }}
+                activeOpacity={0.88}
+              >
+                <Text style={styles.exploreActivitiesBtnText}>
+                  {experience.timelineMode === 'pregnancy_months' && selectedMonth === 2
+                    ? '▶ Start Month 2 Free Demo Activities'
+                    : `Explore Full ${experience.title} Plan →`}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1808,38 +2258,47 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#64748B',
   },
-  // Thought of the day
+  // Thought of the day - Warm, peaceful Vedic aesthetic instead of aggressive red
   thoughtCard: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#FFFBEB',
     borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
     padding: 14,
     marginBottom: 14,
+    shadowColor: '#D97706',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
   thoughtHeaderPill: {
     alignSelf: 'center',
-    backgroundColor: '#DC2626',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: '#FCD34D',
     paddingHorizontal: 12,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingVertical: 3.5,
+    borderRadius: 12,
     marginBottom: 8,
   },
   thoughtHeaderPillText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#92400E',
   },
   thoughtBodyText: {
-    fontSize: 12.5,
-    color: '#FFFFFF',
+    fontSize: 13,
+    color: '#78350F',
     fontWeight: '700',
-    lineHeight: 18,
+    lineHeight: 20,
     textAlign: 'center',
   },
   thoughtDateText: {
-    fontSize: 10,
-    color: '#FEE2E2',
+    fontSize: 10.5,
+    color: '#B45309',
     textAlign: 'right',
     marginTop: 6,
     fontWeight: '600',
@@ -2533,47 +2992,71 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#854D0E',
   },
-  // Modal 4 & 5
+  // Modal 4: Thought of the Day Popup (Warm Vedic Aesthetic)
   thoughtPopupCard: {
     width: '100%',
-    backgroundColor: '#B91C1C',
-    borderRadius: 20,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
     padding: 20,
+    shadowColor: '#D97706',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6,
   },
   thoughtPopupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#FEF3C7',
+    paddingBottom: 10,
   },
   thoughtPopupTitle: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#92400E',
   },
   thoughtPopupBody: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FEF2F2',
+    color: '#78350F',
     lineHeight: 22,
     marginBottom: 14,
   },
   thoughtPopupMeaning: {
-    fontSize: 12.5,
-    color: '#FEE2E2',
-    lineHeight: 18,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 14,
+    padding: 12,
     marginBottom: 18,
   },
+  thoughtPopupMeaningTitle: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#92400E',
+    marginBottom: 4,
+  },
+  thoughtPopupMeaningText: {
+    fontSize: 12.5,
+    color: '#B45309',
+    lineHeight: 18,
+    fontWeight: '500',
+  },
   thoughtCloseBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 10,
+    backgroundColor: '#D97706',
+    borderRadius: 14,
+    paddingVertical: 12,
     alignItems: 'center',
   },
   thoughtCloseBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#B91C1C',
+    color: '#FFFFFF',
   },
   brainupediaPopupCard: {
     width: '100%',
@@ -2592,5 +3075,157 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 8,
     marginBottom: 16,
+  },
+  // Modal 6: Dynamic Importance Sheet Styles
+  importanceSheetCard: {
+    width: '100%',
+    maxHeight: '88%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 24,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  importanceBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 12,
+    paddingVertical: 4.5,
+    borderRadius: 12,
+  },
+  importanceBadgePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0369A1',
+    letterSpacing: 0.3,
+  },
+  importanceScrollContent: {
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+  importanceSheetTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#0F172A',
+    marginBottom: 6,
+    letterSpacing: -0.2,
+  },
+  importanceSheetOverview: {
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 19,
+    marginBottom: 16,
+    fontWeight: '500',
+  },
+  importanceSection: {
+    marginBottom: 16,
+  },
+  importanceSectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#1E293B',
+    marginBottom: 8,
+    letterSpacing: 0.2,
+  },
+  milestonePointCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: 8,
+  },
+  milestoneBulletDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#0284C7',
+    marginTop: 5,
+    marginRight: 10,
+  },
+  milestonePointTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  milestonePointDesc: {
+    fontSize: 11.5,
+    color: '#64748B',
+    lineHeight: 16,
+  },
+  motherChangesCard: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+  },
+  motherChangeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  motherChangeText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#166534',
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  vedicGuidanceCard: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 14,
+    padding: 12,
+    gap: 6,
+  },
+  vedicGuideRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  vedicGuideLabel: {
+    width: 110,
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  vedicGuideVal: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#78350F',
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  exploreActivitiesBtn: {
+    backgroundColor: '#FD5580',
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 8,
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  exploreActivitiesBtnText: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
   },
 });

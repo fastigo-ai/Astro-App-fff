@@ -1,0 +1,94 @@
+import React from 'react';
+import { View } from 'react-native';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Provider } from 'react-redux';
+import { store } from '~/store';
+import { useAuthStore } from '~/store/useAuthStore';
+import { CoursePreviewScreen } from '~/features/course/screens/CoursePreviewScreen';
+import '~/shared/i18n';
+
+const Stack = createNativeStackNavigator();
+const DummyScreen = () => <View />;
+
+const renderScreen = async (params = {}) => {
+  return render(
+    <Provider store={store}>
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CoursePreview">
+          <Stack.Screen name="CoursePreview" component={CoursePreviewScreen} initialParams={params} />
+          <Stack.Screen name="Pricing" component={DummyScreen} />
+          <Stack.Screen name="MainTabs" component={DummyScreen} />
+          <Stack.Screen name="LiveSessions" component={DummyScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </Provider>
+  );
+};
+
+describe('CoursePreviewScreen Enhancements', () => {
+  beforeEach(async () => {
+    useAuthStore.getState().resetState();
+  });
+
+  it('removes the top Plans button and shows Month 2 Demo selector for Garbh Sanskar', async () => {
+    await renderScreen({ courseId: 'garbh_sanskar' });
+
+    // 1. Top Plans button should NOT exist
+    expect(screen.queryByText(/👑 Plans/i)).toBeNull();
+
+    // 2. Month selector pill should exist for Garbh Sanskar
+    expect(screen.getByText(/Pregnancy Month 2 \(Free Demo\)/i)).toBeTruthy();
+
+    // 3. Thought of the day is present
+    expect(screen.getByText(/Thought of the day/i)).toBeTruthy();
+  });
+
+  it('does NOT show the pregnancy month selector for Beej Sanskar', async () => {
+    await renderScreen({ courseId: 'beej_sanskar' });
+
+    // 1. Top Plans button should NOT exist
+    expect(screen.queryByText(/👑 Plans/i)).toBeNull();
+
+    // 2. Pregnancy Month selector pill should NOT exist for Beej Sanskar
+    expect(screen.queryByText(/Pregnancy Month/i)).toBeNull();
+    expect(screen.queryByText(/Pregnancy Month 2 \(Free Demo\)/i)).toBeNull();
+
+    // 3. Beej Sanskar specific title and protocols are rendered
+    expect(screen.getAllByText(/Beej Sanskar/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/PRECONCEPTION DETOX/i)).toBeTruthy();
+  });
+
+  it('opens dynamic importance modal when clicking the importance card in Garbh Sanskar', async () => {
+    await renderScreen({ courseId: 'garbh_sanskar' });
+
+    const importanceCard = screen.getByText(/SECOND MONTH/i);
+    expect(importanceCard).toBeTruthy();
+
+    fireEvent.press(importanceCard);
+
+    await waitFor(() => {
+      // Dynamic modal title & milestones should be visible
+      expect(screen.getByText(/2nd Month: Vital Organogenesis & Heartbeat/i)).toBeTruthy();
+      expect(screen.getByText(/Fetus Growth & Key Milestones/i)).toBeTruthy();
+      expect(screen.getByText(/Vigorous Heartbeat \(150-160 BPM\)/i)).toBeTruthy();
+      expect(screen.getByText(/Vedic Garbh Sanskar Care & Nutrition/i)).toBeTruthy();
+    });
+  });
+
+  it('opens dynamic importance modal when clicking the importance card in Beej Sanskar', async () => {
+    await renderScreen({ courseId: 'beej_sanskar' });
+
+    const importanceCard = screen.getByText(/PRECONCEPTION DETOX/i);
+    expect(importanceCard).toBeTruthy();
+
+    fireEvent.press(importanceCard);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Preconception Cellular Detox \(Beej Shuddhi\)/i)).toBeTruthy();
+      expect(screen.getByText(/90-Day Cellular Maturation/i)).toBeTruthy();
+      expect(screen.getByText(/Balancing Tridosha & Agni/i)).toBeTruthy();
+    });
+  });
+});
