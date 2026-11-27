@@ -54,7 +54,7 @@ export default function UsersManagementPage() {
   const [grantModalUser, setGrantModalUser] = useState<any | null>(null);
   const [grantMonths, setGrantMonths] = useState(6);
 
-  const currentUser = api.getStoredUser();
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
   const isSuperAdmin = currentUser?.role === 'super_admin';
 
   const loadUsers = async () => {
@@ -72,6 +72,7 @@ export default function UsersManagementPage() {
   };
 
   useEffect(() => {
+    setCurrentUser(api.getStoredUser());
     loadUsers();
   }, []);
 
@@ -312,7 +313,7 @@ export default function UsersManagementPage() {
                                 className="w-10 h-10 rounded-full object-cover border border-purple-200 shadow-xs"
                               />
                             ) : (
-                              <div className="w-10 h-10 rounded-full bg-linear-to-tr from-purple-600 to-pink-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-600 to-pink-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
                                 {getInitials(user.name)}
                               </div>
                             )}
@@ -504,7 +505,7 @@ export default function UsersManagementPage() {
                       className="w-14 h-14 rounded-full object-cover border-2 border-purple-300 shadow-sm"
                     />
                   ) : (
-                    <div className="w-14 h-14 rounded-full bg-linear-to-tr from-purple-600 to-pink-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-purple-600 to-pink-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
                       {getInitials(selectedUserDetails.name)}
                     </div>
                   )}
