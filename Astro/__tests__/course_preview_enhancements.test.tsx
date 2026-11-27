@@ -91,4 +91,25 @@ describe('CoursePreviewScreen Enhancements', () => {
       expect(screen.getByText(/Balancing Tridosha & Agni/i)).toBeTruthy();
     });
   });
+
+  it('plays audio directly inside course detail screen without navigating to home dashboard', async () => {
+    await renderScreen({ courseId: 'garbh_sanskar' });
+
+    // Tap on an activity in circle grid (e.g. Jeevan Sutra)
+    const activityBtn = screen.getByRole('button', { name: /Jeevan Sutra/i });
+    expect(activityBtn).toBeTruthy();
+    fireEvent.press(activityBtn);
+
+    // Audio preview modal should be visible and playing
+    await waitFor(() => {
+      expect(screen.getByText(/GUIDED DEMO SESSION/i)).toBeTruthy();
+      expect(screen.getByText(/Pause Demo Session/i)).toBeTruthy();
+    });
+
+    // Tapping Pause should toggle state to Play
+    fireEvent.press(screen.getByText(/Pause Demo Session/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Play Free Demo Session/i)).toBeTruthy();
+    });
+  });
 });

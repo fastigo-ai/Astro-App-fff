@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronRight,
   Play,
+  Pause,
   Calendar,
   Bell,
   Video,
@@ -870,6 +871,80 @@ export const CoursePreviewScreen = () => {
   const [showBrainupediaModal, setShowBrainupediaModal] = useState<boolean>(false);
   const [showImportanceModal, setShowImportanceModal] = useState<boolean>(false);
 
+  // Active Interactive Audio Playback on Course Detail Screen
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playbackPosition, setPlaybackPosition] = useState<number>(0);
+  const [playbackDuration, setPlaybackDuration] = useState<number>(390); // default 6:30
+  const [activeTrack, setActiveTrack] = useState<{
+    id: number | string;
+    title: string;
+    subtitle: string;
+    duration: string;
+  } | null>(null);
+
+  // Helper to parse duration string (e.g. '6:30 Mins', '18:45 Mins') into seconds
+  const parseDurationToSeconds = (durStr?: string): number => {
+    if (!durStr) return 390;
+    const match = durStr.match(/(\d+):(\d+)/);
+    if (match) {
+      return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+    }
+    const minsMatch = durStr.match(/(\d+)\s*(?:min|mins|m)/i);
+    if (minsMatch) {
+      return parseInt(minsMatch[1], 10) * 60;
+    }
+    return 390;
+  };
+
+  const formatSeconds = (sec: number): string => {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  // Live audio simulation timer
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (isPlaying) {
+      interval = setInterval(() => {
+        setPlaybackPosition(prev => {
+          if (prev >= playbackDuration) {
+            setIsPlaying(false);
+            return 0;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } else if (interval) {
+      clearInterval(interval);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isPlaying, playbackDuration]);
+
+  // Plays a specific track directly inside this Course Detail Plan screen
+  const handlePlayTrack = (track: {
+    id: number | string;
+    title: string;
+    subtitle: string;
+    duration: string;
+  }) => {
+    const totalSecs = parseDurationToSeconds(track.duration);
+    setActiveTrack(track);
+    setPreviewContent(track);
+    setPlaybackDuration(totalSecs);
+    setPlaybackPosition(0);
+    setIsPlaying(true);
+    activateDemo(selectedMonth || 2);
+    setShowPreviewModal(true);
+  };
+
+  const handleTogglePlayPause = () => {
+    setIsPlaying(prev => !prev);
+    activateDemo(selectedMonth || 2);
+  };
+
   // Month & LMP Details inside modal
   const [date, setDate] = useState(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -921,17 +996,13 @@ export const CoursePreviewScreen = () => {
     }
   };
 
-  // Demo Activation: activates demo in auth store and navigates directly to MainTabs with tabbar active
+  // Demo Activation: activates demo in auth store and plays directly on Course Detail screen without navigating away
   const handleActivateDemo = async (m = 2) => {
     setShowMonthModal(false);
     setShowUpgradeModal(false);
-    setShowPreviewModal(false);
     setSelectedMonth(m);
     await activateDemo(m);
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'MainTabs' }],
-    });
+    setIsPlaying(true);
   };
 
   // Navigates directly to PricingScreen with selectedMonth and remainingMonths params
@@ -1133,23 +1204,28 @@ export const CoursePreviewScreen = () => {
             {experience.reelItems.map((item, idx) => {
               const cleanTitle = item.title.replace(/^\d+\.\s*/, '');
               const imageSource = COURSE_ASSET_IMAGES[item.imageKey || 'garbh_sanskar'] || COURSE_ASSET_IMAGES.garbh_sanskar;
+              const isThisTrackPlaying = (activeTrack?.title === item.title) && isPlaying;
               return (
                 <TouchableOpacity 
                   key={item.id || idx}
                   style={styles.activityCircleItem}
                   activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel={cleanTitle}
                   onPress={() => {
-                    setPreviewContent({
+                    handlePlayTrack({
                       id: item.id || (idx + 1),
                       title: item.title,
                       subtitle: item.subtitle,
                       duration: item.duration,
                     });
-                    setShowPreviewModal(true);
                   }}
                 >
                   {/* Outer circle with glow & border */}
-                  <View style={styles.activityCircleWrapper}>
+                  <View style={[
+                    styles.activityCircleWrapper,
+                    isThisTrackPlaying && styles.activityCircleWrapperPlaying,
+                  ]}>
                     <RNImage
                       source={imageSource}
                       style={styles.activityCircleImage}
@@ -1161,22 +1237,38 @@ export const CoursePreviewScreen = () => {
                       <Text style={styles.activityNumberBadgeText}>{idx + 1}</Text>
                     </View>
 
-                    {/* Small Play Badge at Bottom Right of Circle */}
-                    <View style={styles.activityPlayBadge}>
-                      <Play size={8} color="#FFFFFF" fill="#FFFFFF" />
+                    {/* Small Play/Pause Badge at Bottom Right of Circle */}
+                    <View style={[
+                      styles.activityPlayBadge,
+                      isThisTrackPlaying && { backgroundColor: '#10B981' }
+                    ]}>
+                      {isThisTrackPlaying ? (
+                        <Pause size={8} color="#FFFFFF" fill="#FFFFFF" />
+                      ) : (
+                        <Play size={8} color="#FFFFFF" fill="#FFFFFF" />
+                      )}
                     </View>
                   </View>
 
                   {/* Activity Name / Title */}
-                  <Text style={styles.activityCircleName} numberOfLines={2}>
+                  <Text style={[
+                    styles.activityCircleName,
+                    isThisTrackPlaying && { color: '#FD5580', fontWeight: '800' }
+                  ]} numberOfLines={2}>
                     {cleanTitle}
                   </Text>
 
                   {/* Duration Tag */}
                   {item.duration ? (
-                    <View style={styles.activityDurationPill}>
-                      <Text style={styles.activityDurationText} numberOfLines={1}>
-                        {item.duration.split(' ')[0]}
+                    <View style={[
+                      styles.activityDurationPill,
+                      isThisTrackPlaying && { backgroundColor: '#FFF1F2' }
+                    ]}>
+                      <Text style={[
+                        styles.activityDurationText,
+                        isThisTrackPlaying && { color: '#E11D48', fontWeight: '800' }
+                      ]} numberOfLines={1}>
+                        {isThisTrackPlaying ? 'Playing' : item.duration.split(' ')[0]}
                       </Text>
                     </View>
                   ) : null}
@@ -1233,15 +1325,14 @@ export const CoursePreviewScreen = () => {
             style={styles.audioLibraryCard}
             activeOpacity={0.9}
             onPress={() => {
-              setPreviewContent({
+              handlePlayTrack({
                 id: 99,
                 title: isHindi ? `${experience.title} ऑडियो लाइब्रेरी` : (experience.audioLibTitle || 'Vedic Audio Library'),
                 subtitle: experience.audioLibSubtitle || (isHindi 
                   ? 'दैनिक श्लोक, गर्भ संवाद, 432Hz ध्यान संगीत एवं शांत निद्रा राग' 
                   : 'Daily Shlokas, Soulful Garbh Samvad, 432Hz Vedic Soundwaves & Peaceful Sleep Lullabies'),
-                duration: 'Unlimited Access',
+                duration: '15:00 Mins',
               });
-              setShowPreviewModal(true);
             }}
           >
             <View style={styles.audioLibInnerRow}>
@@ -1649,46 +1740,71 @@ export const CoursePreviewScreen = () => {
             {/* Modern High-End Audio / Session Player Box */}
             <View style={styles.previewPlayerBox}>
               <View style={styles.playerTopRow}>
-                <View style={styles.playCircleBig}>
-                  <Play size={18} color="#FFFFFF" fill="#FFFFFF" style={{ marginLeft: 2 }} />
-                </View>
+                <TouchableOpacity 
+                  style={styles.playCircleBig}
+                  onPress={handleTogglePlayPause}
+                  activeOpacity={0.85}
+                >
+                  {isPlaying ? (
+                    <Pause size={18} color="#FFFFFF" fill="#FFFFFF" />
+                  ) : (
+                    <Play size={18} color="#FFFFFF" fill="#FFFFFF" style={{ marginLeft: 2 }} />
+                  )}
+                </TouchableOpacity>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.playerTrackName} numberOfLines={1}>
                     {previewContent?.title || 'Sample Demo Session'}
                   </Text>
                   <View style={styles.playerMetaRow}>
-                    <Music size={11} color="#64748B" />
-                    <Text style={styles.playerTrackDuration}>
-                      432Hz Soundwave • {previewContent?.duration || '15 Mins'}
+                    <Music size={11} color={isPlaying ? '#FD5580' : '#64748B'} />
+                    <Text style={[styles.playerTrackDuration, isPlaying && { color: '#FD5580', fontWeight: '700' }]}>
+                      {isPlaying ? 'Now Playing • 432Hz Sound' : '432Hz Vedic Soundwave'}
                     </Text>
                   </View>
                 </View>
               </View>
 
-              {/* Sleek Scrub Bar with Waveform & Timestamps */}
+              {/* Sleek Scrub Bar with Dynamic Live Progress & Timestamps */}
               <View style={styles.scrubberContainer}>
                 <View style={styles.scrubberTrack}>
-                  <View style={styles.scrubberProgress} />
-                  <View style={styles.scrubberThumb} />
+                  <View style={[
+                    styles.scrubberProgress,
+                    { width: `${Math.min(100, Math.max(3, (playbackPosition / playbackDuration) * 100))}%` }
+                  ]} />
+                  <View style={[
+                    styles.scrubberThumb,
+                    { left: `${Math.min(96, Math.max(0, ((playbackPosition / playbackDuration) * 100) - 2))}%` }
+                  ]} />
                 </View>
                 <View style={styles.scrubberTimeRow}>
-                  <Text style={styles.scrubberTimeText}>0:00</Text>
-                  <Text style={styles.scrubberTimeText}>{previewContent?.duration?.split(' ')[0] || '15:00'}</Text>
+                  <Text style={styles.scrubberTimeText}>{formatSeconds(playbackPosition)}</Text>
+                  <Text style={styles.scrubberTimeText}>{formatSeconds(playbackDuration)}</Text>
                 </View>
               </View>
             </View>
 
-            {/* Actions: Clean modern design, no cheesy crown emojis */}
+            {/* Actions: Clean modern design, plays directly on screen without leaving */}
             <View style={styles.previewActionsCol}>
               <TouchableOpacity
                 style={styles.previewDemoBtn}
-                onPress={() => handleActivateDemo(2)}
+                onPress={handleTogglePlayPause}
                 activeOpacity={0.88}
               >
-                <Play size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.previewDemoBtnText}>
-                  Play Free Demo Session
-                </Text>
+                {isPlaying ? (
+                  <>
+                    <Pause size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
+                    <Text style={styles.previewDemoBtnText}>
+                      Pause Demo Session
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Play size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
+                    <Text style={styles.previewDemoBtnText}>
+                      Play Free Demo Session
+                    </Text>
+                  </>
+                )}
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1908,6 +2024,72 @@ export const CoursePreviewScreen = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Floating Bottom Audio Player Bar on Course Detail Screen */}
+      {activeTrack && (
+        <View style={styles.floatingAudioBar}>
+          {/* Top hairline progress bar */}
+          <View style={styles.miniProgressBar}>
+            <View 
+              style={[
+                styles.miniProgressFill, 
+                { width: `${Math.min(100, Math.max(2, (playbackPosition / playbackDuration) * 100))}%` }
+              ]} 
+            />
+          </View>
+
+          <TouchableOpacity 
+            style={styles.floatingAudioBarInner}
+            activeOpacity={0.9}
+            onPress={() => setShowPreviewModal(true)}
+          >
+            {/* Play / Pause circular button */}
+            <TouchableOpacity 
+              style={styles.miniPlayBtn}
+              onPress={handleTogglePlayPause}
+              activeOpacity={0.85}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              {isPlaying ? (
+                <Pause size={16} color="#FFFFFF" fill="#FFFFFF" />
+              ) : (
+                <Play size={16} color="#FFFFFF" fill="#FFFFFF" style={{ marginLeft: 2 }} />
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.miniTrackTextCol}>
+              <Text style={styles.miniTrackTitle} numberOfLines={1}>
+                {activeTrack.title}
+              </Text>
+              <Text style={styles.miniTrackSub} numberOfLines={1}>
+                {isPlaying ? 'Playing • ' : 'Paused • '}
+                {formatSeconds(playbackPosition)} / {formatSeconds(playbackDuration)}
+              </Text>
+            </View>
+
+            {/* Open / Maximize Pill */}
+            <View style={styles.miniNowPlayingBadge}>
+              <Music size={12} color="#FD5580" />
+              <Text style={styles.miniNowPlayingText}>
+                {isPlaying ? '432Hz' : 'Demo'}
+              </Text>
+            </View>
+
+            {/* Dismiss X */}
+            <TouchableOpacity 
+              style={styles.miniCloseBtn}
+              onPress={() => {
+                setIsPlaying(false);
+                setActiveTrack(null);
+                setPlaybackPosition(0);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={16} color="#64748B" />
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -3310,5 +3492,90 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: 0.3,
+  },
+  // Floating Bottom Audio Player Bar
+  floatingAudioBar: {
+    position: 'absolute',
+    bottom: 12,
+    left: 14,
+    right: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#F1F5F9',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+  miniProgressBar: {
+    height: 3,
+    backgroundColor: '#F1F5F9',
+    width: '100%',
+  },
+  miniProgressFill: {
+    height: '100%',
+    backgroundColor: '#FD5580',
+  },
+  floatingAudioBarInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  miniPlayBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FD5580',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  miniTrackTextCol: {
+    flex: 1,
+  },
+  miniTrackTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  miniTrackSub: {
+    fontSize: 10.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  miniNowPlayingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFF1F2',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  miniNowPlayingText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#E11D48',
+  },
+  miniCloseBtn: {
+    padding: 4,
+  },
+  activityCircleWrapperPlaying: {
+    borderColor: '#FD5580',
+    borderWidth: 2.5,
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });
