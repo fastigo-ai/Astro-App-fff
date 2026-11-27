@@ -1556,7 +1556,7 @@ export const CoursePreviewScreen = () => {
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 2: "UPGRADE TO UNLOCK" PREMIUM MEMBERSHIP MODAL   */}
+      {/* MODAL 2: FULL MEMBERSHIP UPGRADE SHEET                   */}
       {/* ======================================================== */}
       <Modal
         visible={showUpgradeModal}
@@ -1566,53 +1566,51 @@ export const CoursePreviewScreen = () => {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.upgradeCard}>
-            {/* VIP Seal Ribbon */}
-            <View style={styles.vipRibbonContainer}>
-              <View style={styles.vipGoldRibbon}>
-                <Text style={styles.vipStarText}>★ PREMIUM ★</Text>
-                <Text style={styles.vipMembershipText}>MEMBERSHIP</Text>
-                <Text style={styles.vipStarText}>★ PREMIUM ★</Text>
+            <View style={styles.sheetHandle} />
+
+            <View style={styles.previewHeaderRow}>
+              <View style={styles.previewBadge}>
+                <Sparkles size={12} color="#92400E" />
+                <Text style={styles.previewBadgeText}>PROGRAM MEMBERSHIP</Text>
               </View>
               <TouchableOpacity 
-                style={styles.closeUpgradeBtn}
+                style={styles.previewCloseBtn}
                 onPress={() => setShowUpgradeModal(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <X size={18} color="#FFFFFF" />
+                <X size={16} color="#64748B" />
               </TouchableOpacity>
             </View>
 
             {/* Title */}
-            <Text style={styles.upgradeMainTitle}>Upgrade to Unlock</Text>
+            <Text style={styles.upgradeMainTitle}>Unlock Complete Experience</Text>
+            <Text style={styles.upgradeNoticeSub}>
+              Astro Baby Free Demo includes full access to Month 2. Subscribe to unlock daily routines, 432Hz audio therapies, live interactive sessions, and mentor guidance for your full journey.
+            </Text>
 
-            {/* White Info Card */}
-            <View style={styles.upgradeWhiteBox}>
-              <Text style={styles.upgradeNoticeText}>
-                Astro Baby Garbh Sanskar Free demo is available{' '}
-                <Text style={{ fontWeight: '800', color: '#1F2937' }}>only for pregnancy month 2.</Text>
-              </Text>
-              <Text style={styles.upgradeNoticeSub}>
-                Please purchase the subscription to experience all 'Garbh Sanskar' features & Live sessions for your pregnancy month.
-              </Text>
-
+            <View style={styles.previewActionsCol}>
               {/* Button 1: Continue with 2nd Month Demo */}
               <TouchableOpacity
-                style={styles.continueDemoBtn}
+                style={styles.previewDemoBtn}
                 onPress={() => handleActivateDemo(2)}
+                activeOpacity={0.88}
               >
-                <Text style={styles.continueDemoText}>CONTINUE WITH 2ND MONTH DEMO</Text>
+                <Play size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
+                <Text style={styles.previewDemoBtnText}>Continue with Free Demo</Text>
+              </TouchableOpacity>
+
+              {/* Button 2: Explore Plans */}
+              <TouchableOpacity
+                style={styles.previewUpgradeBtn}
+                onPress={() => handleOpenPricing(tempMonth || selectedMonth)}
+                activeOpacity={0.88}
+              >
+                <Text style={styles.previewUpgradeBtnText}>
+                  Explore Subscription Plans
+                </Text>
+                <ChevronRight size={16} color="#0F172A" />
               </TouchableOpacity>
             </View>
-
-            {/* Button 2: Click for subscription (Gold button) */}
-            <TouchableOpacity
-              style={styles.subscriptionGoldBtn}
-              onPress={() => handleOpenPricing(tempMonth || selectedMonth)}
-              activeOpacity={0.88}
-            >
-              <Text style={styles.subscriptionGoldText}>
-                Click for <Text style={{ color: '#BE123C' }}>subscription</Text>
-              </Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1628,39 +1626,68 @@ export const CoursePreviewScreen = () => {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.previewCard}>
+            {/* Top Sheet Pill Handle */}
+            <View style={styles.sheetHandle} />
+
             <View style={styles.previewHeaderRow}>
               <View style={styles.previewBadge}>
-                <Sparkles size={13} color="#D97706" />
-                <Text style={styles.previewBadgeText}>DEMO FEATURE PREVIEW</Text>
+                <Sparkles size={12} color="#92400E" />
+                <Text style={styles.previewBadgeText}>GUIDED DEMO SESSION</Text>
               </View>
-              <TouchableOpacity onPress={() => setShowPreviewModal(false)}>
-                <X size={20} color="#6B7280" />
+              <TouchableOpacity 
+                style={styles.previewCloseBtn}
+                onPress={() => setShowPreviewModal(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={16} color="#64748B" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.previewTitle}>{previewContent?.title}</Text>
             <Text style={styles.previewSub}>{previewContent?.subtitle}</Text>
 
+            {/* Modern High-End Audio / Session Player Box */}
             <View style={styles.previewPlayerBox}>
-              <View style={styles.playCircleBig}>
-                <Play size={24} color="#FFFFFF" fill="#FFFFFF" />
+              <View style={styles.playerTopRow}>
+                <View style={styles.playCircleBig}>
+                  <Play size={18} color="#FFFFFF" fill="#FFFFFF" style={{ marginLeft: 2 }} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.playerTrackName} numberOfLines={1}>
+                    {previewContent?.title || 'Sample Demo Session'}
+                  </Text>
+                  <View style={styles.playerMetaRow}>
+                    <Music size={11} color="#64748B" />
+                    <Text style={styles.playerTrackDuration}>
+                      432Hz Soundwave • {previewContent?.duration || '15 Mins'}
+                    </Text>
+                  </View>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.playerTrackName}>Sample Demo Session</Text>
-                <Text style={styles.playerTrackDuration}>
-                  Duration: {previewContent?.duration}
-                </Text>
+
+              {/* Sleek Scrub Bar with Waveform & Timestamps */}
+              <View style={styles.scrubberContainer}>
+                <View style={styles.scrubberTrack}>
+                  <View style={styles.scrubberProgress} />
+                  <View style={styles.scrubberThumb} />
+                </View>
+                <View style={styles.scrubberTimeRow}>
+                  <Text style={styles.scrubberTimeText}>0:00</Text>
+                  <Text style={styles.scrubberTimeText}>{previewContent?.duration?.split(' ')[0] || '15:00'}</Text>
+                </View>
               </View>
             </View>
 
+            {/* Actions: Clean modern design, no cheesy crown emojis */}
             <View style={styles.previewActionsCol}>
               <TouchableOpacity
                 style={styles.previewDemoBtn}
                 onPress={() => handleActivateDemo(2)}
-                activeOpacity={0.85}
+                activeOpacity={0.88}
               >
+                <Play size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
                 <Text style={styles.previewDemoBtnText}>
-                  ▶ Play Month 2 Free Demo Session
+                  Play Free Demo Session
                 </Text>
               </TouchableOpacity>
 
@@ -1670,8 +1697,9 @@ export const CoursePreviewScreen = () => {
                 activeOpacity={0.88}
               >
                 <Text style={styles.previewUpgradeBtnText}>
-                  👑 Unlock Full 9-Month Program
+                  Unlock Full Course Access
                 </Text>
+                <ChevronRight size={16} color="#0F172A" />
               </TouchableOpacity>
             </View>
           </View>
@@ -1738,21 +1766,27 @@ export const CoursePreviewScreen = () => {
               Astro Baby brings you curated Brain Games, Logic Quizzes, Music Therapy & Puzzle Sessions for Pregnant Mothers to activate baby's left and right brain lobes.
             </Text>
 
-            <TouchableOpacity
-              style={styles.continueDemoBtn}
-              onPress={() => handleActivateDemo(2)}
-            >
-              <Text style={styles.continueDemoText}>TRY BRAIN ACTIVITIES IN MONTH 2 DEMO</Text>
-            </TouchableOpacity>
+            <View style={styles.previewActionsCol}>
+              <TouchableOpacity
+                style={styles.previewDemoBtn}
+                onPress={() => handleActivateDemo(2)}
+                activeOpacity={0.88}
+              >
+                <Play size={15} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
+                <Text style={styles.previewDemoBtnText}>Try Month 2 Demo Activities</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.subscriptionGoldBtn, { marginTop: 10 }]}
-              onPress={() => handleOpenPricing(selectedMonth)}
-            >
-              <Text style={styles.subscriptionGoldText}>
-                UNLOCK ALL BRAINUPEDIA SESSIONS →
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.previewUpgradeBtn}
+                onPress={() => handleOpenPricing(selectedMonth)}
+                activeOpacity={0.88}
+              >
+                <Text style={styles.previewUpgradeBtnText}>
+                  Unlock All Brainupedia Sessions
+                </Text>
+                <ChevronRight size={16} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -2790,78 +2824,32 @@ const styles = StyleSheet.create({
     color: '#78350F',
     marginTop: 1,
   },
-  // Modal 2: "Upgrade to Unlock"
+  // Modal 2: "Upgrade to Unlock" (Modern Sheet Design)
   upgradeCard: {
     width: '100%',
-    backgroundColor: '#8B5CF6',
-    borderRadius: 24,
-    padding: 18,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 26,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
     elevation: 8,
   },
-  vipRibbonContainer: {
-    width: '100%',
-    position: 'relative',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  vipGoldRibbon: {
-    backgroundColor: '#D97706',
-    borderWidth: 2,
-    borderColor: '#FDE68A',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 5,
-    alignItems: 'center',
-  },
-  vipStarText: {
-    fontSize: 9,
-    fontWeight: '900',
-    color: '#FEF3C7',
-  },
-  vipMembershipText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  closeUpgradeBtn: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    padding: 4,
-  },
   upgradeMainTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '900',
-    color: '#FEF08A',
-    marginVertical: 10,
-  },
-  upgradeWhiteBox: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  upgradeNoticeText: {
-    fontSize: 13,
-    color: '#374151',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 8,
+    color: '#0F172A',
+    marginBottom: 6,
+    letterSpacing: -0.2,
   },
   upgradeNoticeSub: {
-    fontSize: 12,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 17,
-    marginBottom: 14,
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 18,
+    marginBottom: 18,
   },
   continueDemoBtn: {
     width: '100%',
@@ -2892,17 +2880,27 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#1E1B4B',
   },
-  // Modal 3: Feature Preview Player
+  // Modal 3: Modern Feature Preview Player Sheet
   previewCard: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    elevation: 6,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E2E8F0',
+    alignSelf: 'center',
+    marginBottom: 12,
   },
   previewHeaderRow: {
     flexDirection: 'row',
@@ -2913,39 +2911,53 @@ const styles = StyleSheet.create({
   previewBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
   previewBadgeText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#92400E',
+    letterSpacing: 0.5,
+  },
+  previewCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   previewTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '900',
-    color: '#1F2937',
-    marginBottom: 6,
+    color: '#0F172A',
+    marginBottom: 4,
+    letterSpacing: -0.2,
   },
   previewSub: {
-    fontSize: 12,
-    color: '#4B5563',
-    lineHeight: 17,
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 18,
     marginBottom: 16,
   },
   previewPlayerBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    marginBottom: 18,
+  },
+  playerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 18,
   },
   playCircleBig: {
     width: 44,
@@ -2954,43 +2966,107 @@ const styles = StyleSheet.create({
     backgroundColor: '#FD5580',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 3,
   },
   playerTrackName: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#1F2937',
+    color: '#0F172A',
+  },
+  playerMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
   },
   playerTrackDuration: {
     fontSize: 11,
-    color: '#6B7280',
-    marginTop: 2,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  scrubberContainer: {
+    marginTop: 14,
+  },
+  scrubberTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E2E8F0',
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  scrubberProgress: {
+    width: '32%',
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: '#FD5580',
+  },
+  scrubberThumb: {
+    position: 'absolute',
+    left: '30%',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#FD5580',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.4,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  scrubberTimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  scrubberTimeText: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '600',
   },
   previewActionsCol: {
     gap: 10,
   },
   previewDemoBtn: {
-    backgroundColor: '#2563EB',
-    borderRadius: 14,
-    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FD5580',
+    borderRadius: 16,
+    paddingVertical: 14,
+    shadowColor: '#FD5580',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
   },
   previewDemoBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
   previewUpgradeBtn: {
-    backgroundColor: '#FEF08A',
-    borderWidth: 1,
-    borderColor: '#FDE047',
-    borderRadius: 14,
-    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
   },
   previewUpgradeBtnText: {
     fontSize: 13,
-    fontWeight: '900',
-    color: '#854D0E',
+    fontWeight: '800',
+    color: '#0F172A',
+    marginRight: 4,
   },
   // Modal 4: Thought of the Day Popup (Warm Vedic Aesthetic)
   thoughtPopupCard: {
@@ -3061,20 +3137,27 @@ const styles = StyleSheet.create({
   brainupediaPopupCard: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 26,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 8,
   },
   brainupediaPopupTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '900',
     color: '#86198F',
   },
   brainupediaPopupSub: {
-    fontSize: 12,
-    color: '#4B5563',
-    lineHeight: 17,
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 18,
     marginTop: 8,
-    marginBottom: 16,
+    marginBottom: 18,
   },
   // Modal 6: Dynamic Importance Sheet Styles
   importanceSheetCard: {
