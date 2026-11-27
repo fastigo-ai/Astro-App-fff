@@ -5,6 +5,7 @@ import { profileController } from '../modules/profile/profile.controller';
 import { mockSmsProvider } from '../modules/auth/sms/mockSmsProvider';
 import { UserJourneysCollection } from '../shared/db/dbStore';
 import { BYPASS_PHONE, BYPASS_OTP } from '../shared/config/constants';
+import { adminService } from '../modules/admin/admin.service';
 
 function createMockRes() {
   const res: any = {};
@@ -656,6 +657,52 @@ async function runTests() {
     }
     if (!swaggerSpec.paths['/api/v1/admin/users']?.get) {
       throw new Error('Missing /api/v1/admin/users in Swagger Spec');
+    }
+  });
+
+  // 27. Test User Journey saves DOB, birth month and confirmed month
+  await assert('authController.saveJourney saves DOB and computes birth month & name', async () => {
+    const testJourneyPhone = '9876599881';
+    const req: any = {
+      body: {
+        phone: testJourneyPhone,
+        name: 'Priyanka Sen',
+        dob: '18/09/1994',
+        stage: 'pregnant',
+        confirmed_month: 3,
+        remaining_months: 7,
+        city: 'Kolkata',
+        state: 'West Bengal',
+      },
+    };
+    const res = createMockRes();
+    await authController.saveJourney(req, res, () => {});
+
+    if (res.statusCode !== 200) throw new Error(`Expected 200, got ${res.statusCode}`);
+    if (res.data.data.dob !== '18/09/1994') throw new Error(`Expected DOB 18/09/1994, got ${res.data.data.dob}`);
+    if (res.data.data.birth_month !== 9) throw new Error(`Expected birth_month 9, got ${res.data.data.birth_month}`);
+    if (res.data.data.birth_month_name !== 'September') {
+      throw new Error(`Expected birth_month_name September, got ${res.data.data.birth_month_name}`);
+    }
+    if (res.data.data.confirmed_month !== 3) {
+      throw new Error(`Expected confirmed_month 3, got ${res.data.data.confirmed_month}`);
+    }
+  });
+
+  // 28. Test Admin getUsers returns rich profile with Birth Month & Journey details
+  await assert('adminService.getUsers returns consolidated user with birth month and stage details', async () => {
+    const users = adminService.getUsers();
+    const priyanka = users.find((u: any) => u.phone === '9876599881' || (u.phone && u.phone.includes('9876599881')));
+    if (!priyanka) throw new Error('Expected Priyanka Sen in admin users list');
+    if (priyanka.birth_month !== 9) throw new Error(`Expected birth_month 9, got ${priyanka.birth_month}`);
+    if (priyanka.birth_month_name !== 'September') {
+      throw new Error(`Expected birth_month_name September, got ${priyanka.birth_month_name}`);
+    }
+    if (priyanka.confirmed_month !== 3) {
+      throw new Error(`Expected confirmed_month 3, got ${priyanka.confirmed_month}`);
+    }
+    if (priyanka.stage !== 'pregnant') {
+      throw new Error(`Expected stage pregnant, got ${priyanka.stage}`);
     }
   });
 

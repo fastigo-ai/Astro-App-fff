@@ -14,6 +14,17 @@ export interface User {
   lmp_date?: string;
   avatar?: string;
   dob?: string;
+  birth_month?: string | number;
+  city?: string;
+  state?: string;
+  bloodGroup?: string;
+  doctorName?: string;
+  hospitalName?: string;
+  partnerName?: string;
+  remaining_months?: number;
+  selected_module?: string;
+  confirmed_month?: number;
+  baby_dob?: string;
   city?: string;
   state?: string;
   bloodGroup?: string;
@@ -25,6 +36,17 @@ export interface User {
 export interface MotherDetails {
   name: string;
   dob?: string;
+  birth_month?: string | number;
+  city?: string;
+  state?: string;
+  bloodGroup?: string;
+  doctorName?: string;
+  hospitalName?: string;
+  partnerName?: string;
+  remaining_months?: number;
+  selected_module?: string;
+  confirmed_month?: number;
+  baby_dob?: string;
   bloodGroup?: string;
   height?: string;
   weight?: string;
@@ -39,6 +61,17 @@ export interface FatherDetails {
   phone?: string;
   email?: string;
   dob?: string;
+  birth_month?: string | number;
+  city?: string;
+  state?: string;
+  bloodGroup?: string;
+  doctorName?: string;
+  hospitalName?: string;
+  partnerName?: string;
+  remaining_months?: number;
+  selected_module?: string;
+  confirmed_month?: number;
+  baby_dob?: string;
   bloodGroup?: string;
   occupation?: string;
   notes?: string;
@@ -155,6 +188,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(jData));
 
+    // Sync demo activation to backend
+    const phone = get().phoneNumber || get().user?.phone;
+    if (phone) {
+      api.post('/api/v1/auth/journey', {
+        phone,
+        stage: 'pregnant',
+        confirmed_month: confirmedMonth,
+        remaining_months: remainingMonths,
+      }).catch(() => {});
+    }
+
     set({
       hasSeenPricing: true,
       hasSeenIntro: true,
@@ -177,10 +221,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (data) {
         await AsyncStorage.setItem('@garbhcompanion/profile_data', JSON.stringify(data));
         
-        // Update user name in state
+        // Update user name, dob, city, state in state
         set((state) => ({
-          user: state.user ? { ...state.user, name: data.name } : { id: '1', phone: state.phoneNumber || '', name: data.name }
+          user: state.user
+            ? { ...state.user, name: data.name, dob: data.dob, city: data.city, state: data.state }
+            : { id: '1', phone: state.phoneNumber || '', name: data.name, dob: data.dob, city: data.city, state: data.state },
         }));
+
+        // Automatically sync to backend profile endpoint
+        const phone = get().phoneNumber || get().user?.phone;
+        if (phone) {
+          api.post('/api/v1/profile/details', {
+            phone,
+            name: data.name,
+            dob: data.dob,
+            city: data.city,
+            state: data.state,
+          }).catch(() => {});
+        }
       }
     }
     set({ hasProfile: val });
@@ -194,6 +252,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       if (extraData) {
         await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(extraData));
+      }
+
+      // Automatically sync life stage to backend
+      const phone = get().phoneNumber || get().user?.phone;
+      if (phone) {
+        api.post('/api/v1/auth/journey', {
+          phone,
+          stage: stageId || 'pregnant',
+          ...extraData,
+        }).catch(() => {});
       }
     }
     
@@ -224,6 +292,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setJourneyData: (data: JourneyData) => {
     set({ journeyData: data });
+    AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(data)).catch(() => {});
+    if (data.stage) {
+      AsyncStorage.setItem('@garbhcompanion/life_stage_data', data.stage).catch(() => {});
+    }
+
+    const phone = get().phoneNumber || get().user?.phone;
+    if (phone) {
+      api.post('/api/v1/auth/journey', {
+        phone,
+        ...data,
+      }).catch(() => {});
+    }
   },
 
   restoreSession: async () => {
@@ -254,6 +334,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const jData: JourneyData | null = extraData ? { stage: (stageId as any) || 'pregnant', ...extraData } : null;
     
     const storedAvatar = await AsyncStorage.getItem('@garbhcompanion/user_avatar');
+    const storedPhone = await AsyncStorage.getItem('@garbhcompanion/auth_phone');
     const storedPrograms = await AsyncStorage.getItem('@garbhcompanion/subscribed_programs');
     const storedActiveSubs = await AsyncStorage.getItem('@garbhcompanion/active_subscriptions');
     let parsedPrograms: string[] = [];
@@ -271,10 +352,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       set({ 
         status: 'authenticated', 
+        phoneNumber: profileData?.phone || storedPhone || null,
         user: { 
           id: '1', 
           name: profileData?.name || 'New Mom', 
-          phone: profileData?.phone || '',
+          phone: profileData?.phone || storedPhone || '',
           lmp_date: extraData?.lmp_date,
           avatar: storedAvatar || undefined,
           dob: profileData?.dob,
@@ -493,6 +575,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Save session locally
         await AsyncStorage.setItem('@mock_session', 'true');
         await AsyncStorage.setItem('@jwt_token', accessToken);
+        await AsyncStorage.setItem('@garbhcompanion/auth_phone', phoneNumber || user?.phone || '');
         if (refreshToken) {
           await AsyncStorage.setItem('@refresh_token', refreshToken);
         }
@@ -511,6 +594,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
           set({ 
             status: 'authenticated', 
+            phoneNumber: phoneNumber || user?.phone || '',
             user: { id: user?.id || '1', name: '', phone: phoneNumber || '' },
             otpRequestTimestamps: [],
             hasLanguage: !!hasLang,
@@ -554,11 +638,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
           set({ 
             status: 'authenticated', 
+            phoneNumber: phoneNumber || user?.phone || '',
             user: { 
               id: user?.id || '1', 
               name: user?.name || 'Mom', 
               phone: phoneNumber || user?.phone || '',
+              dob: user?.dob || '',
+              city: user?.city || '',
+              state: user?.state || '',
               lmp_date: user?.lmp_date,
+              avatar: user?.avatar,
+              bloodGroup: user?.bloodGroup,
+              doctorName: user?.doctorName,
+              hospitalName: user?.hospitalName,
+              partnerName: user?.partnerName,
             },
             otpRequestTimestamps: [],
             hasLanguage: true,

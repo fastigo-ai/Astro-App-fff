@@ -1,4 +1,5 @@
 import { profileRepository } from './profile.repository';
+import { parseDobInfo } from '../../shared/utils/dateUtils';
 import {
   IAvatarHistoryItem,
   IMotherDetails,
@@ -33,7 +34,19 @@ export const profileService = {
   async saveDetails(phone: string | undefined, details: Record<string, any>) {
     console.log(`[Backend] Saved Profile for ${phone}: Name=${details.name}, DOB=${details.dob}`);
     if (phone) {
-      await profileRepository.updatePreferencesByPhone(phone, details);
+      const dobInfo = parseDobInfo(details.dob);
+      const enrichedDetails = {
+        ...details,
+        ...(dobInfo.birth_month
+          ? { birth_month: dobInfo.birth_month }
+          : details.birth_month
+          ? { birth_month: details.birth_month }
+          : {}),
+        ...(dobInfo.birth_month_name ? { birth_month_name: dobInfo.birth_month_name } : {}),
+        ...(dobInfo.age ? { age: dobInfo.age } : {}),
+      };
+      await profileRepository.updatePreferencesByPhone(phone, enrichedDetails);
+      return enrichedDetails;
     }
     return details;
   },

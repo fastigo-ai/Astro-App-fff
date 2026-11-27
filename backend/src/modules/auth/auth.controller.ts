@@ -59,7 +59,21 @@ export const authController = {
 
   saveJourney: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { stage, lmp_date, edd_date, confirmed_month, remaining_months, planning_timeline } = req.body;
+      const {
+        stage,
+        lmp_date,
+        edd_date,
+        confirmed_month,
+        remaining_months,
+        planning_timeline,
+        dob,
+        birth_month,
+        city,
+        state,
+        name,
+        baby_dob,
+        selected_module,
+      } = req.body;
       const user = req.user;
       const phone = user?.phone || req.body.phone || '9366128220';
       const userId = user?.id || 'usr_123';
@@ -73,6 +87,13 @@ export const authController = {
         confirmed_month: Number(confirmed_month) || undefined,
         remaining_months: Number(remaining_months) || undefined,
         planning_timeline,
+        dob,
+        birth_month,
+        city,
+        state,
+        name,
+        baby_dob,
+        selected_module,
       });
 
       return res.status(200).json({

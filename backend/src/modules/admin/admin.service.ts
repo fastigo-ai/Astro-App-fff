@@ -1,5 +1,6 @@
 import { adminRepository } from './admin.repository';
 import { SUPER_ADMIN_PHONE, UserRole } from '../../shared/config/constants';
+import { normalizePhoneNumber, parseDobInfo } from '../../shared/utils/dateUtils';
 
 export const adminService = {
   getStats() {
@@ -42,17 +43,73 @@ export const adminService = {
   },
 
   getUsers() {
-    const users = adminRepository.getAllUsers();
+    const rawUsers = adminRepository.getAllUsers();
     const subscriptions = adminRepository.getAllSubscriptions();
     const payments = adminRepository.getAllPayments();
 
-    return users.map((u) => {
-      const userSubs = subscriptions.filter((s) => s.phone === u.phone);
+    // Deduplicate and merge users by normalized phone number
+    const userMap = new Map<string, any>();
+
+    for (const u of rawUsers) {
+      const normalizedPhone = normalizePhoneNumber(u.phone) || u.userId || u._id || 'unknown';
+      if (!userMap.has(normalizedPhone)) {
+        userMap.set(normalizedPhone, { ...u });
+      } else {
+        const existing = userMap.get(normalizedPhone);
+        // Merge records, preferring populated fields
+        userMap.set(normalizedPhone, {
+          ...existing,
+          ...u,
+          name: u.name || existing.name,
+          phone: u.phone || existing.phone,
+          dob: u.dob || existing.dob,
+          birth_month: u.birth_month || existing.birth_month,
+          birth_month_name: u.birth_month_name || existing.birth_month_name,
+          age: u.age || existing.age,
+          city: u.city || existing.city,
+          state: u.state || existing.state,
+          stage: u.stage || existing.stage,
+          confirmed_month: u.confirmed_month || existing.confirmed_month,
+          remaining_months: u.remaining_months || existing.remaining_months,
+          lmp_date: u.lmp_date || existing.lmp_date,
+          edd_date: u.edd_date || existing.edd_date,
+          baby_dob: u.baby_dob || existing.baby_dob,
+          bloodGroup: u.bloodGroup || existing.bloodGroup,
+          doctorName: u.doctorName || existing.doctorName,
+          hospitalName: u.hospitalName || existing.hospitalName,
+          partnerName: u.partnerName || existing.partnerName,
+          avatar: u.avatar || existing.avatar,
+          role: u.role || existing.role,
+          mother_details: u.mother_details || existing.mother_details,
+          father_details: u.father_details || existing.father_details,
+          doctor_details: u.doctor_details || existing.doctor_details,
+          selected_module: u.selected_module || existing.selected_module,
+        });
+      }
+    }
+
+    const mergedUsers = Array.from(userMap.values());
+
+    return mergedUsers.map((u) => {
+      const uNormPhone = normalizePhoneNumber(u.phone);
+      const userSubs = subscriptions.filter(
+        (s) => s.phone === u.phone || (uNormPhone && normalizePhoneNumber(s.phone) === uNormPhone)
+      );
       const activeSub = userSubs.find((s) => s.status === 'active');
-      const userPayments = payments.filter((p) => p.phone === u.phone);
+      const userPayments = payments.filter(
+        (p) => p.phone === u.phone || (uNormPhone && normalizePhoneNumber(p.phone) === uNormPhone)
+      );
+
+      const dobInfo = parseDobInfo(u.dob);
+      const birth_month = u.birth_month || dobInfo.birth_month;
+      const birth_month_name = u.birth_month_name || dobInfo.birth_month_name;
+      const age = u.age || dobInfo.age;
 
       return {
         ...u,
+        birth_month,
+        birth_month_name,
+        age,
         hasActiveSubscription: !!activeSub,
         activeSubscription: activeSub || null,
         allSubscriptions: userSubs,

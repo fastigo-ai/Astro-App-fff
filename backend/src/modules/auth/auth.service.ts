@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { authRepository } from './auth.repository';
 import { smsProvider } from './sms/smsProviderFactory';
 import { JWT_SECRET, SUPER_ADMIN_PHONE, UserRole } from '../../shared/config/constants';
+import { parseDobInfo } from '../../shared/utils/dateUtils';
 
 export const authService = {
   async sendOtp(phone: string) {
@@ -96,26 +97,48 @@ export const authService = {
   async saveJourney(params: {
     userId: string;
     phone: string;
-    stage: 'pregnant' | 'planning';
+    stage?: 'pregnant' | 'planning' | 'delivered' | 'bal_sanskar' | string;
     lmp_date?: string;
     edd_date?: string;
+    baby_dob?: string;
     confirmed_month?: number;
     remaining_months?: number;
     planning_timeline?: string;
+    dob?: string;
+    birth_month?: string | number;
+    city?: string;
+    state?: string;
+    name?: string;
+    selected_module?: string;
   }) {
     console.log(
-      `[Backend] Saving Journey to Collection for user ${params.phone}: Stage=${params.stage}, Month=${params.confirmed_month}, Remaining=${params.remaining_months}`
+      `[Backend] Saving Journey to Collection for user ${params.phone}: Stage=${params.stage}, Month=${params.confirmed_month}, Remaining=${params.remaining_months}, DOB=${params.dob}`
     );
+
+    const dobInfo = parseDobInfo(params.dob);
 
     return authRepository.upsertUserJourney(params.phone, {
       userId: params.userId,
       phone: params.phone,
-      stage: params.stage,
+      stage: params.stage as any,
       lmp_date: params.lmp_date,
       edd_date: params.edd_date,
+      baby_dob: params.baby_dob,
       confirmed_month: params.confirmed_month ? Number(params.confirmed_month) : undefined,
       remaining_months: params.remaining_months ? Number(params.remaining_months) : undefined,
       planning_timeline: params.planning_timeline,
+      selected_module: params.selected_module,
+      ...(params.name ? { name: params.name } : {}),
+      ...(params.city ? { city: params.city } : {}),
+      ...(params.state ? { state: params.state } : {}),
+      ...(params.dob ? { dob: params.dob } : {}),
+      ...(dobInfo.birth_month
+        ? { birth_month: dobInfo.birth_month }
+        : params.birth_month
+        ? { birth_month: params.birth_month }
+        : {}),
+      ...(dobInfo.birth_month_name ? { birth_month_name: dobInfo.birth_month_name } : {}),
+      ...(dobInfo.age ? { age: dobInfo.age } : {}),
     });
   },
 
