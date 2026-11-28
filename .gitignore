@@ -77,3 +77,4 @@ backend/data/
 # Android APK/AAB binaries
 *.apk
 *.aab
+**/keystore.properties

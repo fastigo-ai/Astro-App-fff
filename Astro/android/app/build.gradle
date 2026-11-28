@@ -93,7 +93,15 @@ android {
             keyPassword 'android'
         }
         release {
-            if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
+            def keystorePropsFile = rootProject.file('keystore.properties')
+            if (keystorePropsFile.exists()) {
+                def keystoreProps = new Properties()
+                keystoreProps.load(new FileInputStream(keystorePropsFile))
+                storeFile file(keystoreProps['MYAPP_UPLOAD_STORE_FILE'])
+                storePassword keystoreProps['MYAPP_UPLOAD_STORE_PASSWORD']
+                keyAlias keystoreProps['MYAPP_UPLOAD_KEY_ALIAS']
+                keyPassword keystoreProps['MYAPP_UPLOAD_KEY_PASSWORD']
+            } else if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
                 storeFile file(MYAPP_UPLOAD_STORE_FILE)
                 storePassword MYAPP_UPLOAD_STORE_PASSWORD
                 keyAlias MYAPP_UPLOAD_KEY_ALIAS
@@ -106,7 +114,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig (project.hasProperty('MYAPP_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug)
+            def hasKeystoreFile = rootProject.file('keystore.properties').exists() || project.hasProperty('MYAPP_UPLOAD_STORE_FILE')
+            signingConfig (hasKeystoreFile ? signingConfigs.release : signingConfigs.debug)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
