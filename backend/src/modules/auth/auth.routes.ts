@@ -12,6 +12,7 @@ router.post('/send-otp', sendOtpRateLimiter, authController.sendOtp);
 router.post('/verify-otp', verifyOtpRateLimiter, authController.verifyOtp);
 
 router.post('/refresh', authController.refreshToken);
+router.post('/refresh-token', authController.refreshToken);
 router.post('/journey', optionalAuthMiddleware, authController.saveJourney);
 
 export default router;

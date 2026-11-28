@@ -91,12 +91,12 @@ class ApiClient {
 
       if (!response.ok) {
         // If unauthorized and we have a refresh token, try refreshing
-        if (response.status === 401 && !this.isRefreshing && endpoint !== '/auth/refresh-token' && endpoint !== '/auth/verify-otp') {
+        if (response.status === 401 && !this.isRefreshing && endpoint !== '/auth/refresh' && endpoint !== '/auth/refresh-token' && endpoint !== '/auth/verify-otp') {
           const refreshToken = this.getRefreshToken();
           if (refreshToken) {
             try {
               this.isRefreshing = true;
-              const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+              const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ refreshToken }),
