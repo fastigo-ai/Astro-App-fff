@@ -65,6 +65,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
   const logout = useAuthStore((state) => state.logout);
   const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
   const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
 
   const isSubscribed =
     subscriptionStatus === 'active' ||
@@ -306,10 +307,12 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
               activeOpacity={0.8}
               onPress={() => {
                 const parent = navigation.getParent();
-                if (parent) {
-                  (parent as any).navigate('Pricing');
+                const nav = (parent || navigation) as any;
+                const targetCourse = activeProgramId || 'garbh_sanskar';
+                if (targetCourse === 'garbh_sanskar') {
+                  nav.navigate('Pricing');
                 } else {
-                  (navigation as any).navigate('Pricing');
+                  nav.navigate('Course', { courseId: targetCourse, initialTab: 'pricing' });
                 }
               }}
               accessibilityRole="button"

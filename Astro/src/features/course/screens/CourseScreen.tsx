@@ -38,7 +38,7 @@ import {
   HelpCircle,
   ExternalLink,
 } from 'lucide-react-native';
-import { PROGRAMS_DATA, ProgramTier } from '../data/programsData';
+import { PROGRAMS_DATA, ProgramTier, ProgramDetail } from '../data/programsData';
 import { useAuthStore } from '~/store/useAuthStore';
 import { api, baseURL } from '~/shared/api';
 
@@ -67,9 +67,67 @@ export const CourseScreen: React.FC = () => {
       ? 'garbh_sanskar'
       : rawCourseId;
 
-  const program = useMemo(() => {
-    return PROGRAMS_DATA[canonicalCourseId] || PROGRAMS_DATA[rawCourseId] || PROGRAMS_DATA['garbh_sanskar'];
-  }, [canonicalCourseId, rawCourseId]);
+  const [dynamicProgram, setDynamicProgram] = useState<any>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchCourseData = async () => {
+      try {
+        const res = await api.get(`/api/v1/courses/${canonicalCourseId}`);
+        if (res.data?.success && res.data?.data && isMounted) {
+          setDynamicProgram(res.data.data);
+        }
+      } catch (err) {
+        // Fallback gracefully to PROGRAMS_DATA
+      }
+    };
+    fetchCourseData();
+    return () => {
+      isMounted = false;
+    };
+  }, [canonicalCourseId]);
+
+  const program: ProgramDetail = useMemo(() => {
+    const base = PROGRAMS_DATA[canonicalCourseId] || PROGRAMS_DATA[rawCourseId] || PROGRAMS_DATA['garbh_sanskar'];
+    if (!dynamicProgram) return base;
+
+    // Normalize tiers from backend if available
+    const tiers: ProgramTier[] =
+      Array.isArray(dynamicProgram.tiers) && dynamicProgram.tiers.length > 0
+        ? dynamicProgram.tiers.map((t: any) => ({
+            id: t.id || `${dynamicProgram.id}-${t.durationMonths || 1}`,
+            name: t.name || 'Standard Package',
+            hindiName: t.hindiName || t.name || 'मानक पैकेज',
+            tagline: t.tagline || '',
+            badge: t.badge || '',
+            duration: t.duration || `${t.durationMonths || 1} Month Access`,
+            durationMonths: Number(t.durationMonths) || 1,
+            originalPrice: Number(t.originalPrice) || Number(t.calculatedPrice) || 4999,
+            calculatedPrice: Number(t.calculatedPrice) || Number(t.price) || 2499,
+            discountPercent:
+              Number(t.discountPercent) ||
+              Math.max(
+                0,
+                Math.round(
+                  (((Number(t.originalPrice) || 4999) - (Number(t.calculatedPrice) || 2499)) /
+                    (Number(t.originalPrice) || 4999)) *
+                    100
+                )
+              ),
+            monthlyRate:
+              t.monthlyRate ||
+              `₹${Math.round((Number(t.calculatedPrice) || 2499) / (Number(t.durationMonths) || 1))}/mo`,
+            highlightText: t.highlightText || t.tagline || '',
+            features: Array.isArray(t.features) ? t.features : [],
+          }))
+        : base.tiers;
+
+    return {
+      ...base,
+      ...dynamicProgram,
+      tiers,
+    } as ProgramDetail;
+  }, [canonicalCourseId, rawCourseId, dynamicProgram]);
 
   // Auth & Subscription State
   const user = useAuthStore((state) => state.user);

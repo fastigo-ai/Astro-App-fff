@@ -389,25 +389,47 @@ export const coursesService = {
         originalPrice,
         discountPercent,
       },
-      tiers: [
-        {
-          id: `${id}-full`,
-          name: 'Utkarsh (Full Access)',
-          tagline: 'Complete Program till delivery',
-          duration: `${durationMonths} Months`,
-          durationMonths,
-          originalPrice,
-          calculatedPrice: price,
-          discountPercent,
-          monthlyRate: `₹${Math.round(price / durationMonths)}/mo`,
-          highlightText: `Complete ${durationMonths}-month curriculum`,
-          features: customFeatures.length > 0 ? customFeatures : [
-            'Daily Vedic Mantras & Garbh Samvad audios',
-            'Pregnancy Brain Stimulation cognitive puzzles',
-            'Live Doctor Zoom sessions & recorded masterclasses',
+      tiers: Array.isArray(body.tiers) && body.tiers.length > 0
+        ? body.tiers.map((t: any, index: number) => {
+            const tDuration = Number(t.durationMonths) || durationMonths;
+            const tCalcPrice = Number(t.calculatedPrice) || Number(t.price) || price;
+            const tOrigPrice = Number(t.originalPrice) || originalPrice;
+            const tDiscount = Math.max(0, Math.round(((tOrigPrice - tCalcPrice) / tOrigPrice) * 100));
+            return {
+              id: t.id || `${id}-tier-${index + 1}`,
+              name: t.name || `Package Tier ${index + 1}`,
+              hindiName: t.hindiName || t.name || '',
+              tagline: t.tagline || '',
+              badge: t.badge || '',
+              duration: t.duration || `${tDuration} Months`,
+              durationMonths: tDuration,
+              originalPrice: tOrigPrice,
+              calculatedPrice: tCalcPrice,
+              discountPercent: tDiscount,
+              monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / tDuration)}/mo`,
+              highlightText: t.highlightText || t.tagline || '',
+              features: Array.isArray(t.features) ? t.features : customFeatures,
+            };
+          })
+        : [
+            {
+              id: `${id}-full`,
+              name: 'Utkarsh (Full Access)',
+              tagline: 'Complete Program till delivery',
+              duration: `${durationMonths} Months`,
+              durationMonths,
+              originalPrice,
+              calculatedPrice: price,
+              discountPercent,
+              monthlyRate: `₹${Math.round(price / durationMonths)}/mo`,
+              highlightText: `Complete ${durationMonths}-month curriculum`,
+              features: customFeatures.length > 0 ? customFeatures : [
+                'Daily Vedic Mantras & Garbh Samvad audios',
+                'Pregnancy Brain Stimulation cognitive puzzles',
+                'Live Doctor Zoom sessions & recorded masterclasses',
+              ],
+            },
           ],
-        },
-      ],
       experienceConfig,
       status: body.status || 'active',
       overview: body.overview || '',
@@ -502,8 +524,54 @@ export const coursesService = {
       };
     }
 
+    let updatedTiers = existing.tiers;
+    if (body.tiers && Array.isArray(body.tiers)) {
+      updatedTiers = body.tiers.map((t: any, index: number) => {
+        const tDurationMonths = Number(t.durationMonths) || Number(body.durationMonths) || existing.durationMonths || 1;
+        const tCalcPrice = Number(t.calculatedPrice) || Number(t.price) || 2499;
+        const tOrigPrice = Number(t.originalPrice) || Number(t.calculatedPrice) || 4499;
+        const tDiscount = Math.max(0, Math.round(((tOrigPrice - tCalcPrice) / tOrigPrice) * 100));
+        return {
+          id: t.id || `${id}-tier-${index + 1}`,
+          name: t.name || `Package Tier ${index + 1}`,
+          hindiName: t.hindiName || t.name || '',
+          tagline: t.tagline || '',
+          badge: t.badge || '',
+          duration: t.duration || `${tDurationMonths} Months`,
+          durationMonths: tDurationMonths,
+          originalPrice: tOrigPrice,
+          calculatedPrice: tCalcPrice,
+          discountPercent: tDiscount,
+          monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / tDurationMonths)}/mo`,
+          highlightText: t.highlightText || t.tagline || '',
+          features: Array.isArray(t.features) ? t.features : [],
+        };
+      });
+    } else if (body.price !== undefined || body.originalPrice !== undefined) {
+      const pPrice = Number(body.price) || existing.pricing?.currentPrice || 2499;
+      const pOrig = Number(body.originalPrice) || existing.pricing?.originalPrice || 4499;
+      const pDur = Number(body.durationMonths) || existing.durationMonths || 1;
+      const pDisc = Math.max(0, Math.round(((pOrig - pPrice) / pOrig) * 100));
+      if (Array.isArray(updatedTiers) && updatedTiers.length > 0) {
+        updatedTiers = updatedTiers.map((tier, idx) => {
+          if (idx === 0) {
+            return {
+              ...tier,
+              calculatedPrice: pPrice,
+              originalPrice: pOrig,
+              durationMonths: pDur,
+              discountPercent: pDisc,
+              monthlyRate: `₹${Math.round(pPrice / pDur)}/mo`,
+            };
+          }
+          return tier;
+        });
+      }
+    }
+
     return courseRepository.updateById(id, {
       ...body,
+      tiers: updatedTiers,
       cardHighlights: updatedCardHighlights,
       experienceConfig: updatedExp,
       updatedAt: new Date().toISOString(),

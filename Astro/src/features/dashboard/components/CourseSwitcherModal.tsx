@@ -81,6 +81,11 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
   const isProgramSubscribed = useAuthStore(state => state.isProgramSubscribed);
 
   const handleSelectCourse = async (courseId: string) => {
+    const isSubscribed = isProgramSubscribed(courseId) || (courseId === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan'));
+    if (!isSubscribed) {
+      handleExploreCourse(courseId);
+      return;
+    }
     await setActiveProgramId(courseId);
     onClose();
   };
@@ -88,11 +93,8 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
   const handleExploreCourse = (courseId: string) => {
     onClose();
     const parent = navigation.getParent();
-    if (parent) {
-      parent.navigate('CourseScreen', { courseId, initialTab: 'overview' });
-    } else {
-      navigation.navigate('CourseScreen', { courseId, initialTab: 'overview' });
-    }
+    const nav = parent || navigation;
+    nav.navigate('Course', { courseId, initialTab: 'pricing' });
   };
 
   return (

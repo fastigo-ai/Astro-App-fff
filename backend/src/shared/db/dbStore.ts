@@ -396,6 +396,12 @@ export interface IProgramSchemeRecord {
   overview: string;
   whoIsItFor: string;
   duration: string;
+  durationMonths?: number;
+  pricing?: {
+    currentPrice: number;
+    originalPrice: number;
+    discountPercent?: number;
+  };
   imageUrl?: string;
   stage?: 'planning' | 'pregnant' | 'parenting';
   cardHighlights?: string[];
@@ -467,6 +473,7 @@ export interface ILiveClass {
   registeredCount?: number;
   maxCapacity?: number;
   isFreePreview?: boolean;
+  thumbnail?: string;
   recordingUrl?: string;
   notesUrl?: string;
   recordedClassId?: string;

@@ -211,9 +211,11 @@ export const FertilityTrackerScreen: React.FC = () => {
             <TouchableOpacity
               style={styles.unlockCourseBtn}
               onPress={() => {
-                navigation.navigate('Pricing', {
-                  selectedMonth: 1,
-                  remainingMonths: 3,
+                const parent = navigation.getParent();
+                const nav = parent || navigation;
+                nav.navigate('Course', {
+                  courseId: 'beej_sanskar',
+                  initialTab: 'pricing',
                 });
               }}
               activeOpacity={0.88}

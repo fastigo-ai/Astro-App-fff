@@ -39,6 +39,7 @@ export default function CoursesListPage() {
     price: 2499,
     originalPrice: 4499,
     taglinePill: '',
+    tiers: [],
     showThoughtOfDay: true,
     showLiveSessions: true,
     showBrainupedia: true,
@@ -84,6 +85,32 @@ export default function CoursesListPage() {
       price: course.pricing?.currentPrice || course.price || 2499,
       originalPrice: course.pricing?.originalPrice || course.originalPrice || 4499,
       taglinePill: exp.taglinePill || '',
+      tiers:
+        Array.isArray(course.tiers) && course.tiers.length > 0
+          ? course.tiers.map((t: any) => ({
+              id: t.id || `tier_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+              name: t.name || '',
+              tagline: t.tagline || '',
+              badge: t.badge || '',
+              duration: t.duration || `${t.durationMonths || 1} Months`,
+              durationMonths: t.durationMonths || 1,
+              originalPrice: t.originalPrice || 4499,
+              calculatedPrice: t.calculatedPrice || t.price || 2499,
+              featuresText: Array.isArray(t.features) ? t.features.join('\n') : t.features || '',
+            }))
+          : [
+              {
+                id: `${course.id || 'tier'}-1`,
+                name: `${course.title || 'Course'} Complete`,
+                tagline: 'Complete Program Access',
+                badge: 'RECOMMENDED',
+                duration: `${course.durationMonths || 6} Months`,
+                durationMonths: course.durationMonths || 6,
+                originalPrice: course.pricing?.originalPrice || course.originalPrice || 4499,
+                calculatedPrice: course.pricing?.currentPrice || course.price || 2499,
+                featuresText: 'Daily guided audio & meditation\nLive doctor sessions\nComprehensive course materials',
+              },
+            ],
       showThoughtOfDay: exp.widgets?.showThoughtOfDay ?? true,
       showLiveSessions: exp.widgets?.showLiveSessions ?? true,
       showBrainupedia: exp.widgets?.showBrainupedia ?? true,
@@ -110,6 +137,36 @@ export default function CoursesListPage() {
     });
   };
 
+  const handleAddTier = () => {
+    const newTier = {
+      id: `tier_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: 'New Package Plan',
+      tagline: 'Package Duration & Benefits',
+      badge: '',
+      duration: '30 Days Routine',
+      durationMonths: 1,
+      calculatedPrice: 1999,
+      originalPrice: 3999,
+      featuresText: 'Full access to daily guided sessions\nDoctor & mentor support',
+    };
+    setEditFormData({
+      ...editFormData,
+      tiers: [...(editFormData.tiers || []), newTier],
+    });
+  };
+
+  const handleRemoveTier = (index: number) => {
+    const updated = [...(editFormData.tiers || [])];
+    updated.splice(index, 1);
+    setEditFormData({ ...editFormData, tiers: updated });
+  };
+
+  const handleTierChange = (index: number, field: string, value: any) => {
+    const updated = [...(editFormData.tiers || [])];
+    updated[index] = { ...updated[index], [field]: value };
+    setEditFormData({ ...editFormData, tiers: updated });
+  };
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCourse) return;
@@ -132,6 +189,20 @@ export default function CoursesListPage() {
         originalPrice: Number(editFormData.originalPrice),
         cardHighlights,
         taglinePill: editFormData.taglinePill,
+        tiers: (editFormData.tiers || []).map((t: any) => ({
+          id: t.id,
+          name: t.name,
+          tagline: t.tagline,
+          badge: t.badge,
+          duration: t.duration,
+          durationMonths: Number(t.durationMonths) || 1,
+          originalPrice: Number(t.originalPrice) || Number(t.calculatedPrice) || 3999,
+          calculatedPrice: Number(t.calculatedPrice) || 1999,
+          features: String(t.featuresText || '')
+            .split('\n')
+            .map((s: string) => s.trim())
+            .filter(Boolean),
+        })),
         showThoughtOfDay: editFormData.showThoughtOfDay,
         showLiveSessions: editFormData.showLiveSessions,
         showBrainupedia: editFormData.showBrainupedia,
@@ -509,6 +580,155 @@ export default function CoursesListPage() {
                     placeholder="e.g. मैं से माँ तक की आनंदमयी यात्रा"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-saffron-500"
                   />
+                </div>
+              </div>
+
+              {/* Dynamic Course Pricing Schemes & Packages (Tiers) */}
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-purple-50/50 border border-indigo-200/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-indigo-950 flex items-center">
+                      <Sparkles className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+                      Dynamic Course Pricing Schemes & Packages (Tiers)
+                    </span>
+                    <p className="text-[11px] text-indigo-700 mt-0.5">
+                      Configure custom packages for this course. These appear in the mobile app packages screen and Blinkit-grade checkout.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddTier}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition inline-flex items-center space-x-1"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    <span>Add Package Plan</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {(editFormData.tiers || []).map((tier: any, index: number) => (
+                    <div
+                      key={tier.id || index}
+                      className="p-3.5 bg-white rounded-xl border border-indigo-100 shadow-xs space-y-3"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span className="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                          <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold flex items-center justify-center">
+                            {index + 1}
+                          </span>
+                          <span>{tier.name || `Plan Scheme #${index + 1}`}</span>
+                        </span>
+                        {(editFormData.tiers || []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTier(index)}
+                            className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-0.5 rounded transition inline-flex items-center"
+                          >
+                            <Trash2 className="w-3 h-3 mr-1" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Package Plan Name *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={tier.name}
+                            onChange={(e) => handleTierChange(index, 'name', e.target.value)}
+                            placeholder="e.g. Beej Sanskar Starter (30 Days)"
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Badge (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={tier.badge || ''}
+                            onChange={(e) => handleTierChange(index, 'badge', e.target.value)}
+                            placeholder="e.g. MOST EFFECTIVE"
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Duration Label
+                          </label>
+                          <input
+                            type="text"
+                            value={tier.duration}
+                            onChange={(e) => handleTierChange(index, 'duration', e.target.value)}
+                            placeholder="e.g. 30 Days Detox Routine"
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Duration (Months)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={24}
+                            value={tier.durationMonths}
+                            onChange={(e) => handleTierChange(index, 'durationMonths', Number(e.target.value))}
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Calculated Fee (₹) *
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            value={tier.calculatedPrice}
+                            onChange={(e) => handleTierChange(index, 'calculatedPrice', Number(e.target.value))}
+                            placeholder="3499"
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                            Original Fee (₹)
+                          </label>
+                          <input
+                            type="number"
+                            value={tier.originalPrice}
+                            onChange={(e) => handleTierChange(index, 'originalPrice', Number(e.target.value))}
+                            placeholder="9999"
+                            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Key Plan Features (one per line)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={tier.featuresText}
+                          onChange={(e) => handleTierChange(index, 'featuresText', e.target.value)}
+                          placeholder="e.g. Dual partner Ayurvedic health evaluation&#10;Personalized Beej Shuddhi herbal detox guidance&#10;Ovulation & fertile window hormonal tracker"
+                          className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
