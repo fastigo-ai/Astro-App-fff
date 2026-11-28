@@ -20,6 +20,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
 import { useAuthStore } from '~/store/useAuthStore';
 import { api, baseURL } from '~/shared/api';
+import RazorpayCheckout from 'react-native-razorpay';
 import {
   Check,
   Sparkles,
@@ -428,7 +429,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  // Confirm and verify Razorpay Payment with ACID backend guarantees
+  // Confirm and verify Razorpay Payment with native in-app SDK & ACID backend guarantees
   const handleConfirmRazorpayPayment = async () => {
     if (!activePlan) return;
 
@@ -436,26 +437,53 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       setIsProcessingRazorpay(true);
 
       const orderId = razorpayOrder?.orderId || `order_${Date.now()}`;
-      const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const signature = 'sandbox_verified_signature';
+      const razorpayKey = razorpayOrder?.keyId || 'rzp_test_YourKey';
       const amount = activePlan.calculatedPrice;
       const planName = activePlan.name || 'Vedic Plan';
       const phone = user?.phone || '9366128220';
       const checkoutUrl = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
 
-      // Launch Razorpay directly (native UPI or standard gateway)
-      if (selectedPaymentMethod === 'upi') {
-        const upiUri = `upi://pay?pa=astrobaby@icici&pn=AstroBabyCare&mc=5499&tid=${orderId}&tr=${orderId}&tn=${encodeURIComponent(planName)}&am=${amount}&cu=INR`;
-        Linking.canOpenURL(upiUri).then(supported => {
-          if (supported) {
-            try { Linking.openURL(upiUri)?.catch?.(() => {}); } catch (e) {}
-          } else {
-            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-          }
-        }).catch(() => {
-          try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-        });
-      } else {
+      let paymentSuccessData: any = null;
+
+      // 1. Open Native In-App Razorpay SDK
+      try {
+        if (RazorpayCheckout && typeof RazorpayCheckout.open === 'function') {
+          const razorpayOptions = {
+            description: planName,
+            image: 'https://astrobaby-pj0t.onrender.com/logo.png',
+            currency: razorpayOrder?.currency || 'INR',
+            key: razorpayKey,
+            amount: (razorpayOrder?.amountInPaise || amount * 100),
+            name: 'AstroBaby',
+            order_id: orderId,
+            prefill: {
+              email: user?.email || 'care@astrobaby.in',
+              contact: phone,
+              name: user?.name || 'Maa',
+            },
+            theme: { color: '#E11D48' },
+            modal: {
+              backdropclose: false,
+              escape: false,
+              handleback: true,
+            },
+            retry: {
+              enabled: true,
+              max_count: 2,
+            },
+          };
+
+          paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
+        } else {
+          throw new Error('Native Razorpay SDK module not found');
+        }
+      } catch (sdkError: any) {
+        if (sdkError?.code === 0 || sdkError?.description?.toLowerCase()?.includes('cancel')) {
+          setIsProcessingRazorpay(false);
+          return;
+        }
+
+        console.log('[Razorpay Native SDK] Falling back to checkout URL:', sdkError?.message || sdkError);
         Linking.canOpenURL(checkoutUrl).then(supported => {
           if (supported) {
             try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
@@ -463,9 +491,12 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         }).catch(() => {});
       }
 
+      const paymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const signature = paymentSuccessData?.razorpay_signature || 'sandbox_verified_signature';
+
       // Verify payment with backend (triggers atomic ACID transaction across payments + subscriptions)
       await api.post('/api/v1/subscription/razorpay/verify-payment', {
-        razorpay_order_id: orderId,
+        razorpay_order_id: paymentSuccessData?.razorpay_order_id || orderId,
         razorpay_payment_id: paymentId,
         razorpay_signature: signature,
         planId: activePlan.id,

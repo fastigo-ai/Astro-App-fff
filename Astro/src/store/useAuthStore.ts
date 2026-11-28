@@ -10,6 +10,7 @@ export interface User {
   id: string;
   name: string;
   phone: string;
+  email?: string;
   role?: UserRole;
   lmp_date?: string;
   avatar?: string;

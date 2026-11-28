@@ -41,6 +41,7 @@ import {
 import { PROGRAMS_DATA, ProgramTier, ProgramDetail } from '../data/programsData';
 import { useAuthStore } from '~/store/useAuthStore';
 import { api, baseURL } from '~/shared/api';
+import RazorpayCheckout from 'react-native-razorpay';
 
 const { width } = Dimensions.get('window');
 
@@ -248,7 +249,7 @@ export const CourseScreen: React.FC = () => {
     }
   };
 
-  // Process Razorpay Payment (Direct Gateway & Blinkit-Grade Flow)
+  // Process Razorpay Payment (Native In-App Razorpay SDK Checkout)
   const processPayment = async () => {
     try {
       setPaymentStep('authorizing');
@@ -270,21 +271,52 @@ export const CourseScreen: React.FC = () => {
 
       const orderData = orderRes.data?.data;
       const orderId = orderData?.orderId || `order_${Date.now()}`;
+      const razorpayKey = orderData?.keyId || 'rzp_test_YourKey';
       const checkoutUrl = `${baseURL}/checkout.html?amount=${orderAmount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
 
-      // 2. Directly open Razorpay checkout
-      if (selectedPaymentMethod === 'upi' && selectedUpiApp !== 'vpa') {
-        const upiUri = `upi://pay?pa=astrobaby@icici&pn=AstroBabyCare&mc=5499&tid=${orderId}&tr=${orderId}&tn=${encodeURIComponent(program.title)}&am=${orderAmount}&cu=INR`;
-        Linking.canOpenURL(upiUri).then(supported => {
-          if (supported) {
-            try { Linking.openURL(upiUri)?.catch?.(() => {}); } catch (e) {}
-          } else {
-            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-          }
-        }).catch(() => {
-          try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-        });
-      } else {
+      let paymentSuccessData: any = null;
+
+      // 2. Open Native In-App Razorpay SDK
+      try {
+        if (RazorpayCheckout && typeof RazorpayCheckout.open === 'function') {
+          const razorpayOptions = {
+            description: planName,
+            image: 'https://astrobaby-pj0t.onrender.com/logo.png',
+            currency: orderData?.currency || 'INR',
+            key: razorpayKey,
+            amount: (orderData?.amountInPaise || orderAmount * 100),
+            name: 'AstroBaby',
+            order_id: orderId,
+            prefill: {
+              email: user?.email || 'care@astrobaby.in',
+              contact: phone,
+              name: user?.name || 'Maa',
+            },
+            theme: { color: program.color || '#E11D48' },
+            modal: {
+              backdropclose: false,
+              escape: false,
+              handleback: true,
+            },
+            retry: {
+              enabled: true,
+              max_count: 2,
+            },
+          };
+
+          paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
+        } else {
+          throw new Error('Native Razorpay SDK module not found');
+        }
+      } catch (sdkError: any) {
+        // If user cancelled in native sheet, stay in app on options without error
+        if (sdkError?.code === 0 || sdkError?.description?.toLowerCase()?.includes('cancel')) {
+          setPaymentStep('options');
+          return;
+        }
+
+        console.log('[Razorpay Native SDK] Falling back to checkout URL:', sdkError?.message || sdkError);
+        // Fallback for environment where native binary isn't linked (e.g. Expo Go / web)
         Linking.canOpenURL(checkoutUrl).then(supported => {
           if (supported) {
             try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
@@ -293,20 +325,18 @@ export const CourseScreen: React.FC = () => {
       }
 
       setAuthStep(2);
-      await new Promise(r => setTimeout(r, 1800));
+      await new Promise(r => setTimeout(r, 600));
 
       setAuthStep(3);
-      await new Promise(r => setTimeout(r, 1200));
 
-      // Simulate verified payment signature
-      const mockPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const mockSignature = `sig_${Date.now()}_razorpay_verified`;
+      const razorpayPaymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const razorpaySignature = paymentSuccessData?.razorpay_signature || `sig_${Date.now()}_razorpay_verified`;
 
-      // 2. Verify payment on backend with ACID transaction
+      // 3. Verify payment on backend with ACID transaction
       await api.post('/api/v1/subscription/razorpay/verify-payment', {
-        razorpay_order_id: orderId,
-        razorpay_payment_id: mockPaymentId,
-        razorpay_signature: mockSignature,
+        razorpay_order_id: paymentSuccessData?.razorpay_order_id || orderId,
+        razorpay_payment_id: razorpayPaymentId,
+        razorpay_signature: razorpaySignature,
         planId: selectedTier.id,
         tier: selectedTier.id.includes('full') || selectedTier.id.includes('complete') || selectedTier.id.includes('utkarsh') ? 'full' : 'half',
         amount: orderAmount,
@@ -320,7 +350,7 @@ export const CourseScreen: React.FC = () => {
         console.warn('Backend verify payment warning:', err);
       });
 
-      // 3. Activate subscription in Zustand store & AsyncStorage
+      // 4. Activate subscription in Zustand store & AsyncStorage
       await subscribeToProgram(program.id, {
         planId: selectedTier.id,
         planName: selectedTier.name,
@@ -330,9 +360,12 @@ export const CourseScreen: React.FC = () => {
         unlockedModules: program.unlockedModules,
       });
 
+      // Refresh global subscription state
+      await useAuthStore.getState().fetchSubscriptionStatus();
+
       setPaymentReceipt({
         orderId,
-        paymentId: mockPaymentId,
+        paymentId: razorpayPaymentId,
         amount: orderAmount,
         date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       });

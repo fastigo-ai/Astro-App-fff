@@ -250,3 +250,14 @@ jest.mock('~/shared/api', () => ({
   },
 }));
 
+// Mock react-native-razorpay native SDK
+jest.mock('react-native-razorpay', () => ({
+  open: jest.fn().mockImplementation((options) => {
+    return Promise.resolve({
+      razorpay_payment_id: `pay_${Date.now()}_test`,
+      razorpay_order_id: options?.order_id || `order_${Date.now()}`,
+      razorpay_signature: `sig_${Date.now()}_verified`,
+    });
+  }),
+}));
+
