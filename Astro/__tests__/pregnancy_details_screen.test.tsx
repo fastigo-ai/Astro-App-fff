@@ -52,7 +52,7 @@ describe('PregnancyDetailsScreen & Profile Integration Test', () => {
     await render(<ProfileScreen />);
 
     // Check that collected pregnancy details are displayed on ProfileScreen
-    expect(screen.getByText(/Pregnancy Month 4|माह 4/)).toBeTruthy();
+    expect(screen.getAllByText(/Pregnancy Month 4|माह 4/)[0]).toBeTruthy();
     expect(screen.getByText(/15 Oct 2027/)).toBeTruthy();
     expect(screen.getByText(/10 Jan 2027/)).toBeTruthy();
 

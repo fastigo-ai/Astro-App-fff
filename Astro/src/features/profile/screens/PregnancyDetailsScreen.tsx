@@ -60,23 +60,24 @@ export const PregnancyDetailsScreen: React.FC = () => {
 
   // Profile Form States
   const [avatar, setAvatar] = useState<string | undefined>(user?.avatar);
-  const [name, setName] = useState(user?.name || 'Loving Mother');
-  const [phone] = useState(user?.phone || '9366128220');
-  const [dob, setDob] = useState(user?.dob || '14/08/1996');
-  const [city, setCity] = useState(user?.city || 'Delhi');
-  const [stateName, setStateName] = useState(user?.state || 'Delhi');
+  const [name, setName] = useState(user?.name || '');
+  const [phone] = useState(user?.phone || '');
+  const [dob, setDob] = useState(user?.dob || '');
+  const [babyDob, setBabyDob] = useState(user?.baby_dob || '');
+  const [city, setCity] = useState(user?.city || '');
+  const [stateName, setStateName] = useState(user?.state || '');
 
   // Pregnancy Journey Form States
   const [stage, setStage] = useState<'pregnant' | 'planning' | 'bal_sanskar'>(journeyData?.stage || 'pregnant');
-  const [month, setMonth] = useState<number>(journeyData?.confirmed_month || 4);
-  const [lmpDate, setLmpDate] = useState<string>(journeyData?.lmp_date || user?.lmp_date || '10 Jan 2027');
-  const [eddDate, setEddDate] = useState<string>(journeyData?.edd_date || '15 Oct 2027');
+  const [month, setMonth] = useState<number | undefined>(journeyData?.confirmed_month || (journeyData?.stage === 'pregnant' ? 4 : undefined));
+  const [lmpDate, setLmpDate] = useState<string>(journeyData?.lmp_date || user?.lmp_date || '');
+  const [eddDate, setEddDate] = useState<string>(journeyData?.edd_date || '');
 
   // Medical & Care States
-  const [doctorName, setDoctorName] = useState(user?.doctorName || 'Dr. Radhika Sen');
-  const [hospitalName, setHospitalName] = useState(user?.hospitalName || 'Apollo Cradle Maternity Hospital');
-  const [bloodGroup, setBloodGroup] = useState(user?.bloodGroup || 'B+');
-  const [partnerName, setPartnerName] = useState(user?.partnerName || 'Vipul Sharma');
+  const [doctorName, setDoctorName] = useState(user?.doctorName || '');
+  const [hospitalName, setHospitalName] = useState(user?.hospitalName || '');
+  const [bloodGroup, setBloodGroup] = useState(user?.bloodGroup || '');
+  const [partnerName, setPartnerName] = useState(user?.partnerName || '');
 
   // Date picker states
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -92,7 +93,7 @@ export const PregnancyDetailsScreen: React.FC = () => {
     return { num: 3, label: isHindi ? 'तृतीय तिमाही (Trimester 3)' : '3rd Trimester', weeks: '27 - 40 Weeks' };
   };
 
-  const trimesterInfo = getTrimester(month);
+  const trimesterInfo = getTrimester(month || 4);
 
   // Upload or Change Photo as DP
   const handlePickAvatar = async () => {
@@ -172,41 +173,44 @@ export const PregnancyDetailsScreen: React.FC = () => {
     try {
       setIsSaving(true);
 
-      const remainingMonths = Math.max(1, 10 - month);
+      const isPregnant = stage === 'pregnant';
+      const remainingMonths = isPregnant && month ? Math.max(1, 10 - month) : undefined;
 
       // 1. Update user profile
       await updateUserProfile({
         name: name.trim(),
         avatar,
         dob,
+        baby_dob: stage === 'bal_sanskar' ? babyDob : undefined,
         city,
         state: stateName,
         bloodGroup,
         doctorName,
         hospitalName,
         partnerName,
-        lmp_date: lmpDate,
+        lmp_date: isPregnant ? lmpDate : undefined,
       });
 
       // 2. Update journey data
       await updateJourneyDetails({
         stage,
-        confirmed_month: month,
+        confirmed_month: isPregnant ? month : undefined,
         remaining_months: remainingMonths,
-        lmp_date: lmpDate,
-        edd_date: eddDate,
+        lmp_date: isPregnant ? lmpDate : undefined,
+        edd_date: isPregnant ? eddDate : undefined,
       });
 
       // 3. Sync to API
       await api.post('/api/v1/profile/details', {
         name: name.trim(),
         dob,
+        baby_dob: stage === 'bal_sanskar' ? babyDob : undefined,
         city,
         state: stateName,
         bloodGroup,
         doctorName,
         stage,
-        month,
+        month: isPregnant ? month : undefined,
       }).catch(() => {});
 
       Alert.alert(
@@ -369,7 +373,21 @@ export const PregnancyDetailsScreen: React.FC = () => {
             >
               <Text style={styles.stageEmoji}>🤰</Text>
               <Text style={[styles.stageText, stage === 'pregnant' && styles.stageTextActive]}>
-                {isHindi ? 'वर्तमान में गर्भवती' : 'Currently Pregnant'}
+                {isHindi ? 'गर्भवती' : 'Pregnant'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.stageOption,
+                stage === 'bal_sanskar' && styles.stageOptionActive,
+              ]}
+              onPress={() => setStage('bal_sanskar')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.stageEmoji}>👶</Text>
+              <Text style={[styles.stageText, stage === 'bal_sanskar' && styles.stageTextActive]}>
+                {isHindi ? 'बाल संस्कार (०-२)' : 'Bal Sanskar'}
               </Text>
             </TouchableOpacity>
 
@@ -383,7 +401,7 @@ export const PregnancyDetailsScreen: React.FC = () => {
             >
               <Text style={styles.stageEmoji}>🌱</Text>
               <Text style={[styles.stageText, stage === 'planning' && styles.stageTextActive]}>
-                {isHindi ? 'शिशु की योजना (Planning)' : 'Conception Planning'}
+                {isHindi ? 'योजना' : 'Planning'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -433,7 +451,7 @@ export const PregnancyDetailsScreen: React.FC = () => {
                     activeOpacity={0.8}
                   >
                     <Calendar size={14} color="#C2410C" />
-                    <Text style={styles.datePickerBtnText}>{lmpDate}</Text>
+                    <Text style={styles.datePickerBtnText}>{lmpDate || (isHindi ? 'तिथि चुनें' : 'Select Date')}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -448,11 +466,37 @@ export const PregnancyDetailsScreen: React.FC = () => {
                     activeOpacity={0.8}
                   >
                     <Clock size={14} color="#15803D" />
-                    <Text style={[styles.datePickerBtnText, { color: '#15803D' }]}>{eddDate}</Text>
+                    <Text style={[styles.datePickerBtnText, { color: '#15803D' }]}>{eddDate || (isHindi ? 'अपेक्षित प्रसव तिथि' : 'Expected Due Date')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             </>
+          ) : stage === 'bal_sanskar' ? (
+            <View style={styles.planningBox}>
+              <Baby size={18} color="#059669" />
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text style={[styles.planningBoxText, { color: '#065F46', fontWeight: '700' }]}>
+                  {isHindi ? 'बाल संस्कार (०-२ वर्ष) सक्रिय है' : 'Bal Sanskar (0-2 Years) Program Active'}
+                </Text>
+                <Text style={[styles.planningBoxText, { color: '#047857', marginTop: 4, fontSize: 12 }]}>
+                  {isHindi
+                    ? 'शिशु का दैनिक मस्तिष्क विकास, स्वर्णप्राशन ड्रॉप्स व संवेदी खिलौने ट्रैक किए जा रहे हैं।'
+                    : 'Infant sensory toys, brain stimulation cards & Suvarnaprashan immunity tracker active.'}
+                </Text>
+                <View style={{ marginTop: 10 }}>
+                  <Text style={[styles.fieldLabel, { fontSize: 12, marginBottom: 4 }]}>
+                    {isHindi ? 'शिशु जन्म तिथि (Baby DOB):' : 'Baby Date of Birth / Age:'}
+                  </Text>
+                  <TextInput
+                    style={[styles.textInput, { height: 40, fontSize: 13, backgroundColor: '#FFFFFF' }]}
+                    value={babyDob}
+                    onChangeText={setBabyDob}
+                    placeholder="e.g. 6 Months / 14 Nov 2026"
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+              </View>
+            </View>
           ) : (
             <View style={styles.planningBox}>
               <Sparkles size={16} color="#D97706" />

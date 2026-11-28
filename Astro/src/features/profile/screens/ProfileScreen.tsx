@@ -83,6 +83,27 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     ? new Date(primarySub.expiresAt).toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 
+  const profileStatus = React.useMemo(() => {
+    if (journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal')) {
+      return isHindi ? 'बाल संस्कार • ०-२ वर्ष 👶' : 'Bal Sanskar • 0-2 Years 👶';
+    }
+    if (journeyData?.stage === 'planning' || journeyData?.selected_module?.includes('beej') || journeyData?.selected_module?.includes('garbhdhaan')) {
+      return isHindi ? 'गर्भधारण पूर्व तैयारी 🌱' : 'Preconception Planning 🌱';
+    }
+    if (journeyData?.selected_module === 'infant_care') {
+      return isHindi ? 'शिशु देखभाल एवं स्वास्थ्य 🌸' : 'Infant Care & Healing 🌸';
+    }
+    if (journeyData?.stage === 'pregnant' || journeyData?.selected_module?.includes('garbh')) {
+      if (journeyData?.confirmed_month) {
+        const m = journeyData.confirmed_month;
+        const trim = m <= 3 ? (isHindi ? 'प्रथम' : '1st') : m <= 6 ? (isHindi ? 'द्वितीय' : '2nd') : (isHindi ? 'तृतीय' : '3rd');
+        return isHindi ? `गर्भावस्था माह ${m} • ${trim} तिमाही ✨` : `Pregnancy Month ${m} • ${trim} Trimester ✨`;
+      }
+      return isHindi ? 'गर्भ संस्कार यात्रा ✨' : 'Garbh Sanskar Journey ✨';
+    }
+    return t('profile.status');
+  }, [journeyData, isHindi, t]);
+
   const insets = useSafeAreaInsets();
   const [notifications, setNotifications] = React.useState(true);
   const [isContactModalVisible, setContactModalVisible] = React.useState(false);
@@ -223,7 +244,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
           
           <Text style={styles.profileName}>{name}</Text>
           <View style={styles.statusPill}>
-            <Text style={styles.statusText}>{t('profile.status')}</Text>
+            <Text style={styles.statusText}>{profileStatus}</Text>
           </View>
         </View>
 
@@ -385,7 +406,13 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
             <View style={styles.cardGroup}>
               <SettingItem 
                 icon={<Calendar size={22} color="#EC4899" />} 
-                title={t('profile.pregnancyDetails')} 
+                title={
+                  journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal')
+                    ? (isHindi ? 'शिशु व संस्कार विवरण' : 'Baby & Program Details')
+                    : journeyData?.stage === 'planning' || journeyData?.selected_module?.includes('beej')
+                    ? (isHindi ? 'गर्भधारण पूर्व विवरण' : 'Conception Profile Details')
+                    : t('profile.pregnancyDetails')
+                } 
                 subtitle={isHindi ? 'सभी विवरण देखें व फोटो (DP) अपडेट करें' : 'View all collected details & update DP'} 
                 onPress={() => navigateToScreen('PregnancyDetails')}
               />

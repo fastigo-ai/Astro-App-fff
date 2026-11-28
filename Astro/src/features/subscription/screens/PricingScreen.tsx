@@ -157,6 +157,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
   const [isProcessingRazorpay, setIsProcessingRazorpay] = useState(false);
   const [razorpayOrder, setRazorpayOrder] = useState<any>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
+  const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm' | 'cred'>('gpay');
 
   // Krishna Coming Business & Urgency Additions
   const [countdownSeconds, setCountdownSeconds] = useState(894);
@@ -961,12 +962,40 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.razorpayMethodTitle}>UPI (Instant & Zero Fee)</Text>
-                  <Text style={styles.razorpayMethodSubtitle}>Google Pay, PhonePe, Paytm, BHIM</Text>
+                  <Text style={styles.razorpayMethodSubtitle}>Google Pay, PhonePe, Paytm, CRED</Text>
                 </View>
                 <View style={[styles.razorpayRadioCircle, selectedPaymentMethod === 'upi' && styles.razorpayRadioCircleSelected]}>
                   {selectedPaymentMethod === 'upi' && <View style={styles.radioDot} />}
                 </View>
               </TouchableOpacity>
+
+              {selectedPaymentMethod === 'upi' && (
+                <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>
+                  {[
+                    { id: 'gpay', name: 'Google Pay', icon: '🟢' },
+                    { id: 'phonepe', name: 'PhonePe', icon: '🟣' },
+                    { id: 'paytm', name: 'Paytm', icon: '🔵' },
+                    { id: 'cred', name: 'CRED', icon: '⚫' },
+                  ].map(app => (
+                    <TouchableOpacity
+                      key={app.id}
+                      style={{
+                        flex: 1,
+                        backgroundColor: selectedUpiApp === app.id ? '#EFF6FF' : '#F8FAFC',
+                        borderWidth: 1.5,
+                        borderColor: selectedUpiApp === app.id ? '#2563EB' : '#E2E8F0',
+                        borderRadius: 10,
+                        paddingVertical: 8,
+                        alignItems: 'center',
+                      }}
+                      onPress={() => setSelectedUpiApp(app.id as any)}
+                    >
+                      <Text style={{ fontSize: 16 }}>{app.icon}</Text>
+                      <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#1E1B4B', marginTop: 2 }}>{app.name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
 
               {/* Cards */}
               <TouchableOpacity

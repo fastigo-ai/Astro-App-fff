@@ -21,7 +21,7 @@ export const VideoBanner = () => {
           <View style={styles.points}>
             <Text style={styles.pointText}>• 5 IIT-JEE Zone Toppers</Text>
             <Text style={styles.pointText}>• 2 IIT-JEE All India Toppers</Text>
-            <Text style={styles.pointText}>• Mentor to thousands of Pregnant Ladies across the world</Text>
+            <Text style={styles.pointText}>• Mentor to thousands of Parents & Expectant Mothers across the world</Text>
           </View>
 
           <TouchableOpacity 
