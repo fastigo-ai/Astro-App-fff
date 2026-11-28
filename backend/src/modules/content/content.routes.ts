@@ -11,7 +11,7 @@ import {
   IRemedyRecord,
   IBumpFrameRecord,
 } from '../../shared/db/dbStore';
-import { authMiddleware, adminMiddleware } from '../../shared/middlewares/authMiddleware';
+import { authMiddleware, requireAdmin } from '../../shared/middlewares/authMiddleware';
 
 const SEED_STORIES: IStoryRecord[] = [
   {
@@ -224,7 +224,7 @@ router.get('/stories', async (req: Request, res: Response, next: NextFunction) =
   }
 });
 
-router.post('/stories', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/stories', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
     const created = await StoriesCollection.insert({
@@ -237,7 +237,7 @@ router.post('/stories', authMiddleware, adminMiddleware, async (req: Request, re
   }
 });
 
-router.put('/stories/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/stories/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await StoriesCollection.update(String(req.params.id), req.body);
     if (!updated) return res.status(404).json({ success: false, error: 'Story not found' });
@@ -247,7 +247,7 @@ router.put('/stories/:id', authMiddleware, adminMiddleware, async (req: Request,
   }
 });
 
-router.delete('/stories/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/stories/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await StoriesCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Story not found' });
@@ -274,7 +274,7 @@ router.get('/audios', async (req: Request, res: Response, next: NextFunction) =>
   }
 });
 
-router.post('/audios', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/audios', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
     const created = await AudioTracksCollection.insert({
@@ -287,7 +287,7 @@ router.post('/audios', authMiddleware, adminMiddleware, async (req: Request, res
   }
 });
 
-router.put('/audios/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await AudioTracksCollection.update(String(req.params.id), req.body);
     if (!updated) return res.status(404).json({ success: false, error: 'Audio track not found' });
@@ -297,7 +297,7 @@ router.put('/audios/:id', authMiddleware, adminMiddleware, async (req: Request, 
   }
 });
 
-router.delete('/audios/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await AudioTracksCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Audio track not found' });
@@ -333,7 +333,7 @@ router.get('/safety', async (req: Request, res: Response, next: NextFunction) =>
   }
 });
 
-router.post('/safety', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/safety', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.name) return res.status(400).json({ success: false, error: 'Name is required' });
     const created = await SafetyItemsCollection.insert({
@@ -346,7 +346,7 @@ router.post('/safety', authMiddleware, adminMiddleware, async (req: Request, res
   }
 });
 
-router.put('/safety/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/safety/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await SafetyItemsCollection.update(String(req.params.id), req.body);
     if (!updated) return res.status(404).json({ success: false, error: 'Safety item not found' });
@@ -356,7 +356,7 @@ router.put('/safety/:id', authMiddleware, adminMiddleware, async (req: Request, 
   }
 });
 
-router.delete('/safety/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/safety/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await SafetyItemsCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Safety item not found' });
@@ -383,7 +383,7 @@ router.get('/remedies', async (req: Request, res: Response, next: NextFunction) 
   }
 });
 
-router.post('/remedies', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/remedies', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
     const created = await RemediesCollection.insert({
@@ -396,7 +396,7 @@ router.post('/remedies', authMiddleware, adminMiddleware, async (req: Request, r
   }
 });
 
-router.put('/remedies/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/remedies/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await RemediesCollection.update(String(req.params.id), req.body);
     if (!updated) return res.status(404).json({ success: false, error: 'Remedy not found' });
@@ -406,7 +406,7 @@ router.put('/remedies/:id', authMiddleware, adminMiddleware, async (req: Request
   }
 });
 
-router.delete('/remedies/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/remedies/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await RemediesCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Remedy not found' });
@@ -446,7 +446,7 @@ router.get('/bump-frames', async (_req: Request, res: Response, next: NextFuncti
   }
 });
 
-router.post('/bump-frames', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/bump-frames', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.name) return res.status(400).json({ success: false, error: 'Frame name is required' });
     const created = await BumpFramesCollection.insert({
@@ -461,7 +461,7 @@ router.post('/bump-frames', authMiddleware, adminMiddleware, async (req: Request
   }
 });
 
-router.put('/bump-frames/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/bump-frames/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await BumpFramesCollection.update(String(req.params.id), {
       ...req.body,
@@ -475,7 +475,7 @@ router.put('/bump-frames/:id', authMiddleware, adminMiddleware, async (req: Requ
   }
 });
 
-router.delete('/bump-frames/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/bump-frames/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await BumpFramesCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Bump frame not found' });

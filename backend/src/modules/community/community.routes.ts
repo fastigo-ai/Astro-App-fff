@@ -6,7 +6,7 @@ import {
   ReviewsCollection,
   IReviewRecord,
 } from '../../shared/db/dbStore';
-import { optionalAuthMiddleware, authMiddleware, adminMiddleware } from '../../shared/middlewares/authMiddleware';
+import { optionalAuthMiddleware, authMiddleware, requireAdmin } from '../../shared/middlewares/authMiddleware';
 
 const DEFAULT_REVIEWS: IReviewRecord[] = [
   {
@@ -120,7 +120,7 @@ reviewsRouter.post('/', optionalAuthMiddleware, async (req: Request, res: Respon
   }
 });
 
-reviewsRouter.delete('/:id', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+reviewsRouter.delete('/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await ReviewsCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Review not found' });
@@ -224,7 +224,7 @@ contactRouter.post('/', optionalAuthMiddleware, async (req: Request, res: Respon
   }
 });
 
-contactRouter.get('/', authMiddleware, adminMiddleware, async (_req: Request, res: Response, next: NextFunction) => {
+contactRouter.get('/', authMiddleware, requireAdmin, async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const items = ContactInquiriesCollection.read();
     const sorted = [...items].sort(
@@ -236,7 +236,7 @@ contactRouter.get('/', authMiddleware, adminMiddleware, async (_req: Request, re
   }
 });
 
-contactRouter.put('/:id/status', authMiddleware, adminMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+contactRouter.put('/:id/status', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const status = req.body.status;
     if (!['pending', 'contacted', 'resolved'].includes(status)) {
