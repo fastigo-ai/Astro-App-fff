@@ -56,6 +56,9 @@ export default function UsersManagementPage() {
   const [newRole, setNewRole] = useState<'user' | 'admin' | 'super_admin'>('admin');
   const [grantModalUser, setGrantModalUser] = useState<any | null>(null);
   const [grantMonths, setGrantMonths] = useState(6);
+  const [grantProgramId, setGrantProgramId] = useState<string>('garbh_sanskar');
+  const [grantTierName, setGrantTierName] = useState<string>('Full Access (Admin Grant)');
+  const [coursesList, setCoursesList] = useState<any[]>([]);
 
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const isSuperAdmin = currentUser?.role === 'super_admin';
@@ -79,7 +82,97 @@ export default function UsersManagementPage() {
   useEffect(() => {
     setCurrentUser(api.getStoredUser());
     loadUsers();
+    api
+      .listCourses()
+      .then((res: any) => {
+        if (res && res.data) {
+          setCoursesList(res.data);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const COURSES_CATALOG = coursesList.length > 0
+    ? coursesList
+    : [
+        {
+          id: 'garbh_sanskar',
+          title: 'Garbh Sanskar (Pregnancy Care)',
+          category: 'Pregnancy',
+          durationMonths: 6,
+          tiers: [
+            { id: 'garbhsanskar-utkarsh', name: 'Utkarsh (Complete Journey)', durationMonths: 6 },
+            { id: 'garbhsanskar-aadhar', name: 'Aadhar (3 Months Starter)', durationMonths: 3 },
+          ],
+        },
+        {
+          id: 'beej_sanskar',
+          title: 'Beej Sanskar (Preconception Detox)',
+          category: 'Preconception',
+          durationMonths: 3,
+          tiers: [
+            { id: 'beej-complete', name: 'Beej Shuddhi Complete (Couple)', durationMonths: 3 },
+            { id: 'beej-starter', name: 'Beej Sanskar Starter (30 Days)', durationMonths: 1 },
+          ],
+        },
+        {
+          id: 'bal_sanskar',
+          title: 'Bal Sanskar (Infant 0-2 Yrs)',
+          category: 'Newborn',
+          durationMonths: 12,
+          tiers: [
+            { id: 'bal-complete', name: 'Bal Sanskar 1-Year Comprehensive', durationMonths: 12 },
+            { id: 'bal-starter', name: 'Bal Sanskar 6-Months Foundation', durationMonths: 6 },
+          ],
+        },
+        {
+          id: 'garbhdhaan_sanskar',
+          title: 'Garbhadhaan Sanskar (Muhurat & Conception)',
+          category: 'Planning',
+          durationMonths: 6,
+          tiers: [
+            { id: 'garbhdhaan-full', name: 'Complete Muhurat & Health Protocol', durationMonths: 6 },
+          ],
+        },
+        {
+          id: 'infant_care',
+          title: 'Infant Care & Lactation Support',
+          category: 'Parenting',
+          durationMonths: 6,
+          tiers: [
+            { id: 'infant-full', name: 'Complete Infant Care & Nutrition', durationMonths: 6 },
+          ],
+        },
+        {
+          id: 'consultations',
+          title: 'Doctor & Jyotish Consultations',
+          category: 'Consultations',
+          durationMonths: 1,
+          tiers: [
+            { id: 'consult-single', name: '1-on-1 Specialist Consultation', durationMonths: 1 },
+          ],
+        },
+      ];
+
+  const handleSelectCourseForGrant = (programId: string) => {
+    setGrantProgramId(programId);
+    const found = COURSES_CATALOG.find((c: any) => c.id === programId);
+    if (found) {
+      const defaultDuration = found.durationMonths || 6;
+      setGrantMonths(defaultDuration);
+      if (found.tiers && found.tiers.length > 0) {
+        setGrantTierName(found.tiers[0].name || `${found.title} (Admin Grant)`);
+      } else {
+        setGrantTierName(`${found.title} (Admin Grant)`);
+      }
+    }
+  };
+
+  const handleOpenGrantModal = (user: any) => {
+    setGrantModalUser(user);
+    const initialCourse = user.last_subscribed_program || user.selected_module || 'garbh_sanskar';
+    handleSelectCourseForGrant(initialCourse);
+  };
 
   const handleAssignRole = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,12 +194,12 @@ export default function UsersManagementPage() {
     try {
       await api.grantUser({
         phone: grantModalUser.phone,
-        programId: 'sampurna_vedic_garbhsanskar',
+        programId: grantProgramId,
         durationMonths: grantMonths,
-        tierName: 'Admin Grant (Full Access)',
+        tierName: grantTierName,
       });
       setGrantModalUser(null);
-      loadUsers();
+      await loadUsers();
     } catch (err: any) {
       alert(err.message || 'Failed to grant subscription');
     }
@@ -478,15 +571,23 @@ export default function UsersManagementPage() {
                         {/* Subscription */}
                         <td className="px-6 py-4">
                           {hasActive ? (
-                            <div>
-                              <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                                <CheckCircle className="w-3.5 h-3.5 mr-1" /> Active
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                <CheckCircle className="w-3 h-3 mr-1" /> Active ({user.subscribedPrograms?.length || 1})
                               </span>
-                              {user.activeSubscription?.planName && (
+                              {user.activeSubscriptions && user.activeSubscriptions.length > 0 ? (
+                                <div className="space-y-0.5 mt-0.5">
+                                  {user.activeSubscriptions.map((sub: any, sIdx: number) => (
+                                    <div key={sIdx} className="text-[10px] text-slate-700 font-semibold truncate max-w-[150px]">
+                                      • {sub.planName || sub.programId}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : user.activeSubscription?.planName ? (
                                 <div className="text-[10px] text-slate-500 font-medium mt-0.5 line-clamp-1 max-w-[130px]">
                                   {user.activeSubscription.planName}
                                 </div>
-                              )}
+                              ) : null}
                             </div>
                           ) : (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600">
@@ -519,14 +620,15 @@ export default function UsersManagementPage() {
                             </button>
                           )}
 
-                          {!hasActive ? (
-                            <button
-                              onClick={() => setGrantModalUser(user)}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
-                            >
-                              Grant Sub
-                            </button>
-                          ) : (
+                          <button
+                            onClick={() => handleOpenGrantModal(user)}
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+                            title="Grant any Vedic Course subscription"
+                          >
+                            Grant Course
+                          </button>
+
+                          {hasActive && (
                             <button
                               onClick={() => handleRevoke(user.phone)}
                               className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition"
@@ -828,17 +930,17 @@ export default function UsersManagementPage() {
               {/* Action Buttons inside Modal */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                 <div className="space-x-2">
-                  {!selectedUserDetails.hasActiveSubscription ? (
-                    <button
-                      onClick={() => {
-                        setGrantModalUser(selectedUserDetails);
-                        setSelectedUserDetails(null);
-                      }}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
-                    >
-                      Grant Full Subscription
-                    </button>
-                  ) : (
+                  <button
+                    onClick={() => {
+                      handleOpenGrantModal(selectedUserDetails);
+                      setSelectedUserDetails(null);
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
+                  >
+                    {selectedUserDetails.hasActiveSubscription ? '+ Grant Additional Course' : 'Grant Course Access'}
+                  </button>
+
+                  {selectedUserDetails.hasActiveSubscription && (
                     <button
                       onClick={() => {
                         handleRevoke(selectedUserDetails.phone);
@@ -922,39 +1024,191 @@ export default function UsersManagementPage() {
         {/* Grant Subscription Modal */}
         {grantModalUser && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-              <h3 className="text-lg font-bold text-slate-900">Grant Subscription Override</h3>
-              <p className="text-xs text-slate-500">
-                Grant full premium Garbh Sanskar access to{' '}
-                <span className="font-mono text-slate-700">{grantModalUser.phone}</span>.
-              </p>
+            <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 flex items-center">
+                  <Sparkles className="w-4 h-4 text-emerald-600 mr-2" />
+                  Grant Course Subscription Override
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Grant active access for any Vedic course to{' '}
+                  <span className="font-semibold text-slate-800">{grantModalUser.name || 'User'}</span> (
+                  <span className="font-mono text-slate-700">{grantModalUser.phone}</span>).
+                </p>
+              </div>
+
+              {/* Existing Subscriptions Banner */}
+              {grantModalUser.activeSubscriptions && grantModalUser.activeSubscriptions.length > 0 && (
+                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-xs space-y-1">
+                  <span className="font-bold text-amber-900 block">
+                    Currently Active Course Subscriptions:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {grantModalUser.activeSubscriptions.map((s: any, idx: number) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded-lg text-[11px] font-semibold"
+                      >
+                        ✓ {s.planName || s.programId} ({s.durationMonths || 6}m)
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-amber-700 pt-0.5">
+                    * The granted course will be available concurrently; the mother can switch between all active courses freely.
+                  </p>
+                </div>
+              )}
 
               <form onSubmit={handleGrantSubscription} className="space-y-4">
+                {/* Course Selection */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Duration (Months)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Select Course / Program *
+                  </label>
+                  <select
+                    value={grantProgramId}
+                    onChange={(e) => handleSelectCourseForGrant(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {COURSES_CATALOG.map((c: any) => (
+                      <option key={c.id} value={c.id}>
+                        {c.id.includes('beej')
+                          ? '🌱 '
+                          : c.id.includes('bal')
+                          ? '👶 '
+                          : c.id.includes('dhaan') || c.id.includes('dhan')
+                          ? '🌸 '
+                          : c.id.includes('infant')
+                          ? '🍼 '
+                          : c.id.includes('consult')
+                          ? '🩺 '
+                          : '🤰 '}
+                        {c.title} ({c.category || 'Vedic'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Package Tier / Scheme */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Package Tier Scheme / Title
+                  </label>
+                  {(() => {
+                    const selectedCourse = COURSES_CATALOG.find((c: any) => c.id === grantProgramId);
+                    const tiers = selectedCourse?.tiers || [];
+                    if (tiers.length > 0) {
+                      return (
+                        <div className="space-y-2">
+                          <select
+                            onChange={(e) => {
+                              const t = tiers.find((item: any) => item.name === e.target.value);
+                              if (t) {
+                                setGrantTierName(t.name);
+                                if (t.durationMonths) setGrantMonths(Number(t.durationMonths));
+                              } else {
+                                setGrantTierName(e.target.value);
+                              }
+                            }}
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          >
+                            {tiers.map((t: any, idx: number) => (
+                              <option key={idx} value={t.name}>
+                                {t.name} ({t.duration || `${t.durationMonths} Months`})
+                              </option>
+                            ))}
+                            <option value="Custom">Custom Scheme Name...</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={grantTierName}
+                            onChange={(e) => setGrantTierName(e.target.value)}
+                            placeholder="e.g. Utkarsh (Full Access) or Beej Shuddhi Complete"
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      );
+                    }
+                    return (
+                      <input
+                        type="text"
+                        value={grantTierName}
+                        onChange={(e) => setGrantTierName(e.target.value)}
+                        placeholder="e.g. Admin Grant (Full Access)"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    );
+                  })()}
+                </div>
+
+                {/* Duration Months */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700">Duration (Months) *</label>
+                    <span className="text-[11px] font-semibold text-emerald-700">
+                      {grantMonths} {grantMonths === 1 ? 'Month' : 'Months'} Access
+                    </span>
+                  </div>
+
+                  {/* Fast Duration Chips */}
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[1, 3, 6, 9, 12, 24].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setGrantMonths(m)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                          grantMonths === m
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        {m} {m === 1 ? 'Month' : 'Months'}
+                      </button>
+                    ))}
+                  </div>
+
                   <input
                     type="number"
                     min={1}
-                    max={12}
+                    max={36}
                     value={grantMonths}
-                    onChange={(e) => setGrantMonths(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
+                    onChange={(e) => setGrantMonths(Math.max(1, Number(e.target.value)))}
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                </div>
+
+                {/* Real-time Expiry Preview Box */}
+                <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-xs space-y-1">
+                  <div className="flex justify-between items-center text-slate-600">
+                    <span>Activation Date:</span>
+                    <span className="font-semibold text-slate-900">Today ({new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })})</span>
+                  </div>
+                  <div className="flex justify-between items-center text-slate-600">
+                    <span>Expiry Date:</span>
+                    <span className="font-bold text-emerald-800">
+                      {new Date(Date.now() + grantMonths * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex justify-end space-x-2">
                   <button
                     type="button"
                     onClick={() => setGrantModalUser(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition"
                   >
-                    Grant Access
+                    Grant Access Now
                   </button>
                 </div>
               </form>
