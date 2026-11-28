@@ -408,15 +408,19 @@ export default function UsersManagementPage() {
                             className={`capitalize font-bold text-[11px] px-2.5 py-1 rounded-lg border ${
                               user.stage === 'planning'
                                 ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : user.stage === 'bal_sanskar' || user.stage === 'delivered'
+                                : user.stage === 'bal_sanskar' || user.stage === 'delivered' || user.selected_module?.includes('bal')
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-purple-50 text-purple-700 border-purple-200'
                             }`}
                           >
-                            {user.stage || 'pregnant'}
+                            {user.stage === 'bal_sanskar' || user.selected_module?.includes('bal')
+                              ? 'Bal Sanskar (0-2 Yrs)'
+                              : user.stage === 'planning'
+                              ? 'Preconception (Planning)'
+                              : 'Garbh Sanskar (Pregnancy)'}
                           </span>
 
-                          {user.confirmed_month ? (
+                          {user.stage !== 'bal_sanskar' && !user.selected_module?.includes('bal') && user.stage !== 'planning' && user.confirmed_month ? (
                             <div className="text-xs font-bold text-slate-800 mt-1 flex items-center">
                               <Baby className="w-3 h-3 mr-1 text-purple-500" />
                               Month {user.confirmed_month} of 9
@@ -428,9 +432,15 @@ export default function UsersManagementPage() {
                             </div>
                           ) : null}
 
-                          {user.lmp_date && (
+                          {user.stage !== 'bal_sanskar' && !user.selected_module?.includes('bal') && user.stage !== 'planning' && user.lmp_date && (
                             <div className="text-[10px] text-slate-500 mt-0.5">
                               LMP: {formatDateDisplay(user.lmp_date)}
+                            </div>
+                          )}
+
+                          {(user.stage === 'bal_sanskar' || user.selected_module?.includes('bal')) && user.baby_dob && (
+                            <div className="text-[10px] text-emerald-700 mt-0.5">
+                              Baby DOB: {formatDateDisplay(user.baby_dob)}
                             </div>
                           )}
                         </td>
@@ -648,41 +658,77 @@ export default function UsersManagementPage() {
 
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between items-center py-1 border-b border-purple-100">
-                      <span className="text-slate-500">Current Stage:</span>
+                      <span className="text-slate-500">Current Program / Stage:</span>
                       <span className="font-bold text-purple-700 capitalize">
-                        {selectedUserDetails.stage || 'pregnant'}
+                        {selectedUserDetails.stage === 'bal_sanskar' || selectedUserDetails.selected_module?.includes('bal')
+                          ? 'Bal Sanskar (0-2 Yrs)'
+                          : selectedUserDetails.stage === 'planning'
+                          ? 'Preconception (Planning)'
+                          : 'Garbh Sanskar (Pregnancy)'}
                       </span>
                     </div>
 
-                    <div className="flex justify-between items-center py-1 border-b border-purple-100">
-                      <span className="text-slate-500">Current Pregnancy Month:</span>
-                      <span className="font-bold text-slate-900">
-                        {selectedUserDetails.confirmed_month
-                          ? `Month ${selectedUserDetails.confirmed_month} of 9`
-                          : 'Month 2 (Free Demo Default)'}
-                      </span>
-                    </div>
+                    {selectedUserDetails.stage === 'bal_sanskar' || selectedUserDetails.selected_module?.includes('bal') ? (
+                      <>
+                        <div className="flex justify-between items-center py-1 border-b border-purple-100">
+                          <span className="text-slate-500">Baby Birth Date (DOB):</span>
+                          <span className="font-semibold text-slate-800">
+                            {selectedUserDetails.baby_dob ? formatDateDisplay(selectedUserDetails.baby_dob) : 'Not Provided'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-slate-500">Child Age Group:</span>
+                          <span className="font-semibold text-emerald-700">0 - 24 Months</span>
+                        </div>
+                      </>
+                    ) : selectedUserDetails.stage === 'planning' ? (
+                      <>
+                        <div className="flex justify-between items-center py-1 border-b border-purple-100">
+                          <span className="text-slate-500">Planning Focus:</span>
+                          <span className="font-semibold text-slate-800">
+                            {selectedUserDetails.planning_timeline || 'Preconception Detox & Vitality'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-slate-500">Status:</span>
+                          <span className="font-semibold text-blue-700">Conception Preparation</span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex justify-between items-center py-1 border-b border-purple-100">
+                          <span className="text-slate-500">Current Pregnancy Month:</span>
+                          <span className="font-bold text-slate-900">
+                            {selectedUserDetails.confirmed_month
+                              ? `Month ${selectedUserDetails.confirmed_month} of 9`
+                              : 'Not Provided'}
+                          </span>
+                        </div>
 
-                    <div className="flex justify-between items-center py-1 border-b border-purple-100">
-                      <span className="text-slate-500">Remaining Months:</span>
-                      <span className="font-semibold text-slate-800">
-                        {selectedUserDetails.remaining_months
-                          ? `${selectedUserDetails.remaining_months} Months remaining`
-                          : '8 Months'}
-                      </span>
-                    </div>
+                        <div className="flex justify-between items-center py-1 border-b border-purple-100">
+                          <span className="text-slate-500">Remaining Months:</span>
+                          <span className="font-semibold text-slate-800">
+                            {selectedUserDetails.remaining_months
+                              ? `${selectedUserDetails.remaining_months} Months remaining`
+                              : 'Not Provided'}
+                          </span>
+                        </div>
 
-                    <div className="flex justify-between items-center py-1 border-b border-purple-100">
-                      <span className="text-slate-500">LMP Date:</span>
-                      <span className="font-semibold text-slate-800">
-                        {formatDateDisplay(selectedUserDetails.lmp_date)}
-                      </span>
-                    </div>
+                        <div className="flex justify-between items-center py-1 border-b border-purple-100">
+                          <span className="text-slate-500">LMP Date:</span>
+                          <span className="font-semibold text-slate-800">
+                            {selectedUserDetails.lmp_date ? formatDateDisplay(selectedUserDetails.lmp_date) : 'Not Provided'}
+                          </span>
+                        </div>
 
-                    <div className="flex justify-between items-center py-1">
-                      <span className="text-slate-500">Expected Delivery (EDD):</span>
-                      <span className="font-semibold text-slate-800">
-                        {selectedUserDetails.edd_date || formatDateDisplay(selectedUserDetails.edd_date)}
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-slate-500">Expected Delivery (EDD):</span>
+                          <span className="font-semibold text-slate-800">
+                            {selectedUserDetails.edd_date ? formatDateDisplay(selectedUserDetails.edd_date) : 'Not Provided'}
+                          </span>
+                        </div>
+                      </>
+                    )}
                       </span>
                     </div>
                   </div>

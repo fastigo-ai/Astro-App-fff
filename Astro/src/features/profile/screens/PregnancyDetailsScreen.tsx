@@ -67,7 +67,7 @@ export const PregnancyDetailsScreen: React.FC = () => {
   const [stateName, setStateName] = useState(user?.state || 'Delhi');
 
   // Pregnancy Journey Form States
-  const [stage, setStage] = useState<'pregnant' | 'planning'>(journeyData?.stage || 'pregnant');
+  const [stage, setStage] = useState<'pregnant' | 'planning' | 'bal_sanskar'>(journeyData?.stage || 'pregnant');
   const [month, setMonth] = useState<number>(journeyData?.confirmed_month || 4);
   const [lmpDate, setLmpDate] = useState<string>(journeyData?.lmp_date || user?.lmp_date || '10 Jan 2027');
   const [eddDate, setEddDate] = useState<string>(journeyData?.edd_date || '15 Oct 2027');

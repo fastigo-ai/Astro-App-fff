@@ -80,7 +80,7 @@ export interface DoctorDetails {
 export type SubscriptionStatus = 'active' | 'trial' | 'expired' | 'none';
 
 export interface JourneyData {
-  stage: 'pregnant' | 'planning';
+  stage: 'pregnant' | 'planning' | 'bal_sanskar';
   lmp_date?: string;
   edd_date?: string;
   confirmed_month?: number;

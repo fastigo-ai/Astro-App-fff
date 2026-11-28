@@ -496,10 +496,13 @@ export const WelcomeCourseSelectionScreen: React.FC<WelcomeCourseSelectionScreen
   }, [deliveredBabies.length, loopDistance]);
 
   const handleSelectCourse = (course: any) => {
-    // Save life stage in store
-    setHasLifeStage(true, course.stage || 'pregnant', {
+    const isGarbh = course.id === 'garbhsanskar' || course.id === 'garbh_sanskar' || course.stage === 'pregnant';
+    const courseStage = isGarbh ? 'pregnant' : course.id.includes('bal') ? 'bal_sanskar' : 'planning';
+
+    // Save life stage in store - only Garbh Sanskar uses pregnancy months!
+    setHasLifeStage(true, courseStage, {
       selected_module: course.id,
-      confirmed_month: 2, // Default Month 2 Free Demo like Krishna Coming
+      ...(isGarbh ? { confirmed_month: 2 } : {}),
     });
 
     navigation.navigate('CoursePreview', {

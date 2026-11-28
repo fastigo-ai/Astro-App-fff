@@ -1062,6 +1062,7 @@ export const CoursePreviewScreen = () => {
         lmp_date: date.toISOString(),
         confirmed_month: targetMonth,
         remaining_months: remaining,
+        selected_module: 'garbh_sanskar',
       });
 
       navigation.navigate('Pricing', {
@@ -1070,6 +1071,11 @@ export const CoursePreviewScreen = () => {
       });
     } else {
       // Non-Garbh courses (Bal Sanskar, Beej Sanskar, Garbhadhaan Sanskar, Infant Care, Consultations)
+      const nonGarbhStage = canonicalCourseId.includes('bal') ? 'bal_sanskar' : 'planning';
+      setJourneyData({
+        stage: nonGarbhStage as any,
+        selected_module: canonicalCourseId,
+      });
       navigation.navigate('Course', {
         courseId: canonicalCourseId,
         initialTab: 'pricing',
