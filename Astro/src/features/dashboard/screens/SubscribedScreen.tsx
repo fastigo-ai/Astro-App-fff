@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,58 +9,250 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Sparkles, CheckCircle2, PlayCircle, BookOpen, Clock } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { Sparkles, CheckCircle2, PlayCircle, BookOpen, Clock, ChevronDown, Check } from 'lucide-react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { pastelPalette } from '~/shared/theme';
+import { useAuthStore } from '~/store/useAuthStore';
+import { CourseSwitcherModal } from '../components/CourseSwitcherModal';
 
 const { width } = Dimensions.get('window');
 
-// Active Subscribed Program (Garbh Sanskar)
-const PROGRAM = {
-  id: 'garbh_sanskar',
-  title: 'Garbh Sanskar',
-  category: 'During Pregnancy',
-  subtitle: 'Positive Pregnancy Program',
-  bullets: [
-    '• Daily Vedic Mantras & Meditation',
-    '• Trimester-Specific Nutrition Plans',
-    '• 1-on-1 Doctor & Coach Guidance',
-  ],
-  color: pastelPalette.softCoralRose, // Gentle pastel rose (#DE6B81)
-  image: require('../../../assets/programs/garbh_sanskar.jpg'),
-  progress: 35, // percentage
-};
-
-const INITIAL_TASKS = [
+// Course Metadata Catalog for Subscribed Learning Space
+const ALL_COURSES_META = [
   {
-    id: '1',
-    title: 'Morning Yognidra',
-    duration: '15 mins',
-    tag: 'Mental Calmness',
-    bullets: ['• Deep relaxation', '• Stress release'],
-    completed: true,
+    id: 'garbh_sanskar',
+    title: 'Garbh Sanskar',
+    shortTitle: 'Garbh Sanskar',
+    icon: '🤰',
+    category: 'During Pregnancy',
+    subtitle: 'Positive Pregnancy Program',
+    bullets: [
+      '• Daily Vedic Mantras & Meditation',
+      '• Trimester-Specific Nutrition Plans',
+      '• 1-on-1 Doctor & Coach Guidance',
+    ],
+    color: '#BE123C',
+    bgLight: '#FFF1F2',
+    image: require('../../../assets/programs/garbh_sanskar.jpg'),
+    progress: 35,
   },
   {
-    id: '2',
-    title: 'Brainopedia Music Therapy',
-    duration: '20 mins',
-    tag: 'Classical Raagas',
-    bullets: ['• Raag Yaman', '• Brain stimulation'],
-    completed: false,
+    id: 'beej_sanskar',
+    title: 'Beej Sanskar',
+    shortTitle: 'Beej Sanskar',
+    icon: '🌱',
+    category: 'Preconception Detox',
+    subtitle: 'Preconception Cellular Detox',
+    bullets: [
+      '• Dual-Partner Ayurvedic Detox & Diet',
+      '• Sacred Beej Shuddhi Vidhi & Mantras',
+      '• Prime Oocyte & Sperm Vitality',
+    ],
+    color: '#059669',
+    bgLight: '#ECFDF5',
+    image: require('../../../assets/programs/beej_sanskar.jpg'),
+    progress: 40,
   },
   {
-    id: '3',
-    title: 'Garbh Samvaad',
-    duration: '10 mins',
-    tag: 'Bonding Talk',
-    bullets: ['• Heart-to-heart with baby', '• Positive affirmations'],
-    completed: false,
+    id: 'bal_sanskar',
+    title: 'Bal Sanskar',
+    shortTitle: 'Bal Sanskar',
+    icon: '👶',
+    category: '0-2 Yrs Infant Care',
+    subtitle: 'Infant Ayurvedic Milestones',
+    bullets: [
+      '• Suvarna Prashan & Memory Drops',
+      '• Sensory & Motor Stimulation',
+      '• Ayurvedic Infant Abhyanga & Health',
+    ],
+    color: '#D97706',
+    bgLight: '#FFFBEB',
+    image: require('../../../assets/programs/bal_sanskar.jpg'),
+    progress: 25,
+  },
+  {
+    id: 'garbhdhaan_sanskar',
+    title: 'Garbhadhaan Sanskar',
+    shortTitle: 'Garbhadhaan',
+    icon: '🌸',
+    category: 'Conception Timing',
+    subtitle: 'Sacred Conception Muhurat & Rituals',
+    bullets: [
+      '• Auspicious Vedic Muhurat Calculation',
+      '• Couple Mind-Body Harmony & Yoga',
+      '• Santan Gopal Chants & Blessings',
+    ],
+    color: '#7C3AED',
+    bgLight: '#FAF5FF',
+    image: require('../../../assets/programs/garbhdhaan.jpg'),
+    progress: 50,
   },
 ];
 
+// Dynamic Routine Tasks tailored for each Course Program
+const COURSE_TASKS: Record<string, any[]> = {
+  garbh_sanskar: [
+    {
+      id: 'gs-1',
+      title: 'Morning Yognidra',
+      duration: '15 mins',
+      tag: 'Mental Calmness',
+      bullets: ['• Deep relaxation', '• Stress release'],
+      completed: true,
+    },
+    {
+      id: 'gs-2',
+      title: 'Brainopedia Music Therapy',
+      duration: '20 mins',
+      tag: 'Classical Raagas',
+      bullets: ['• Raag Yaman', '• Brain stimulation'],
+      completed: false,
+    },
+    {
+      id: 'gs-3',
+      title: 'Garbh Samvaad',
+      duration: '10 mins',
+      tag: 'Bonding Talk',
+      bullets: ['• Heart-to-heart with baby', '• Positive affirmations'],
+      completed: false,
+    },
+  ],
+  beej_sanskar: [
+    {
+      id: 'bs-1',
+      title: 'Beej Shuddhi Vidhi & Snan',
+      duration: '15 mins',
+      tag: 'Cellular Detox',
+      bullets: ['• Ayurvedic herb infusion', '• Toxin release'],
+      completed: true,
+    },
+    {
+      id: 'bs-2',
+      title: 'Panchakarma Satvik Diet',
+      duration: '20 mins',
+      tag: 'Nutrition Protocol',
+      bullets: ['• Oocyte vitality diet', '• High prana foods'],
+      completed: false,
+    },
+    {
+      id: 'bs-3',
+      title: 'Swara & Prana Fertility Yoga',
+      duration: '25 mins',
+      tag: 'Hormonal Balance',
+      bullets: ['• Pelvic circulation asanas', '• Guided breathwork'],
+      completed: false,
+    },
+    {
+      id: 'bs-4',
+      title: 'Vedic Beej Mantra Jaap',
+      duration: '12 mins',
+      tag: 'Spiritual Purity',
+      bullets: ['• Sacred Om chants', '• Positive vibrations'],
+      completed: false,
+    },
+  ],
+  bal_sanskar: [
+    {
+      id: 'bl-1',
+      title: 'Suvarna Prashan Drops',
+      duration: '10 mins',
+      tag: 'Medha & Immunity',
+      bullets: ['• Gold ash & honey nectar', '• Cognitive boost'],
+      completed: true,
+    },
+    {
+      id: 'bl-2',
+      title: 'Infant Sensory & Visual Play',
+      duration: '20 mins',
+      tag: 'Brain Growth',
+      bullets: ['• High-contrast stimulation', '• Gentle motor play'],
+      completed: false,
+    },
+    {
+      id: 'bl-3',
+      title: 'Ayurvedic Baby Abhyanga & Snan',
+      duration: '15 mins',
+      tag: 'Body Tonification',
+      bullets: ['• Warm sesame oil massage', '• Deep restful sleep'],
+      completed: false,
+    },
+  ],
+  garbhdhaan_sanskar: [
+    {
+      id: 'gd-1',
+      title: 'Auspicious Muhurat & Cycle Alignment',
+      duration: '15 mins',
+      tag: 'Sacred Timing',
+      bullets: ['• Vedic planetary alignment', '• Ovulation window check'],
+      completed: true,
+    },
+    {
+      id: 'gd-2',
+      title: 'Couple Mindful Asanas & Dhyan',
+      duration: '25 mins',
+      tag: 'Union Harmony',
+      bullets: ['• Pelvic alignment poses', '• Calm togetherness'],
+      completed: false,
+    },
+    {
+      id: 'gd-3',
+      title: 'Santan Gopal Stotra Recitation',
+      duration: '20 mins',
+      tag: 'Sacred Blessing',
+      bullets: ['• Divine child invocations', '• Peace & prosperity'],
+      completed: false,
+    },
+  ],
+};
+
 export const SubscribedScreen = () => {
   const navigation = useNavigation<any>();
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
+
+  // Global Multi-Course Subscription State
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const setActiveProgramId = useAuthStore((state) => state.setActiveProgramId);
+  const subscribedPrograms = useAuthStore((state) => state.subscribedPrograms);
+  const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
+  const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
+  const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
+
+  const [showCourseModal, setShowCourseModal] = useState(false);
+
+  // Auto-sync live subscription grant status when screen gains focus or mounts
+  useEffect(() => {
+    fetchSubscriptionStatus().catch(() => {});
+  }, [fetchSubscriptionStatus]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchSubscriptionStatus().catch(() => {});
+    }, [fetchSubscriptionStatus])
+  );
+
+  // Determine all courses the user has active subscription to
+  const enrolledCourses = useMemo(() => {
+    const list = ALL_COURSES_META.filter((c) => isProgramSubscribed(c.id));
+    if (list.length === 0) {
+      return [ALL_COURSES_META[0]]; // fallback to Garbh Sanskar
+    }
+    return list;
+  }, [subscribedPrograms, subscriptionStatus, isProgramSubscribed]);
+
+  // Current active course metadata
+  const currentProgram = useMemo(() => {
+    const found = ALL_COURSES_META.find((c) => c.id === activeProgramId);
+    return found || enrolledCourses[0] || ALL_COURSES_META[0];
+  }, [activeProgramId, enrolledCourses]);
+
+  // Dynamic Routine tasks state
+  const [tasks, setTasks] = useState<any[]>(
+    COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar']
+  );
+
+  useEffect(() => {
+    const newTasks = COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar'];
+    setTasks(newTasks);
+  }, [currentProgram.id]);
 
   const handleToggleTask = (taskId: string) => {
     setTasks((prev) =>
@@ -71,9 +263,9 @@ export const SubscribedScreen = () => {
   const handleOpenLibrary = () => {
     const parent = navigation.getParent();
     if (parent) {
-      (parent as any).navigate('Course', { courseId: PROGRAM.id });
+      (parent as any).navigate('Course', { courseId: currentProgram.id });
     } else {
-      navigation.navigate('Course', { courseId: PROGRAM.id });
+      navigation.navigate('Course', { courseId: currentProgram.id });
     }
   };
 
@@ -86,32 +278,95 @@ export const SubscribedScreen = () => {
       >
         {/* Screen Header */}
         <View style={styles.screenHeader}>
-          <Text style={styles.headerTitle}>My Learning Space</Text>
-          <View style={styles.activePill}>
-            <Text style={styles.activePillText}>ACTIVE SUBSCRIBER</Text>
+          <View>
+            <Text style={styles.headerTitle}>My Learning Space</Text>
+            <Text style={styles.headerSubtitle}>
+              {enrolledCourses.length > 1
+                ? `${enrolledCourses.length} Enrolled Courses • Active Workspace`
+                : 'Personalized Daily Sacred Routine'}
+            </Text>
           </View>
+          <View style={styles.activePill}>
+            <Text style={styles.activePillText}>
+              {enrolledCourses.length > 1
+                ? `✨ ${enrolledCourses.length} COURSES`
+                : 'ACTIVE SUBSCRIBER'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Dynamic Multi-Course Switcher Bar */}
+        <View style={styles.courseSwitchContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.courseChipsScroll}
+          >
+            {enrolledCourses.map((c) => {
+              const isActive = c.id === currentProgram.id;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[
+                    styles.courseChip,
+                    isActive && { backgroundColor: c.color, borderColor: c.color },
+                  ]}
+                  onPress={() => setActiveProgramId(c.id)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.courseChipIcon}>{c.icon}</Text>
+                  <Text
+                    style={[
+                      styles.courseChipText,
+                      isActive && styles.courseChipTextActive,
+                    ]}
+                  >
+                    {c.shortTitle}
+                  </Text>
+                  {isActive ? (
+                    <View style={styles.activeDot} />
+                  ) : (
+                    <View style={styles.enrolledPill}>
+                      <Text style={styles.enrolledPillText}>ACTIVE</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <TouchableOpacity
+            style={styles.switchMoreBtn}
+            onPress={() => setShowCourseModal(true)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.switchMoreText}>Switch</Text>
+            <ChevronDown size={14} color="#6D28D9" />
+          </TouchableOpacity>
         </View>
 
         {/* Clean Minimal Program Card Container */}
         <View style={styles.programCard}>
           {/* Top Banner Row with Category Badge Pill & Title */}
           <View style={styles.programHeaderRow}>
-            <View style={styles.categoryBadge}>
-              <Text style={styles.categoryBadgeText}>{PROGRAM.category}</Text>
+            <View style={[styles.categoryBadge, { backgroundColor: currentProgram.color }]}>
+              <Text style={styles.categoryBadgeText}>{currentProgram.category}</Text>
             </View>
-            <View style={styles.sparkleBadge}>
-              <Sparkles size={14} color={PROGRAM.color} />
+            <View style={[styles.sparkleBadge, { backgroundColor: currentProgram.bgLight }]}>
+              <Sparkles size={14} color={currentProgram.color} />
             </View>
           </View>
 
           <View style={styles.programRow}>
             <View style={styles.programInfoCol}>
-              <Text style={styles.programTitle}>{PROGRAM.title}</Text>
-              <Text style={styles.programSubtitle}>{PROGRAM.subtitle}</Text>
+              <Text style={styles.programTitle}>{currentProgram.title}</Text>
+              <Text style={[styles.programSubtitle, { color: currentProgram.color }]}>
+                {currentProgram.subtitle}
+              </Text>
 
               {/* Concise 2-3 Bullet Points */}
               <View style={styles.bulletsBox}>
-                {PROGRAM.bullets.map((bullet, idx) => (
+                {currentProgram.bullets.map((bullet, idx) => (
                   <Text key={idx} style={styles.bulletText}>
                     {bullet}
                   </Text>
@@ -120,7 +375,7 @@ export const SubscribedScreen = () => {
             </View>
 
             <RNImage
-              source={PROGRAM.image}
+              source={currentProgram.image}
               style={styles.programThumb}
               resizeMode="cover"
             />
@@ -129,14 +384,16 @@ export const SubscribedScreen = () => {
           {/* Gentle Pastel Progress Indicator */}
           <View style={styles.progressContainer}>
             <View style={styles.progressHeader}>
-              <Text style={styles.progressLabel}>Overall Completion</Text>
-              <Text style={styles.progressPercent}>{PROGRAM.progress}%</Text>
+              <Text style={styles.progressLabel}>Course Completion</Text>
+              <Text style={[styles.progressPercent, { color: currentProgram.color }]}>
+                {currentProgram.progress}%
+              </Text>
             </View>
             <View style={styles.progressBarBg}>
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${PROGRAM.progress}%`, backgroundColor: pastelPalette.softMutedTeal },
+                  { width: `${currentProgram.progress}%`, backgroundColor: currentProgram.color },
                 ]}
               />
             </View>
@@ -145,7 +402,12 @@ export const SubscribedScreen = () => {
 
         {/* Today's Routine Section */}
         <View style={styles.routineSectionHeader}>
-          <Text style={styles.sectionTitle}>Today's Routine</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={styles.sectionTitle}>Today's Routine</Text>
+            <Text style={[styles.routineCourseBadge, { color: currentProgram.color }]}>
+              {currentProgram.icon} {currentProgram.shortTitle}
+            </Text>
+          </View>
           <Text style={styles.sectionSubtitle}>Tap card to toggle completed status</Text>
         </View>
 
@@ -162,9 +424,7 @@ export const SubscribedScreen = () => {
               style={[
                 styles.taskIconBg,
                 {
-                  backgroundColor: task.completed
-                    ? pastelPalette.softMutedTeal
-                    : '#F3F4F6',
+                  backgroundColor: task.completed ? currentProgram.color : '#F3F4F6',
                 },
               ]}
             >
@@ -193,7 +453,7 @@ export const SubscribedScreen = () => {
 
               {/* Concise 2 Bullet Points for Routine Tasks */}
               <View style={styles.taskBulletsRow}>
-                {task.bullets.map((b, i) => (
+                {task.bullets.map((b: string, i: number) => (
                   <Text key={i} style={styles.taskBulletItem}>
                     {b}
                   </Text>
@@ -205,18 +465,26 @@ export const SubscribedScreen = () => {
 
         {/* Open Program Library Button */}
         <TouchableOpacity
-          style={styles.libraryButton}
+          style={[styles.libraryButton, { borderColor: currentProgram.color }]}
           activeOpacity={0.85}
           onPress={handleOpenLibrary}
           accessibilityRole="button"
           accessibilityLabel="Open Program Library"
         >
-          <BookOpen size={18} color={pastelPalette.softCoralRose} style={{ marginRight: 8 }} />
-          <Text style={styles.libraryButtonText}>Open Program Library</Text>
+          <BookOpen size={18} color={currentProgram.color} style={{ marginRight: 8 }} />
+          <Text style={[styles.libraryButtonText, { color: currentProgram.color }]}>
+            Open {currentProgram.title} Library & Syllabus
+          </Text>
         </TouchableOpacity>
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Global Course Switcher Modal */}
+      <CourseSwitcherModal
+        visible={showCourseModal}
+        onClose={() => setShowCourseModal(false)}
+      />
     </SafeAreaView>
   );
 };
@@ -234,7 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   headerTitle: {
     fontSize: 22,
@@ -242,17 +510,94 @@ const styles = StyleSheet.create({
     color: '#1E1B4B',
     letterSpacing: -0.3,
   },
+  headerSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+    fontWeight: '500',
+  },
   activePill: {
     backgroundColor: '#DCFCE7',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
   },
   activePillText: {
     fontSize: 10,
     fontWeight: '800',
     color: '#15803D',
     letterSpacing: 0.5,
+  },
+  // Multi-Course Switcher Bar
+  courseSwitchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+    gap: 8,
+  },
+  courseChipsScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingRight: 8,
+  },
+  courseChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    gap: 6,
+  },
+  courseChipIcon: {
+    fontSize: 14,
+  },
+  courseChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  courseChipTextActive: {
+    color: '#FFFFFF',
+  },
+  activeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
+    marginLeft: 2,
+  },
+  enrolledPill: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  enrolledPillText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  switchMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F3FF',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    gap: 3,
+  },
+  switchMoreText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#6D28D9',
   },
   programCard: {
     backgroundColor: '#FFFFFF',
@@ -274,7 +619,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   categoryBadge: {
-    backgroundColor: pastelPalette.softCoralRose,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -288,7 +632,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#FFF1F2',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -312,7 +655,6 @@ const styles = StyleSheet.create({
   programSubtitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: pastelPalette.softCoralRose,
     marginBottom: 8,
   },
   bulletsBox: {
@@ -352,7 +694,6 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 13,
     fontWeight: '800',
-    color: pastelPalette.softMutedTeal,
   },
   progressBarBg: {
     height: 8,
@@ -371,6 +712,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     color: '#1E1B4B',
+  },
+  routineCourseBadge: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   sectionSubtitle: {
     fontSize: 12,
@@ -453,7 +798,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: pastelPalette.softCoralRose,
     paddingVertical: 14,
     marginTop: 14,
     shadowColor: '#000',
@@ -465,6 +809,5 @@ const styles = StyleSheet.create({
   libraryButtonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: pastelPalette.softCoralRose,
   },
 });

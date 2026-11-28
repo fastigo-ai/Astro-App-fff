@@ -761,7 +761,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   fetchSubscriptionStatus: async () => {
     try {
-      const res = await api.get('/api/v1/subscription/status');
+      const userPhone = get().user?.phone;
+      const res = await api.get('/api/v1/subscription/status', {
+        params: userPhone ? { phone: userPhone } : undefined,
+      });
       if (res.data?.success && res.data.data) {
         const subData = res.data.data;
         const status: SubscriptionStatus =
@@ -788,11 +791,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           await AsyncStorage.setItem('@garbhcompanion/active_subscriptions', JSON.stringify(activeSubs));
         }
 
+        const currentActive = get().activeProgramId;
+        const effectiveActive = programs.length > 0 && !programs.includes(currentActive)
+          ? programs[0]
+          : currentActive;
+
         set({
           subscriptionStatus: status,
           subscribedPrograms: programs.length > 0 ? programs : get().subscribedPrograms,
           activeSubscriptions:
             Object.keys(activeSubs).length > 0 ? activeSubs : get().activeSubscriptions,
+          activeProgramId: effectiveActive,
         });
       }
     } catch (e) {
@@ -806,11 +815,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   isProgramSubscribed: (programId: string) => {
     const { subscriptionStatus, subscribedPrograms, isDemoActive } = get();
-    // Default garbh_sanskar is active if general subscriptionStatus is active or demo is active
-    if (programId === 'garbh_sanskar' && (subscriptionStatus === 'active' || subscriptionStatus === 'trial' || isDemoActive)) {
-      return true;
+    const canon = (id: string) => (id === 'garbhadhaan' ? 'garbhdhaan_sanskar' : id);
+    const target = canon(programId);
+
+    const hasExplicit = subscribedPrograms.some((p) => canon(p) === target);
+    if (hasExplicit) return true;
+
+    if (target === 'garbh_sanskar') {
+      if (subscribedPrograms.length === 0 && (subscriptionStatus === 'active' || subscriptionStatus === 'trial' || isDemoActive)) {
+        return true;
+      }
+      return subscribedPrograms.includes('garbh_sanskar') || isDemoActive;
     }
-    return subscribedPrograms.includes(programId);
+    return false;
   },
 
   isModuleUnlocked: (moduleId: string) => {

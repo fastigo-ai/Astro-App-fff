@@ -306,7 +306,12 @@ export const subscriptionService = {
   },
 
   async getStatus(phone: string) {
-    const allSubs = await subscriptionRepository.find({ phone });
+    const rawSubs = subscriptionRepository.findAll();
+    const targetNorm = (phone || '').replace(/\D/g, '').slice(-10);
+    const allSubs = rawSubs.filter((s) => {
+      const sNorm = (s.phone || '').replace(/\D/g, '').slice(-10);
+      return s.phone === phone || (targetNorm.length >= 10 && sNorm === targetNorm);
+    });
     const activeSubs = allSubs.filter((s) => s.status === 'active' && !s.is_deleted);
     const activeSub = activeSubs[0] || null;
     const subscribedPrograms = Array.from(

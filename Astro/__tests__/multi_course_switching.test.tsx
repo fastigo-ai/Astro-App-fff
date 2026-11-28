@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { DashboardScreen } from '../src/features/dashboard/screens/DashboardScreen';
 import { ActivityScreen } from '../src/features/dashboard/screens/ActivityScreen';
+import { SubscribedScreen } from '../src/features/dashboard/screens/SubscribedScreen';
 import { useAuthStore } from '../src/store/useAuthStore';
 
 const mockNavigate = jest.fn();
@@ -16,6 +17,9 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({
     params: {},
   }),
+  useFocusEffect: (cb: any) => {
+    if (typeof cb === 'function') cb();
+  },
 }));
 
 jest.mock('react-i18next', () => ({
@@ -107,5 +111,30 @@ describe('Multi-Course Handling & Dynamic Preconception/Infant Dashboard', () =>
     expect(screen.getByText('Suvarna Prashan Drops')).toBeTruthy();
     expect(screen.getByText('Shishu Abhyanga (Massage)')).toBeTruthy();
     expect(screen.getByText('Bal Sanskar Routine')).toBeTruthy();
+  });
+
+  it('renders SubscribedScreen dynamically for multi-course enrollment and switches courses', async () => {
+    useAuthStore.setState({
+      activeProgramId: 'beej_sanskar',
+      subscribedPrograms: ['garbh_sanskar', 'beej_sanskar'],
+    });
+
+    await render(<SubscribedScreen />);
+
+    // Should display Beej Sanskar details in program card and routine
+    expect(screen.getByText('Preconception Cellular Detox')).toBeTruthy();
+    expect(screen.getByText('Beej Shuddhi Vidhi & Snan')).toBeTruthy();
+    expect(screen.getByText('Panchakarma Satvik Diet')).toBeTruthy();
+    expect(screen.getByText('🌱 Beej Sanskar')).toBeTruthy();
+
+    // Enrolled courses count pill
+    expect(screen.getByText('✨ 2 COURSES')).toBeTruthy();
+
+    // Can tap to switch to Garbh Sanskar
+    const garbhChip = screen.getByText('Garbh Sanskar');
+    expect(garbhChip).toBeTruthy();
+    await fireEvent.press(garbhChip);
+
+    expect(useAuthStore.getState().activeProgramId).toBe('garbh_sanskar');
   });
 });
