@@ -80,6 +80,12 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
   const setActiveProgramId = useAuthStore(state => state.setActiveProgramId);
   const isProgramSubscribed = useAuthStore(state => state.isProgramSubscribed);
 
+  React.useEffect(() => {
+    if (visible) {
+      useAuthStore.getState().fetchSubscriptionStatus().catch(() => {});
+    }
+  }, [visible]);
+
   const handleSelectCourse = async (courseId: string) => {
     const isSubscribed = isProgramSubscribed(courseId) || (courseId === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan'));
     if (!isSubscribed) {

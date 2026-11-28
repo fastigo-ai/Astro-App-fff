@@ -32,9 +32,9 @@ describe('Dynamic Course Pricing Plans & Specific Course Navigation', () => {
     mockGoBack.mockClear();
     useAuthStore.setState({
       activeProgramId: 'beej_sanskar',
-      activeSubscriptions: [],
+      activeSubscriptions: {},
       subscribedPrograms: [],
-      subscriptionStatus: 'inactive',
+      subscriptionStatus: 'none',
       user: {
         id: 'usr_test',
         name: 'Snahangshu',

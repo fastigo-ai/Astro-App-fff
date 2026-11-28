@@ -126,6 +126,8 @@ export const AllProgramsScreen = () => { // force refresh
               onPress={() => {
                 if (isSubscribed) {
                   setActiveProgramId(item.id);
+                  navigation.goBack();
+                  return;
                 }
                 if (item.id === 'garbh_kundli') {
                   navigation.navigate('Kundli');
