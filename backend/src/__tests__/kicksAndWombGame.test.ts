@@ -160,6 +160,11 @@ async function runTests() {
     if (res.data.count < 2) throw new Error(`Expected at least 2 filtered records, got ${res.data.count}`);
     const first = res.data.data[0];
     if (first.phone !== testPhone) throw new Error(`Expected phone ${testPhone}, got ${first.phone}`);
+
+    // Clean up test kick records
+    const { KickSessionsCollection } = await import('../shared/db/dbStore');
+    const currentKicks = KickSessionsCollection.read();
+    KickSessionsCollection.write(currentKicks.filter((k: any) => k.phone !== testPhone && k.phone !== twinPhone));
   });
 
   console.log('\n========================================');

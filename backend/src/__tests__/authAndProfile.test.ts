@@ -704,6 +704,19 @@ async function runTests() {
     if (priyanka.stage !== 'pregnant') {
       throw new Error(`Expected stage pregnant, got ${priyanka.stage}`);
     }
+
+    // Clean up test users created during test suite so production database stays clean
+    const currentUsers = UserJourneysCollection.read();
+    const remainingUsers = currentUsers.filter(
+      (u: any) =>
+        u.phone !== testNewUserPhone &&
+        u.phone !== '9876599881' &&
+        !u.phone?.startsWith('91234') &&
+        !u.phone?.startsWith('97777') &&
+        !u.phone?.startsWith('91111') &&
+        u.phone !== undefined
+    );
+    UserJourneysCollection.write(remainingUsers);
   });
 
   console.log(`\n========================================`);

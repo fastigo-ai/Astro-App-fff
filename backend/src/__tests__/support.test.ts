@@ -294,6 +294,10 @@ async function runSupportTests() {
     if (res.data.data.status !== 'open') {
       throw new Error(`Expected ticket to reopen as open, got ${res.data.data.status}`);
     }
+
+    // Clean up test ticket
+    const currentTickets = SupportTicketsCollection.read();
+    SupportTicketsCollection.write(currentTickets.filter((t: any) => t._id !== createdTicketId && !t.userId?.startsWith('usr_test_')));
   });
 
   console.log(`\n========================================`);

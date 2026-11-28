@@ -145,6 +145,10 @@ async function runTests() {
     if (res.data.data.status !== 'trial') {
       throw new Error(`Expected trial, got ${res.data.data.status}`);
     }
+
+    // Clean up test user
+    const currentUsers = UserJourneysCollection.read();
+    UserJourneysCollection.write(currentUsers.filter((u: any) => u.phone !== '9111222333'));
   });
 
   console.log(`\n========================================`);
