@@ -12,13 +12,24 @@ import '~/shared/i18n';
 const Stack = createNativeStackNavigator();
 const DummyScreen = () => <View />;
 
+let lastNavigatedTo: { screen: string; params?: any } | null = null;
+const DummyPricingScreen = ({ route }: any) => {
+  lastNavigatedTo = { screen: 'Pricing', params: route.params };
+  return <View testID="pricing-screen" />;
+};
+const DummyCourseScreen = ({ route }: any) => {
+  lastNavigatedTo = { screen: 'Course', params: route.params };
+  return <View testID="course-screen" />;
+};
+
 const renderScreen = async (params = {}) => {
   return render(
     <Provider store={store}>
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="CoursePreview">
           <Stack.Screen name="CoursePreview" component={CoursePreviewScreen} initialParams={params} />
-          <Stack.Screen name="Pricing" component={DummyScreen} />
+          <Stack.Screen name="Pricing" component={DummyPricingScreen} />
+          <Stack.Screen name="Course" component={DummyCourseScreen} />
           <Stack.Screen name="MainTabs" component={DummyScreen} />
           <Stack.Screen name="LiveSessions" component={DummyScreen} />
         </Stack.Navigator>
@@ -29,6 +40,7 @@ const renderScreen = async (params = {}) => {
 
 describe('CoursePreviewScreen Enhancements', () => {
   beforeEach(async () => {
+    lastNavigatedTo = null;
     useAuthStore.getState().resetState();
   });
 
@@ -110,6 +122,25 @@ describe('CoursePreviewScreen Enhancements', () => {
     fireEvent.press(screen.getByText(/Pause Demo Session/i));
     await waitFor(() => {
       expect(screen.getByText(/Play Free Demo Session/i)).toBeTruthy();
+    });
+  });
+
+  it('navigates to course-specific pricing tab instead of pregnancy pricing when clicking READ MORE on non-Garbh course', async () => {
+    await renderScreen({ courseId: 'bal_sanskar' });
+
+    const readMoreBtn = screen.getByText(/READ MORE.../i);
+    expect(readMoreBtn).toBeTruthy();
+
+    fireEvent.press(readMoreBtn);
+
+    await waitFor(() => {
+      expect(lastNavigatedTo).toEqual({
+        screen: 'Course',
+        params: {
+          courseId: 'bal_sanskar',
+          initialTab: 'pricing',
+        },
+      });
     });
   });
 });

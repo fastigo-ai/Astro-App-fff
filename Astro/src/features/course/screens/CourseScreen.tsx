@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -47,10 +47,25 @@ export const CourseScreen: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi') ?? false;
 
-  const courseId = route.params?.courseId || 'garbh_sanskar';
+  const rawCourseId = (route.params?.courseId || 'garbh_sanskar').toLowerCase();
+  const canonicalCourseId =
+    rawCourseId.includes('beej')
+      ? 'beej_sanskar'
+      : rawCourseId.includes('dhaan') || rawCourseId.includes('dhan') || rawCourseId.includes('conception')
+      ? 'garbhdhaan_sanskar'
+      : rawCourseId.includes('bal') || rawCourseId.includes('baal')
+      ? 'bal_sanskar'
+      : rawCourseId.includes('infant')
+      ? 'infant_care'
+      : rawCourseId.includes('bhavi') || rawCourseId.includes('consult')
+      ? 'consultations'
+      : rawCourseId.includes('garbh')
+      ? 'garbh_sanskar'
+      : rawCourseId;
+
   const program = useMemo(() => {
-    return PROGRAMS_DATA[courseId] || PROGRAMS_DATA['garbh_sanskar'];
-  }, [courseId]);
+    return PROGRAMS_DATA[canonicalCourseId] || PROGRAMS_DATA[rawCourseId] || PROGRAMS_DATA['garbh_sanskar'];
+  }, [canonicalCourseId, rawCourseId]);
 
   // Auth & Subscription State
   const user = useAuthStore((state) => state.user);
@@ -60,10 +75,24 @@ export const CourseScreen: React.FC = () => {
   const isSubscribed = isProgramSubscribed(program.id);
 
   // Tab & Selection State
-  const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'pricing' | 'faqs'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'pricing' | 'faqs'>(
+    route.params?.initialTab || 'overview'
+  );
   const [selectedTier, setSelectedTier] = useState<ProgramTier>(program.tiers[0] || {} as ProgramTier);
   const [expandedModule, setExpandedModule] = useState<number | null>(0);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    if (program.tiers && program.tiers.length > 0) {
+      setSelectedTier(program.tiers[0]);
+    }
+  }, [program]);
+
+  useEffect(() => {
+    if (route.params?.initialTab) {
+      setActiveTab(route.params.initialTab);
+    }
+  }, [route.params?.initialTab]);
 
   // Razorpay Payment Modal State
   const [showPaymentModal, setShowPaymentModal] = useState(false);

@@ -29,7 +29,7 @@ export type AppStackParamList = {
   LanguageSelect: undefined;
   ProfileSetup: undefined;
   Pricing: { selectedMonth?: number; remainingMonths?: number } | undefined;
-  Course: undefined;
+  Course: { courseId?: string; initialTab?: 'overview' | 'syllabus' | 'pricing' | 'faqs' } | undefined;
   Garbhadhaan: undefined;
   ProfileSettings: undefined;
   Contact: undefined;

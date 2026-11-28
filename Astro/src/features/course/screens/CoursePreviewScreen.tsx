@@ -847,6 +847,48 @@ export const CoursePreviewScreen = () => {
 
   const experience = resolveExperience(currentCourseId, courseData, isHindi);
 
+  const canonicalCourseId =
+    currentCourseId.includes('beej')
+      ? 'beej_sanskar'
+      : currentCourseId.includes('dhaan') || currentCourseId.includes('dhan') || currentCourseId.includes('conception')
+      ? 'garbhdhaan_sanskar'
+      : currentCourseId.includes('bal') || currentCourseId.includes('baal')
+      ? 'bal_sanskar'
+      : currentCourseId.includes('infant')
+      ? 'infant_care'
+      : currentCourseId.includes('bhavi') || currentCourseId.includes('consult')
+      ? 'consultations'
+      : 'garbh_sanskar';
+
+  const isGarbhSanskar =
+    canonicalCourseId === 'garbh_sanskar' ||
+    currentCourseId.includes('garbh') ||
+    experience.timelineMode === 'pregnancy_months';
+
+  const brainupediaSubText = canonicalCourseId === 'bal_sanskar'
+    ? (isHindi 
+        ? 'एस्ट्रो बेबी शिशु के संज्ञानात्मक विकास और संवेदी उत्तेजना हेतु ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
+        : 'Astro Baby brings you exciting Brain Games, Sensory Quizzes & Cognitive Sessions for Infants & Toddlers. 🧠')
+    : canonicalCourseId === 'infant_care'
+    ? (isHindi
+        ? 'शिशु देखभाल, स्तनपान मार्गदर्शन और प्रसूता स्वास्थ्य हेतु विशेष सेशन्स व क्विज़। 🧠'
+        : 'Astro Baby brings you expert baby care guidance, postpartum healing & pediatric wellness sessions. 🧠')
+    : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
+    ? (isHindi
+        ? 'गर्भधारण पूर्व डिटॉक्स, आहार व वैदिक दिनचर्या के लिए उपयोगी क्विज़ और सेशन्स। 🧠'
+        : 'Astro Baby brings you mindful pre-conception quizzes, wellness tips & fertile vitality exercises. 🧠')
+    : (isHindi
+        ? 'एस्ट्रो बेबी गर्भवती माताओं और शिशु के मस्तिष्क विकास के लिए ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
+        : 'Astro Baby brings you exciting Brain Games, Quizzes & Puzzle Sessions for Pregnant Mothers. 🧠');
+
+  const brainupediaPopupSubText = canonicalCourseId === 'bal_sanskar'
+    ? 'Astro Baby brings you curated sensory cards, motor skill milestones, lullaby therapies & early cognitive puzzles to stimulate your child\'s physical and mental development from 0-2 years.'
+    : canonicalCourseId === 'infant_care'
+    ? 'Astro Baby brings you curated newborn feeding guidance, lactation coaching, soothing lullabies & postpartum healing routines for mother and child.'
+    : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
+    ? 'Astro Baby brings you couple wellness rituals, cellular detox guidance, auspicious timing and holistic vitality routines.'
+    : 'Astro Baby brings you curated Brain Games, Logic Quizzes, Music Therapy & Puzzle Sessions for Pregnant Mothers to activate baby\'s left and right brain lobes.';
+
   const activateDemo = useAuthStore(state => state.activateDemo);
   const setJourneyData = useAuthStore(state => state.setJourneyData);
   const journeyData = useAuthStore(state => state.journeyData);
@@ -1005,25 +1047,34 @@ export const CoursePreviewScreen = () => {
     setIsPlaying(true);
   };
 
-  // Navigates directly to PricingScreen with selectedMonth and remainingMonths params
+  // Navigates to course pricing: Garbh Sanskar Pregnancy Plans or specific Course packages
   const handleOpenPricing = (monthToOpen?: number) => {
     setShowMonthModal(false);
     setShowUpgradeModal(false);
     setShowPreviewModal(false);
-    const targetMonth = monthToOpen || tempMonth || selectedMonth;
-    const remaining = Math.max(1, 10 - targetMonth);
 
-    setJourneyData({
-      stage: 'pregnant',
-      lmp_date: date.toISOString(),
-      confirmed_month: targetMonth,
-      remaining_months: remaining,
-    });
+    if (isGarbhSanskar) {
+      const targetMonth = monthToOpen || tempMonth || selectedMonth;
+      const remaining = Math.max(1, 10 - targetMonth);
 
-    navigation.navigate('Pricing', {
-      selectedMonth: targetMonth,
-      remainingMonths: remaining,
-    });
+      setJourneyData({
+        stage: 'pregnant',
+        lmp_date: date.toISOString(),
+        confirmed_month: targetMonth,
+        remaining_months: remaining,
+      });
+
+      navigation.navigate('Pricing', {
+        selectedMonth: targetMonth,
+        remainingMonths: remaining,
+      });
+    } else {
+      // Non-Garbh courses (Bal Sanskar, Beej Sanskar, Garbhadhaan Sanskar, Infant Care, Consultations)
+      navigation.navigate('Course', {
+        courseId: canonicalCourseId,
+        initialTab: 'pricing',
+      });
+    }
   };
 
   const formatDate = (d: Date) => {
@@ -1362,9 +1413,7 @@ export const CoursePreviewScreen = () => {
             onPress={() => setShowBrainupediaModal(true)}
           >
             <Text style={styles.brainupediaTitle}>Brainupedia & Brain Games</Text>
-            <Text style={styles.brainupediaSub}>
-              Astro Baby brings you exciting Brain Games, Quizzes & Puzzle Sessions for Pregnant Ladies. 🧠
-            </Text>
+            <Text style={styles.brainupediaSub}>{brainupediaSubText}</Text>
           </TouchableOpacity>
         )}
 
@@ -1637,7 +1686,9 @@ export const CoursePreviewScreen = () => {
                   activeOpacity={0.88}
                 >
                   <Text style={styles.saveMonthSettingsText}>
-                    🌸 View Garbhsanskar Plans (Utkarsh & Aadhar) →
+                    {isGarbhSanskar
+                      ? '🌸 View Garbhsanskar Plans (Utkarsh & Aadhar) →'
+                      : `🌸 View ${experience.title} Plans & Packages →`}
                   </Text>
                 </TouchableOpacity>
               </>
@@ -1879,7 +1930,7 @@ export const CoursePreviewScreen = () => {
               </TouchableOpacity>
             </View>
             <Text style={styles.brainupediaPopupSub}>
-              Astro Baby brings you curated Brain Games, Logic Quizzes, Music Therapy & Puzzle Sessions for Pregnant Mothers to activate baby's left and right brain lobes.
+              {brainupediaPopupSubText}
             </Text>
 
             <View style={styles.previewActionsCol}>
@@ -1983,7 +2034,9 @@ export const CoursePreviewScreen = () => {
               {/* Section 3: Vedic Sanskar Guidance */}
               <View style={styles.importanceSection}>
                 <Text style={styles.importanceSectionTitle}>
-                  ✨ Vedic Garbh Sanskar Care & Nutrition
+                  {isGarbhSanskar
+                    ? '✨ Vedic Garbh Sanskar Care & Nutrition'
+                    : `✨ Vedic ${experience.title} Care & Nutrition`}
                 </Text>
                 <View style={styles.vedicGuidanceCard}>
                   <View style={styles.vedicGuideRow}>
