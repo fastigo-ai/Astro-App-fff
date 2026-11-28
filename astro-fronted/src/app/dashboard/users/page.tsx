@@ -729,8 +729,6 @@ export default function UsersManagementPage() {
                         </div>
                       </>
                     )}
-                      </span>
-                    </div>
                   </div>
                 </div>
 
