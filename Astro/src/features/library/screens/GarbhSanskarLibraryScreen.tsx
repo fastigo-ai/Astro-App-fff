@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { api } from '~/shared/api';
 import {
   ArrowLeft,
   BookOpen,
@@ -160,9 +161,21 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
 
+  const [stories, setStories] = useState<StoryItem[]>(VEDIC_STORIES);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
   const [readStories, setReadStories] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    api.get('/api/v1/content/stories').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length >= VEDIC_STORIES.length) {
+        setStories(res.data.data);
+      } else if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const existingIds = new Set(res.data.data.map((s: StoryItem) => s.id));
+        setStories([...res.data.data, ...VEDIC_STORIES.filter(s => !existingIds.has(s.id))]);
+      }
+    }).catch(() => {});
+  }, []);
 
   const categories = [
     { id: 'all', label: isHindi ? 'सभी कथाएं' : 'All Stories' },
@@ -174,8 +187,8 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
 
   const filteredStories =
     selectedCategory === 'all'
-      ? VEDIC_STORIES
-      : VEDIC_STORIES.filter((s) => s.category === selectedCategory);
+      ? stories
+      : stories.filter((s) => s.category === selectedCategory);
 
   const handleMarkAsRead = (id: string) => {
     setReadStories((prev) => ({ ...prev, [id]: true }));

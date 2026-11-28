@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { api } from '~/shared/api';
 import {
   ArrowLeft,
   Calendar,
@@ -54,8 +55,30 @@ export const FertilityTrackerScreen: React.FC = () => {
 
   // Cycle Parameters
   const [cycleLength, setCycleLength] = useState(28); // Standard 28-day cycle
-  const [lmpDate, setLmpDate] = useState<Date>(new Date(Date.now() - 17 * 24 * 60 * 60 * 1000)); // Default ~18 days ago
+  const [lmpDate, setLmpDate] = useState<Date>(() => {
+    if (user?.lmp_date) {
+      const parsed = new Date(user.lmp_date);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date(Date.now() - 17 * 24 * 60 * 60 * 1000);
+  });
   const [showDatePicker, setShowDatePicker] = useState(false);
+
+  useEffect(() => {
+    api.get('/api/v1/mom/fertility', {
+      params: { phone: user?.phone || '9366128220' },
+    }).then((res) => {
+      if (res?.data?.success && res.data.data) {
+        if (res.data.data.lmpDate) {
+          const parsed = new Date(res.data.data.lmpDate);
+          if (!isNaN(parsed.getTime())) setLmpDate(parsed);
+        }
+        if (res.data.data.cycleLength) {
+          setCycleLength(Number(res.data.data.cycleLength));
+        }
+      }
+    }).catch(() => {});
+  }, [user?.phone]);
 
   // Calculate current cycle day (1-based, clamped to 1..cycleLength)
   const diffDays = Math.floor((Date.now() - lmpDate.getTime()) / (24 * 60 * 60 * 1000));
@@ -126,6 +149,11 @@ export const FertilityTrackerScreen: React.FC = () => {
     setShowDatePicker(false);
     if (selectedDate) {
       setLmpDate(selectedDate);
+      api.post('/api/v1/mom/fertility', {
+        phone: user?.phone || '9366128220',
+        lmpDate: selectedDate.toISOString(),
+        cycleLength,
+      }).catch(() => {});
     }
   };
 

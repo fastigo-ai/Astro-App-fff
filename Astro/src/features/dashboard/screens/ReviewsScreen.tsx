@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Star, Heart, Send } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
+import { api } from '~/shared/api';
 
 const INITIAL_REVIEWS = [
   {
@@ -43,15 +44,23 @@ export const ReviewsScreen = () => {
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
   const [newReviewText, setNewReviewText] = useState('');
 
+  useEffect(() => {
+    api.get('/api/v1/reviews').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        setReviews(res.data.data);
+      }
+    }).catch(() => {});
+  }, []);
+
   // Calculate current month from LMP
   const getCurrentMonth = () => {
     if (!user?.lmp_date) return '1st Month';
     const lmp = new Date(user.lmp_date);
     const today = new Date();
     const diffTime = today.getTime() - lmp.getTime();
-    const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    const days = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
     const weeks = Math.floor(days / 7);
-    const month = Math.ceil(weeks / 4.33); // approx weeks in a month
+    const month = Math.max(1, Math.min(9, Math.ceil(weeks / 4.33)));
     
     if (month >= 9) return '9th Month';
     if (month === 1) return '1st Month';
@@ -60,24 +69,37 @@ export const ReviewsScreen = () => {
     return `${month}th Month`;
   };
 
-  const handleSubmitReview = () => {
+  const handleSubmitReview = async () => {
     if (!newReviewText.trim()) {
       Alert.alert('Empty Review', 'Please write something about your experience first!');
       return;
     }
 
-    const newReview = {
-      id: Date.now().toString(),
+    const payload = {
+      phone: user?.phone,
       name: user?.name || 'New Mumma',
-      avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=200&auto=format&fit=crop', // Default lovely avatar
+      avatar: user?.avatar || 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=200&auto=format&fit=crop',
       month: getCurrentMonth(),
       rating: 5,
-      text: newReviewText,
-      type: 'ongoing'
+      text: newReviewText.trim(),
+      type: 'ongoing',
     };
 
-    setReviews([newReview, ...reviews]);
+    const optimisticReview = {
+      id: Date.now().toString(),
+      ...payload,
+    };
+
+    setReviews([optimisticReview, ...reviews]);
     setNewReviewText('');
+
+    try {
+      const res = await api.post('/api/v1/reviews', payload);
+      if (res?.data?.success && res.data.data) {
+        setReviews((prev) => [res.data.data, ...prev.filter((r) => r.id !== optimisticReview.id)]);
+      }
+    } catch (e) {}
+
     Alert.alert('Thank You! 💖', 'Your beautiful experience has been shared with the community!');
   };
 

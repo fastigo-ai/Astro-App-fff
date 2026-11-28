@@ -41,6 +41,9 @@ export const authService = {
         deleted_at: undefined,
         deletion_reason: undefined,
         name: '', // reset name so user goes through fresh onboarding form
+        dob: '',
+        avatar: '',
+        selected_module: undefined,
         stage: undefined,
         confirmed_month: undefined,
         remaining_months: undefined,
@@ -55,9 +58,13 @@ export const authService = {
 
     const currentRole: UserRole = user.role || defaultRole;
 
-    // A user is considered a new user if their profile (e.g. name) is not yet set
-    const hasProfile = Boolean(user.name && user.name.trim().length > 0);
-    const hasLifeStage = Boolean(user.stage);
+    // A user is considered a returning user if their profile (name, dob, or avatar) is already set
+    const hasProfile = Boolean(
+      (user.name && user.name.trim().length > 0) ||
+      (user.dob && user.dob.trim().length > 0) ||
+      (user.avatar && user.avatar.trim().length > 0)
+    );
+    const hasLifeStage = Boolean(user.stage || user.selected_module);
     const isNewUser = !hasProfile;
 
     const payload = {
@@ -80,14 +87,22 @@ export const authService = {
         role: currentRole,
         name: user.name || '',
         dob: user.dob || '',
+        birth_month: user.birth_month,
         city: user.city || '',
         state: user.state || '',
+        avatar: user.avatar || '',
         language: user.language || 'en',
         stage: user.stage,
+        selected_module: user.selected_module,
         lmp_date: user.lmp_date,
         edd_date: user.edd_date,
+        baby_dob: user.baby_dob,
         confirmed_month: user.confirmed_month,
         remaining_months: user.remaining_months,
+        bloodGroup: user.bloodGroup,
+        doctorName: user.doctorName,
+        hospitalName: user.hospitalName,
+        partnerName: user.partnerName,
         hasProfile,
         hasLifeStage,
         subscriptionStatus: user.subscription_status || 'none',

@@ -10,11 +10,46 @@ import { useAuthStore } from '~/store/useAuthStore';
 const { width } = Dimensions.get('window');
 const FRAME_WIDTH = width * 0.4;
 
-const FRAMES = [
-  { id: 'floral', name: 'Floral Dreams', bgImage: require('~/assets/images/frame_floral.jpg') },
-  { id: 'astro', name: 'Astro Night', bgImage: require('~/assets/images/frame_astro.jpg') },
-  { id: 'minimal', name: 'Minimalist White', style: { borderColor: '#FFFFFF', borderWidth: 8, backgroundColor: '#FFFFFF' } },
-  { id: 'polaroid', name: 'Vintage Polaroid', style: { borderTopWidth: 8, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 30, borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' } },
+interface BumpFrame {
+  id: string;
+  name: string;
+  week?: number;
+  emoji?: string;
+  sizeLabel?: string;
+  accentColor?: string;
+  bgTint?: string;
+  bgImage?: any;
+  style?: any;
+}
+
+const BIWEEKLY_FRAMES: BumpFrame[] = [
+  { id: 'w4', week: 4, name: 'Week 4 • Poppy Seed', emoji: '🌱', sizeLabel: 'Poppy Seed', accentColor: '#EC4899', bgTint: '#FDF2F8', style: { borderColor: '#F472B6', borderWidth: 8, backgroundColor: '#FDF2F8', borderRadius: 16 } },
+  { id: 'w6', week: 6, name: 'Week 6 • Sweet Pea', emoji: '🫛', sizeLabel: 'Sweet Pea', accentColor: '#10B981', bgTint: '#ECFDF5', style: { borderColor: '#34D399', borderWidth: 8, backgroundColor: '#ECFDF5', borderRadius: 20 } },
+  { id: 'w8', week: 8, name: 'Week 8 • Raspberry', emoji: '🫐', sizeLabel: 'Raspberry', accentColor: '#8B5CF6', bgTint: '#F5F3FF', style: { borderColor: '#A78BFA', borderWidth: 9, backgroundColor: '#F5F3FF', borderRadius: 18 } },
+  { id: 'w10', week: 10, name: 'Week 10 • Strawberry', emoji: '🍓', sizeLabel: 'Strawberry', accentColor: '#E11D48', bgTint: '#FFF1F2', style: { borderColor: '#FB7185', borderWidth: 9, backgroundColor: '#FFF1F2', borderRadius: 22 } },
+  { id: 'w12', week: 12, name: 'Week 12 • Lime', emoji: '🍋', sizeLabel: 'Lime', accentColor: '#65A30D', bgTint: '#F7FEE7', style: { borderColor: '#A3E635', borderWidth: 10, backgroundColor: '#F7FEE7', borderRadius: 16 } },
+  { id: 'w14', week: 14, name: 'Week 14 • Peach', emoji: '🍑', sizeLabel: 'Peach', accentColor: '#EA580C', bgTint: '#FFF7ED', style: { borderColor: '#FB923C', borderWidth: 10, backgroundColor: '#FFF7ED', borderRadius: 24 } },
+  { id: 'w16', week: 16, name: 'Week 16 • Avocado', emoji: '🥑', sizeLabel: 'Avocado', accentColor: '#059669', bgTint: '#ECFDF5', style: { borderColor: '#10B981', borderWidth: 10, backgroundColor: '#ECFDF5', borderRadius: 18 } },
+  { id: 'w18', week: 18, name: 'Week 18 • Pomegranate', emoji: '🍎', sizeLabel: 'Pomegranate', accentColor: '#DC2626', bgTint: '#FEF2F2', style: { borderColor: '#F87171', borderWidth: 10, backgroundColor: '#FEF2F2', borderRadius: 20 } },
+  { id: 'w20', week: 20, name: 'Week 20 • Mango', emoji: '🥭', sizeLabel: 'Mango (Halfway!)', accentColor: '#D97706', bgTint: '#FFFBEB', style: { borderColor: '#FBBF24', borderWidth: 11, backgroundColor: '#FFFBEB', borderRadius: 22 } },
+  { id: 'w22', week: 22, name: 'Week 22 • Papaya', emoji: '🍈', sizeLabel: 'Papaya', accentColor: '#0284C7', bgTint: '#F0F9FF', style: { borderColor: '#38BDF8', borderWidth: 10, backgroundColor: '#F0F9FF', borderRadius: 18 } },
+  { id: 'w24', week: 24, name: 'Week 24 • Corn', emoji: '🌽', sizeLabel: 'Ear of Corn', accentColor: '#CA8A04', bgTint: '#FEFCE8', style: { borderColor: '#FACC15', borderWidth: 10, backgroundColor: '#FEFCE8', borderRadius: 24 } },
+  { id: 'w26', week: 26, name: 'Week 26 • Lotus', emoji: '🪷', sizeLabel: 'Lettuce Head', accentColor: '#DB2777', bgTint: '#FDF2F8', style: { borderColor: '#F472B6', borderWidth: 11, backgroundColor: '#FDF2F8', borderRadius: 20 } },
+  { id: 'w28', week: 28, name: 'Week 28 • Eggplant', emoji: '🍆', sizeLabel: 'Eggplant (Tri 3!)', accentColor: '#7C3AED', bgTint: '#FAF5FF', style: { borderColor: '#C084FC', borderWidth: 11, backgroundColor: '#FAF5FF', borderRadius: 22 } },
+  { id: 'w30', week: 30, name: 'Week 30 • Cabbage', emoji: '🥬', sizeLabel: 'Cabbage', accentColor: '#0D9488', bgTint: '#F0FDFA', style: { borderColor: '#2DD4BF', borderWidth: 10, backgroundColor: '#F0FDFA', borderRadius: 18 } },
+  { id: 'w32', week: 32, name: 'Week 32 • Coconut', emoji: '🥥', sizeLabel: 'Coconut', accentColor: '#B45309', bgTint: '#FFFBEB', style: { borderColor: '#F59E0B', borderWidth: 11, backgroundColor: '#FFFBEB', borderRadius: 24 } },
+  { id: 'w34', week: 34, name: 'Week 34 • Pineapple', emoji: '🍍', sizeLabel: 'Pineapple', accentColor: '#4F46E5', bgTint: '#EEF2FF', style: { borderColor: '#818CF8', borderWidth: 11, backgroundColor: '#EEF2FF', borderRadius: 20 } },
+  { id: 'w36', week: 36, name: 'Week 36 • Honeydew', emoji: '🍈', sizeLabel: 'Honeydew Melon', accentColor: '#16A34A', bgTint: '#F0FDF4', style: { borderColor: '#4ADE80', borderWidth: 11, backgroundColor: '#F0FDF4', borderRadius: 22 } },
+  { id: 'w38', week: 38, name: 'Week 38 • Pumpkin', emoji: '🎃', sizeLabel: 'Pumpkin', accentColor: '#C2410C', bgTint: '#FFF7ED', style: { borderColor: '#FB923C', borderWidth: 12, backgroundColor: '#FFF7ED', borderRadius: 24 } },
+  { id: 'w40', week: 40, name: 'Week 40 • Watermelon', emoji: '🍉', sizeLabel: 'Ready for Baby!', accentColor: '#BE185D', bgTint: '#FFF1F2', style: { borderColor: '#F43F5E', borderWidth: 12, backgroundColor: '#FFF1F2', borderRadius: 26 } },
+];
+
+const FRAMES: BumpFrame[] = [
+  ...BIWEEKLY_FRAMES,
+  { id: 'floral', name: 'Floral Dreams', emoji: '🌸', bgImage: require('~/assets/images/frame_floral.jpg') },
+  { id: 'astro', name: 'Astro Night', emoji: '🌙', bgImage: require('~/assets/images/frame_astro.jpg') },
+  { id: 'minimal', name: 'Minimalist White', emoji: '🤍', style: { borderColor: '#FFFFFF', borderWidth: 8, backgroundColor: '#FFFFFF' } },
+  { id: 'polaroid', name: 'Vintage Polaroid', emoji: '📷', style: { borderTopWidth: 8, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 30, borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' } },
 ];
 
 export const BabyBumpScreen = () => {
@@ -22,7 +57,17 @@ export const BabyBumpScreen = () => {
   const insets = useSafeAreaInsets();
   const user = useAuthStore(state => state.user);
 
-  const [selectedFrame, setSelectedFrame] = useState(FRAMES[0]);
+  const getCurrentBiweekFrame = (): BumpFrame => {
+    if (!user?.lmp_date) return BIWEEKLY_FRAMES[0];
+    const lmp = new Date(user.lmp_date);
+    const days = Math.max(0, Math.floor((Date.now() - lmp.getTime()) / (1000 * 60 * 60 * 24)));
+    const weeks = Math.max(4, Math.min(40, Math.floor(days / 7)));
+    const roundedBiweek = Math.max(4, Math.min(40, Math.round(weeks / 2) * 2));
+    return BIWEEKLY_FRAMES.find(f => f.week === roundedBiweek) || BIWEEKLY_FRAMES[0];
+  };
+
+  const [framesList, setFramesList] = useState<BumpFrame[]>(FRAMES);
+  const [selectedFrame, setSelectedFrame] = useState<BumpFrame>(() => getCurrentBiweekFrame());
   const [journey, setJourney] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
@@ -31,7 +76,40 @@ export const BabyBumpScreen = () => {
 
   useEffect(() => {
     fetchJourney();
+    fetchAdminFrames();
   }, []);
+
+  const fetchAdminFrames = async () => {
+    try {
+      const res = await api.get('/api/v1/content/bump-frames');
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const dynamicFrames: BumpFrame[] = res.data.data.map((f: any) => ({
+          id: f.id,
+          name: f.name,
+          week: f.week,
+          emoji: f.emoji || '✨',
+          sizeLabel: f.sizeLabel,
+          accentColor: f.accentColor || '#EC4899',
+          bgTint: f.bgTint || '#FDF2F8',
+          bgImage: f.bgImageUrl ? { uri: f.bgImageUrl } : undefined,
+          style: !f.bgImageUrl
+            ? {
+                borderColor: f.borderColor || f.accentColor || '#F472B6',
+                borderWidth: 10,
+                backgroundColor: f.bgTint || '#FDF2F8',
+                borderRadius: Number(f.borderRadius) || 18,
+              }
+            : undefined,
+        }));
+        const dynamicIds = new Set(dynamicFrames.map(d => d.id));
+        const merged = [...dynamicFrames, ...FRAMES.filter(f => !dynamicIds.has(f.id))];
+        setFramesList(merged);
+        const current = getCurrentBiweekFrame();
+        const updatedCurrent = merged.find(m => m.id === current.id || (m.week && m.week === current.week));
+        if (updatedCurrent) setSelectedFrame(updatedCurrent);
+      }
+    } catch (e) {}
+  };
 
   const fetchJourney = async () => {
     try {
@@ -82,7 +160,9 @@ export const BabyBumpScreen = () => {
         imageBase64: `data:${img.mime};base64,${img.data}`,
         frameType: selectedFrame.id,
         month: calculateMonth(),
-        notes: 'Just captured my beautiful bump today! ✨'
+        notes: selectedFrame.week
+          ? `${selectedFrame.emoji || '✨'} Week ${selectedFrame.week} (${selectedFrame.sizeLabel}) bump memory captured!`
+          : 'Just captured my beautiful bump today! ✨',
       });
 
       if (res.data.success) {
@@ -120,7 +200,7 @@ export const BabyBumpScreen = () => {
         </View>
 
         {/* FRAME SELECTION */}
-        <Text style={styles.sectionTitle}>1. Choose a Frame Style</Text>
+        <Text style={styles.sectionTitle}>1. 2-Week Milestone Frame (Auto-Picked)</Text>
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false} 
@@ -129,7 +209,7 @@ export const BabyBumpScreen = () => {
           decelerationRate="fast"
           snapToAlignment="start"
         >
-          {FRAMES.map(frame => (
+          {framesList.map(frame => (
             <TouchableOpacity 
               key={frame.id} 
               activeOpacity={0.8}
@@ -147,7 +227,23 @@ export const BabyBumpScreen = () => {
                 />
               ) : (
                 <View style={[styles.framePreview, frame.style]}>
-                  <ImageIcon size={24} color="#D1D5DB" />
+                  {frame.emoji ? (
+                    <View style={{ alignItems: 'center', paddingHorizontal: 6 }}>
+                      <Text style={{ fontSize: 34, marginBottom: 6 }}>{frame.emoji}</Text>
+                      {frame.week && (
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: frame.accentColor || '#374151', textAlign: 'center' }}>
+                          WEEK {frame.week}
+                        </Text>
+                      )}
+                      {frame.sizeLabel && (
+                        <Text style={{ fontSize: 10, fontWeight: '600', color: '#6B7280', textAlign: 'center', marginTop: 2 }}>
+                          {frame.sizeLabel}
+                        </Text>
+                      )}
+                    </View>
+                  ) : (
+                    <ImageIcon size={24} color="#D1D5DB" />
+                  )}
                 </View>
               )}
               <Text style={[styles.frameName, selectedFrame.id === frame.id && styles.frameNameSelected]}>
@@ -199,7 +295,7 @@ export const BabyBumpScreen = () => {
                 <View style={styles.timelineContent}>
                   {/* Custom Frame Wrapper */}
                   {(() => {
-                    const frameDef = FRAMES.find(f => f.id === item.frameType);
+                    const frameDef = framesList.find(f => f.id === item.frameType);
                     
                     if (frameDef?.bgImage) {
                       // Image background frame
@@ -212,13 +308,37 @@ export const BabyBumpScreen = () => {
                         </View>
                       );
                     } else {
-                      // CSS style frame
+                      // Distinct 2-week milestone themed frame
                       return (
                         <View style={[
                           styles.timelinePhotoWrapper, 
                           frameDef?.style
                         ]}>
                           <Image source={{ uri: item.imageUrl }} style={styles.timelineImage} resizeMode="cover" />
+                          {frameDef?.week && (
+                            <View style={{
+                              position: 'absolute',
+                              bottom: 10,
+                              left: 10,
+                              right: 10,
+                              backgroundColor: 'rgba(255,255,255,0.92)',
+                              borderRadius: 12,
+                              paddingVertical: 6,
+                              paddingHorizontal: 10,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              borderWidth: 1,
+                              borderColor: frameDef.accentColor || '#EC4899',
+                            }}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: frameDef.accentColor || '#EC4899' }}>
+                                {frameDef.emoji} Week {frameDef.week}
+                              </Text>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>
+                                {frameDef.sizeLabel}
+                              </Text>
+                            </View>
+                          )}
                         </View>
                       );
                     }

@@ -1,11 +1,42 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking, TextInput, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 
 export const ContactScreen = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const user = useAuthStore((state) => state.user);
+  const [queryMessage, setQueryMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleRequestCallback = async () => {
+    if (!queryMessage.trim()) {
+      Alert.alert('Enter Message', 'Please write your question or callback request first.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.post('/api/v1/contact', {
+        phone: user?.phone || '9366128220',
+        name: user?.name || 'Mother',
+        topic: 'App Support / Callback',
+        message: queryMessage.trim(),
+      });
+      if (res?.data?.success) {
+        setQueryMessage('');
+        Alert.alert('Request Sent! 🌸', res.data.message || 'Our care team will call you back shortly.');
+      } else {
+        Alert.alert('Error', 'Could not submit your request. Please try calling us directly.');
+      }
+    } catch (e) {
+      Alert.alert('Network Error', 'Please check your connection or call +91 8320993257.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleCall = () => {
     Linking.openURL('tel:+918320993257');
@@ -54,6 +85,42 @@ export const ContactScreen = () => {
           </Text>
           <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#10B981', shadowColor: '#10B981' }]} onPress={handleEmail}>
             <Text style={styles.actionButtonText}>support@astrobaby.com</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.card}>
+          <View style={[styles.iconContainer, { backgroundColor: '#FEF3C7' }]}>
+            <Text style={styles.icon}>💬</Text>
+          </View>
+          <Text style={styles.cardTitle}>Request a Callback</Text>
+          <Text style={styles.cardDescription}>
+            Leave a short note and our Garbh Sanskar care team will call you back.
+          </Text>
+          <TextInput
+            style={{
+              width: '100%',
+              minHeight: 80,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 14,
+              textAlignVertical: 'top',
+              color: '#0F172A',
+              backgroundColor: '#F8FAFC',
+            }}
+            placeholder="Write your question or preferred callback time..."
+            placeholderTextColor="#94A3B8"
+            multiline
+            value={queryMessage}
+            onChangeText={setQueryMessage}
+          />
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: '#F59E0B', shadowColor: '#F59E0B', opacity: submitting ? 0.6 : 1 }]}
+            onPress={handleRequestCallback}
+            disabled={submitting}
+          >
+            <Text style={styles.actionButtonText}>{submitting ? 'Sending...' : 'Request Callback'}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

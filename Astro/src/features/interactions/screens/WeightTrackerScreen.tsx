@@ -64,31 +64,27 @@ export const WeightTrackerScreen = () => {
 
   const loadSavedLogs = async () => {
     try {
+      const res = await api.get('/api/v1/mom/weight', {
+        params: { phone: user?.phone || '9366128220' },
+      }).catch(() => null);
+
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const mapped: WeightLog[] = res.data.data.map((item: any) => ({
+          id: item._id || item.id || `w_${Date.now()}`,
+          date: item.date || 'Recent',
+          week: Number(item.week) || currentWeek,
+          weightKg: Number(item.weightKg) || 60,
+          diffKg: Number(item.diffKg) || 0,
+          notes: item.notes || '',
+        }));
+        setWeightLogs(mapped);
+        await AsyncStorage.setItem(WEIGHT_STORAGE_KEY, JSON.stringify(mapped));
+        return;
+      }
+
       const stored = await AsyncStorage.getItem(WEIGHT_STORAGE_KEY);
       if (stored) {
         setWeightLogs(JSON.parse(stored));
-      } else {
-        // Sample default starting log
-        const defaultLogs: WeightLog[] = [
-          {
-            id: '1',
-            date: '10 Oct',
-            week: 16,
-            weightKg: 60.2,
-            diffKg: 2.2,
-            notes: 'Steady healthy growth',
-          },
-          {
-            id: '2',
-            date: '28 Oct',
-            week: 18,
-            weightKg: 61.4,
-            diffKg: 3.4,
-            notes: 'Good appetite, balanced satvik diet',
-          },
-        ];
-        setWeightLogs(defaultLogs);
-        await AsyncStorage.setItem(WEIGHT_STORAGE_KEY, JSON.stringify(defaultLogs));
       }
     } catch (e) {
       console.warn('Error loading weight logs:', e);

@@ -15,6 +15,8 @@ import {
   LogOut,
   Sparkles,
   Baby,
+  Library,
+  Megaphone,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -63,6 +65,16 @@ const NAV_ITEMS = [
     label: 'Delivered Babies',
     href: '/dashboard/delivered-babies',
     icon: Baby,
+  },
+  {
+    label: 'Content CMS',
+    href: '/dashboard/content',
+    icon: Library,
+  },
+  {
+    label: 'Community & Alerts',
+    href: '/dashboard/community',
+    icon: Megaphone,
   },
 ];
 

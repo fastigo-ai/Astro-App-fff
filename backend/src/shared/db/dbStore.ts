@@ -794,6 +794,194 @@ export interface IDailyCareNoteRecord {
 export const DailyActivitiesCollection = new JsonCollection<IDailyActivityRecord>('daily_activities');
 export const DailyCareNotesCollection = new JsonCollection<IDailyCareNoteRecord>('daily_care_notes');
 
+export interface IWaterLog {
+  _id?: string;
+  id?: string;
+  userId: string;
+  phone: string;
+  date: string; // YYYY-MM-DD
+  intakeMl: number;
+  targetMl: number;
+  history: string[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IWeightLog {
+  _id?: string;
+  id?: string;
+  userId: string;
+  phone: string;
+  date: string;
+  week: number;
+  weightKg: number;
+  prePregnancyWeightKg?: number;
+  diffKg: number;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IReviewRecord {
+  _id?: string;
+  id: string;
+  phone?: string;
+  name: string;
+  avatar: string;
+  month: string;
+  rating: number;
+  text: string;
+  type: 'ongoing' | 'alumni';
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface INotificationReadRecord {
+  _id?: string;
+  id?: string;
+  phone: string;
+  notificationId: string;
+  readAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IContactInquiryRecord {
+  _id?: string;
+  id: string;
+  phone: string;
+  name?: string;
+  topic?: string;
+  message: string;
+  status: 'pending' | 'contacted' | 'resolved';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export const WaterLogsCollection = new JsonCollection<IWaterLog>('water_logs');
+export const WeightLogsCollection = new JsonCollection<IWeightLog>('weight_logs');
+export const ReviewsCollection = new JsonCollection<IReviewRecord>('reviews');
+export const NotificationReadsCollection = new JsonCollection<INotificationReadRecord>('notification_reads');
+export const ContactInquiriesCollection = new JsonCollection<IContactInquiryRecord>('contact_inquiries');
+
+export interface IStoryRecord {
+  _id?: string;
+  id: string;
+  title: string;
+  titleHi: string;
+  category: 'krishna' | 'shaurya' | 'shakti' | 'garbh';
+  categoryLabel: string;
+  categoryLabelHi: string;
+  badge?: string;
+  badgeHi?: string;
+  imageUrl: string;
+  readTime: string;
+  shortDesc: string;
+  shortDescHi: string;
+  fullStory: string;
+  fullStoryHi: string;
+  sanskarMoral: string;
+  sanskarMoralHi: string;
+  babyBrainBenefit: string;
+  babyBrainBenefitHi: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IAudioTrackRecord {
+  _id?: string;
+  id: string;
+  title: string;
+  titleHi: string;
+  category: 'raagas' | 'mantras' | 'lullabies' | 'brain' | 'sleep';
+  categoryLabel: string;
+  categoryLabelHi: string;
+  badge?: string;
+  badgeHi?: string;
+  imageUrl: string;
+  audioUrl?: string;
+  duration: string;
+  frequency: string;
+  shortDesc: string;
+  shortDescHi: string;
+  fullDesc: string;
+  fullDescHi: string;
+  fetalBenefit: string;
+  fetalBenefitHi: string;
+  instrument: string;
+  instrumentHi: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ISafetyItemRecord {
+  _id?: string;
+  id: string;
+  name: string;
+  hindiName?: string;
+  category: 'food' | 'medicine' | 'herbs' | 'activity' | 'skincare';
+  status: 'safe' | 'caution' | 'avoid';
+  trimesterNote: string;
+  explanation: string;
+  ayurvedicView?: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IRemedyRecord {
+  _id?: string;
+  id: string;
+  category: 'nausea' | 'acidity' | 'cramps' | 'stretch' | 'digestion' | 'sleep';
+  title: string;
+  hindiTitle: string;
+  symptom: string;
+  ingredients: string[];
+  preparation: string[];
+  dosage: string;
+  precautions: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IGameScoreRecord {
+  _id?: string;
+  id?: string;
+  phone: string;
+  totalPoints: number;
+  lastMode?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IBumpFrameRecord {
+  _id?: string;
+  id: string;
+  name: string;
+  week?: number;
+  emoji?: string;
+  sizeLabel?: string;
+  accentColor?: string;
+  bgTint?: string;
+  borderColor?: string;
+  borderRadius?: number;
+  bgImageUrl?: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export const StoriesCollection = new JsonCollection<IStoryRecord>('stories');
+export const AudioTracksCollection = new JsonCollection<IAudioTrackRecord>('audio_tracks');
+export const SafetyItemsCollection = new JsonCollection<ISafetyItemRecord>('safety_items');
+export const RemediesCollection = new JsonCollection<IRemedyRecord>('remedies');
+export const GameScoresCollection = new JsonCollection<IGameScoreRecord>('game_scores');
+export const BumpFramesCollection = new JsonCollection<IBumpFrameRecord>('bump_frames');
+
 // Auto-seed default 6 programs if empty
 export const seedDefaultPrograms = () => {
   const existing = ProgramSchemesCollection.read();

@@ -383,6 +383,68 @@ class ApiClient {
       method: 'DELETE',
     });
   }
+
+  // ==========================
+  // 8. Content CMS (Stories, Audios, Safety, Remedies, Bump Frames)
+  // ==========================
+  async getContentList(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames') {
+    return this.request<{ success: boolean; data: any[] }>(`/content/${type}`);
+  }
+
+  async createContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', payload: Record<string, any>) {
+    return this.request(`/content/${type}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', id: string, payload: Record<string, any>) {
+    return this.request(`/content/${type}/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', id: string) {
+    return this.request(`/content/${type}/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ==========================
+  // 9. Community, Reviews, Callbacks & Broadcasts
+  // ==========================
+  async getReviews() {
+    return this.request<{ success: boolean; data: any[] }>('/reviews');
+  }
+
+  async deleteReview(id: string) {
+    return this.request(`/reviews/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getContactInquiries() {
+    return this.request<{ success: boolean; data: any[] }>('/contact');
+  }
+
+  async updateContactStatus(id: string, status: 'pending' | 'contacted' | 'resolved') {
+    return this.request(`/contact/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async getBroadcasts() {
+    return this.request<{ success: boolean; data: any[] }>('/admin/broadcasts');
+  }
+
+  async createBroadcast(payload: { title: string; message: string; type?: string }) {
+    return this.request('/admin/broadcasts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export const api = new ApiClient();

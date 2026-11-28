@@ -30,7 +30,12 @@ export const GiftRedeemScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.couponDesc}>Use this code to get 50% off your Garbhsanskar Routine</Text>
         </View>
 
-        <TouchableOpacity style={styles.redeemButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          style={styles.redeemButton}
+          onPress={() => {
+            navigation.navigate('Pricing', { couponCode: 'ASTROBABY50' } as any);
+          }}
+        >
           <Text style={styles.redeemButtonText}>Redeem Now</Text>
         </TouchableOpacity>
       </View>

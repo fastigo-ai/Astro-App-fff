@@ -23,6 +23,12 @@ import supportRoutes from './modules/support/support.routes';
 import coursesRoutes from './modules/courses/courses.routes';
 import classesRoutes from './modules/classes/classes.routes';
 import locationsRoutes from './modules/locations/locations.routes';
+import {
+  reviewsRouter,
+  notificationsRouter,
+  contactRouter,
+} from './modules/community/community.routes';
+import contentRoutes from './modules/content/content.routes';
 import { adminController } from './modules/admin/admin.controller';
 import { setupSwagger } from './shared/config/swagger';
 
@@ -63,6 +69,10 @@ app.use('/api/v1/courses', coursesRoutes);
 app.use('/api/v1/classes', classesRoutes);
 app.use('/api/locations', locationsRoutes);
 app.use('/api/v1/locations', locationsRoutes);
+app.use('/api/v1/reviews', reviewsRouter);
+app.use('/api/v1/notifications', notificationsRouter);
+app.use('/api/v1/contact', contactRouter);
+app.use('/api/v1/content', contentRoutes);
 app.get('/api/v1/delivered-babies', adminController.getDeliveredBabies);
 
 // 6. Swagger API Documentation UI (/api-docs)

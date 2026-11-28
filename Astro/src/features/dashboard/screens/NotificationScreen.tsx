@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 
 const MOCK_NOTIFICATIONS = [
   { id: '1', title: 'Session Starting Soon! 🧘‍♀️', message: 'Your Pregnancy Yoga session with Rukmani begins in 15 minutes. Get ready!', time: '15 min ago', read: false, type: 'live' },
@@ -15,16 +17,29 @@ export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }
   const hookNavigation = useNavigation();
   const navigation = propNavigation || hookNavigation;
   const insets = useSafeAreaInsets();
+  const user = useAuthStore((state) => state.user);
   const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+
+  useEffect(() => {
+    api.get('/api/v1/notifications', {
+      params: { phone: user?.phone || '9366128220' },
+    }).then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        setNotifications(res.data.data);
+      }
+    }).catch(() => {});
+  }, [user?.phone]);
 
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+    api.put('/api/v1/notifications/read-all', { phone: user?.phone || '9366128220' }).catch(() => {});
   };
 
   const handleMarkSingleRead = (id: string) => {
     setNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, read: true } : item))
     );
+    api.put(`/api/v1/notifications/${id}/read`, { phone: user?.phone || '9366128220' }).catch(() => {});
   };
 
   const getIconForType = (type: string) => {

@@ -1,14 +1,31 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, Dimensions } from 'react-native';
 import { theme } from '~/shared/theme';
+import { api } from '~/shared/api';
 
-const BABIES = [
-  { id: '1', familyName: 'Panigrahi', location: '(Bhubaneswar)' },
-  { id: '2', familyName: 'Mr. & Mrs. Shekhawat', location: '(Barmer, Rajasthan)' },
-  { id: '3', familyName: 'Mr. & Mrs. Sharma', location: '(Gurgaon)' },
+const FALLBACK_BABIES = [
+  { id: '1', familyName: 'Panigrahi', location: '(Bhubaneswar)', imageUrl: '' },
+  { id: '2', familyName: 'Mr. & Mrs. Shekhawat', location: '(Barmer, Rajasthan)', imageUrl: '' },
+  { id: '3', familyName: 'Mr. & Mrs. Sharma', location: '(Gurgaon)', imageUrl: '' },
 ];
 
 export const RecentBabies = () => {
+  const [babies, setBabies] = useState(FALLBACK_BABIES);
+
+  useEffect(() => {
+    api.get('/api/v1/delivered-babies').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const mapped = res.data.data.map((b: any) => ({
+          id: b.id || b._id || String(Math.random()),
+          familyName: b.parentsName || b.babyName || 'AstroBaby Family',
+          location: b.city ? `(${b.city})` : '',
+          imageUrl: b.imageUrl || '',
+        }));
+        setBabies(mapped);
+      }
+    }).catch(() => {});
+  }, []);
+
   return (
     <View style={styles.container}>
       
@@ -23,10 +40,10 @@ export const RecentBabies = () => {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {BABIES.map(baby => (
+        {babies.map(baby => (
           <View key={baby.id} style={styles.card}>
             <Image 
-              source={require('~/assets/images/baby_cute.png')} 
+              source={baby.imageUrl ? { uri: baby.imageUrl } : require('~/assets/images/baby_cute.png')} 
               style={styles.imagePlaceholder}
               resizeMode="cover"
             />

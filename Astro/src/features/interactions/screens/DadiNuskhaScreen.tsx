@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api } from '~/shared/api';
 import {
   View,
   Text,
@@ -182,7 +183,18 @@ export const DadiNuskhaScreen = () => {
     { id: 'sleep', label: 'Backache & Sleep', icon: '🌙' },
   ];
 
-  const currentRemedy = REMEDIES.find(r => r.category === activeCategory) || REMEDIES[0];
+  const [remedies, setRemedies] = useState<Remedy[]>(REMEDIES);
+
+  useEffect(() => {
+    api.get('/api/v1/content/remedies').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const existingIds = new Set(res.data.data.map((r: Remedy) => r.id));
+        setRemedies([...res.data.data, ...REMEDIES.filter(r => !existingIds.has(r.id))]);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const currentRemedy = remedies.find(r => r.category === activeCategory) || remedies[0];
 
   const faqs = [
     {

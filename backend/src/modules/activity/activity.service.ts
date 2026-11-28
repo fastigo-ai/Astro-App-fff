@@ -7,8 +7,58 @@ import {
 import { activityRepository } from './activity.repository';
 
 export const activityService = {
-  getDailyJourney() {
-    return activityRepository.getDailyJourneyTemplate();
+  getDailyJourney(month?: number, day?: number) {
+    const base = activityRepository.getDailyJourneyTemplate();
+    const allSaved = DailyActivitiesCollection.read();
+    const custom =
+      (month && day
+        ? allSaved.find(item => Number(item.month) === Number(month) && Number(item.day) === Number(day))
+        : null) || allSaved[allSaved.length - 1];
+
+    if (!custom) return base;
+
+    return {
+      ...base,
+      activities: [
+        {
+          id: '1',
+          title: custom.yogaPose || base.activities[0].title,
+          type: 'Yoga',
+          duration: '15 mins',
+          completed: true,
+          color: '#EC4899',
+          iconName: 'PlayCircle',
+        },
+        {
+          id: '2',
+          title: custom.gameTitle || base.activities[1].title,
+          type: custom.gameType || 'Learning',
+          duration: '20 mins',
+          completed: true,
+          color: '#3B82F6',
+          iconName: 'BookOpen',
+        },
+        {
+          id: '3',
+          title: custom.samvadTopic || base.activities[2].title,
+          type: 'Bonding',
+          duration: '10 mins',
+          completed: false,
+          color: '#F59E0B',
+          iconName: 'CheckCircle2',
+        },
+        {
+          id: '4',
+          title: custom.mantraTitle || custom.bedtimeRaaga || base.activities[3].title,
+          type: 'Music',
+          duration: '30 mins',
+          completed: false,
+          color: '#8B5CF6',
+          iconName: 'Music',
+        },
+      ],
+      customSchedule: custom,
+    };
   },
 
   markDayComplete(day: number | string) {

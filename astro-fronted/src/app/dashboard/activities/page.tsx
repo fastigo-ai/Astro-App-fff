@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CalendarDays,
   Sparkles,
@@ -73,6 +73,10 @@ export default function DailyActivitiesPage() {
 
   const activeMilestone =
     VEDIC_MONTH_MILESTONES.find((m) => m.month === selectedMonth) || VEDIC_MONTH_MILESTONES[3]!;
+
+  useEffect(() => {
+    fetchSchedule(selectedMonth, selectedDay);
+  }, [selectedMonth, selectedDay]);
 
   const fetchSchedule = async (m: number, d: number) => {
     try {

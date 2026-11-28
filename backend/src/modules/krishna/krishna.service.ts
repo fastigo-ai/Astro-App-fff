@@ -144,6 +144,7 @@ export const krishnaService = {
     const cleanCode = (code || '').trim().toUpperCase();
     const couponRules: Record<string, { type: 'percent' | 'flat'; value: number; message: string }> = {
       KRISHNA50: { type: 'percent', value: 50, message: '🎉 Krishna Blessing 50% discount applied!' },
+      ASTROBABY50: { type: 'percent', value: 50, message: '🎁 AstroBaby Special 50% discount applied!' },
       ASTROVEDIC: { type: 'flat', value: 500, message: '🌸 Vedic Welcome ₹500 discount applied!' },
       GARBHMITRA: { type: 'flat', value: 1000, message: '🌟 Garbh Mitra Special ₹1,000 discount applied!' },
       WELCOMEKC: { type: 'percent', value: 20, message: '✨ 20% New Mother discount applied!' },

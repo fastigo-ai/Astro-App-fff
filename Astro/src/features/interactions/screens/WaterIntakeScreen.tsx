@@ -12,6 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 import {
   ArrowLeft,
   Droplets,
@@ -35,11 +37,12 @@ export const WaterIntakeScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi');
+  const user = useAuthStore(state => state.user);
 
-  const [intake, setIntake] = useState(1500); // in ml
+  const [intake, setIntake] = useState(0); // in ml
   const [target, setTarget] = useState(2500); // in ml
-  const [streak, setStreak] = useState(4);
-  const [history, setHistory] = useState<string[]>(['10:00 AM: +250ml', '11:45 AM: +250ml', '01:30 PM: +500ml', '03:15 PM: +500ml']);
+  const [streak, setStreak] = useState(0);
+  const [history, setHistory] = useState<string[]>([]);
 
   const todayKey = new Date().toISOString().split('T')[0];
 
@@ -49,6 +52,23 @@ export const WaterIntakeScreen: React.FC = () => {
 
   const loadSavedWater = async () => {
     try {
+      const res = await api.get('/api/v1/mom/water', {
+        params: { phone: user?.phone || '9366128220', date: todayKey },
+      }).catch(() => null);
+
+      if (res?.data?.success && res.data.data) {
+        const todayData = res.data.data.today;
+        if (todayData) {
+          setIntake(Number(todayData.intakeMl) || 0);
+          setTarget(Number(todayData.targetMl) || 2500);
+          setHistory(Array.isArray(todayData.history) ? todayData.history : []);
+        }
+        if (typeof res.data.data.streak === 'number') {
+          setStreak(res.data.data.streak);
+        }
+        return;
+      }
+
       const saved = await AsyncStorage.getItem(`@astrobaby_water_${todayKey}`);
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -61,12 +81,20 @@ export const WaterIntakeScreen: React.FC = () => {
     }
   };
 
-  const persistWater = async (newIntake: number, newHistory: string[]) => {
+  const persistWater = async (newIntake: number, newHistory: string[], customTarget?: number) => {
+    const activeTarget = customTarget ?? target;
     try {
       await AsyncStorage.setItem(
         `@astrobaby_water_${todayKey}`,
-        JSON.stringify({ intake: newIntake, target, history: newHistory })
+        JSON.stringify({ intake: newIntake, target: activeTarget, history: newHistory })
       );
+      await api.post('/api/v1/mom/water', {
+        phone: user?.phone || '9366128220',
+        date: todayKey,
+        intakeMl: newIntake,
+        targetMl: activeTarget,
+        history: newHistory,
+      }).catch(() => {});
     } catch (e) {}
   };
 

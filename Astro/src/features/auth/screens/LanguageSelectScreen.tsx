@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Image, FlatList, Dimensions, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Image, FlatList, Dimensions, Platform, BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
@@ -23,6 +23,14 @@ export const LanguageSelectScreen: React.FC<Props> = ({ navigation }) => {
   const [selectedLang, setSelectedLang] = useState(i18n.language?.startsWith('hi') ? 'hi' : 'en');
   const [isLoading, setIsLoading] = useState(false);
   const setHasLanguage = useAuthStore(state => state.setHasLanguage);
+
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      useAuthStore.getState().logout();
+      return true;
+    });
+    return () => backHandler.remove();
+  }, []);
 
   const handleSelect = (id: string) => {
     setSelectedLang(id);

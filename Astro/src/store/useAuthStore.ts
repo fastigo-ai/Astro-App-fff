@@ -84,6 +84,8 @@ export interface JourneyData {
   stage: 'pregnant' | 'planning' | 'bal_sanskar';
   lmp_date?: string;
   edd_date?: string;
+  baby_dob?: string;
+  birth_month?: string | number;
   confirmed_month?: number;
   remaining_months?: number;
   planning_timeline?: string;
@@ -640,48 +642,89 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         } else {
           // Returning User: Profile already exists on server
           await AsyncStorage.setItem('@garbhcompanion/has_profile', 'true');
-          if (user?.name) {
-            await AsyncStorage.setItem(
-              '@garbhcompanion/profile_data',
-              JSON.stringify({
-                name: user.name,
-                dob: user.dob || '',
-                city: user.city || '',
-                state: user.state || '',
-              })
-            );
+          await AsyncStorage.setItem(
+            '@garbhcompanion/profile_data',
+            JSON.stringify({
+              name: user?.name || '',
+              dob: user?.dob || '',
+              city: user?.city || '',
+              state: user?.state || '',
+              phone: phoneNumber || user?.phone || '',
+              bloodGroup: user?.bloodGroup,
+              doctorName: user?.doctorName,
+              hospitalName: user?.hospitalName,
+              partnerName: user?.partnerName,
+            })
+          );
+          if (user?.avatar) {
+            await AsyncStorage.setItem('@garbhcompanion/user_avatar', user.avatar);
           }
-          if (user?.stage) {
+
+          const hasStageOrSub = Boolean(
+            user?.stage ||
+            user?.selected_module ||
+            user?.subscriptionStatus === 'active'
+          );
+          const effectiveStage =
+            user?.stage ||
+            (user?.selected_module?.includes('beej') || user?.selected_module?.includes('garbhadhaan')
+              ? 'planning'
+              : user?.selected_module?.includes('bal')
+              ? 'bal_sanskar'
+              : 'pregnant');
+
+          if (hasStageOrSub) {
             await AsyncStorage.setItem('@garbhcompanion/has_life_stage', 'true');
-            await AsyncStorage.setItem('@garbhcompanion/life_stage_data', user.stage);
+            await AsyncStorage.setItem('@garbhcompanion/life_stage_data', effectiveStage);
           }
           await AsyncStorage.setItem('@garbhcompanion/has_seen_pricing', 'true');
           await AsyncStorage.setItem('@garbhcompanion/has_seen_intro', 'true');
           await AsyncStorage.setItem('@garbhcompanion/has_language', 'true');
 
-          const isGarbhUser = user?.stage === 'pregnant' || user?.selected_module?.includes('garbh');
-          const jData: JourneyData | null = user?.stage
+          const isGarbhUser = effectiveStage === 'pregnant' || user?.selected_module?.includes('garbh');
+          const jData: JourneyData | null = hasStageOrSub
             ? {
-                stage: user.stage,
-                lmp_date: isGarbhUser ? user.lmp_date : undefined,
-                edd_date: isGarbhUser ? user.edd_date : undefined,
-                confirmed_month: isGarbhUser ? (user.confirmed_month || 2) : undefined,
-                remaining_months: isGarbhUser ? (user.remaining_months || 8) : undefined,
+                stage: effectiveStage,
+                selected_module: user?.selected_module,
+                baby_dob: user?.baby_dob,
+                birth_month: user?.birth_month,
+                lmp_date: isGarbhUser ? user?.lmp_date : undefined,
+                edd_date: isGarbhUser ? user?.edd_date : undefined,
+                confirmed_month: isGarbhUser ? (user?.confirmed_month || 2) : undefined,
+                remaining_months: isGarbhUser ? (user?.remaining_months || 8) : undefined,
               }
             : null;
+
+          if (jData) {
+            await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(jData));
+          }
+
+          const resolvedProgramId =
+            user?.selected_module ||
+            (effectiveStage === 'planning'
+              ? 'beej_sanskar'
+              : effectiveStage === 'bal_sanskar'
+              ? 'bal_sanskar'
+              : 'garbh_sanskar');
+
+          await AsyncStorage.setItem('@garbhcompanion/active_program_id', resolvedProgramId);
 
           set({ 
             status: 'authenticated', 
             phoneNumber: phoneNumber || user?.phone || '',
+            activeProgramId: resolvedProgramId,
             user: { 
               id: user?.id || '1', 
               name: user?.name || 'Mom', 
               phone: phoneNumber || user?.phone || '',
               dob: user?.dob || '',
+              birth_month: user?.birth_month,
               city: user?.city || '',
               state: user?.state || '',
               lmp_date: user?.lmp_date,
-              avatar: user?.avatar,
+              baby_dob: user?.baby_dob,
+              selected_module: user?.selected_module,
+              avatar: user?.avatar || undefined,
               bloodGroup: user?.bloodGroup,
               doctorName: user?.doctorName,
               hospitalName: user?.hospitalName,
@@ -690,12 +733,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             otpRequestTimestamps: [],
             hasLanguage: true,
             hasProfile: true, // Bypasses ProfileSetup form straight to MainTabs
-            hasLifeStage: !!user?.stage,
+            hasLifeStage: hasStageOrSub,
             hasSeenPricing: true,
             hasSeenIntro: true,
             journeyData: jData,
             subscriptionStatus: user?.subscriptionStatus || 'none',
           });
+
+          // Immediately sync active subscriptions from backend
+          get().fetchSubscriptionStatus().catch(() => {});
         }
       } else {
         set({ status: 'error', errorReason: 'invalid_otp' });

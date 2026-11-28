@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import Video, { VideoRef } from 'react-native-video';
+import { api } from '~/shared/api';
 import {
   ArrowLeft,
   Headphones,
@@ -39,6 +41,7 @@ interface AudioTrack {
   badge?: string;
   badgeHi?: string;
   imageUrl: string;
+  audioUrl?: string;
   duration: string;
   frequency: string;
   shortDesc: string;
@@ -172,10 +175,23 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
 
+  const [tracks, setTracks] = useState<AudioTrack[]>(AUDIO_TRACKS);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackSeconds, setPlaybackSeconds] = useState<number>(0);
+  const [durationSeconds, setDurationSeconds] = useState<number>(300);
+  const [streamError, setStreamError] = useState<boolean>(false);
+  const videoRef = useRef<VideoRef>(null);
+
+  useEffect(() => {
+    api.get('/api/v1/content/audios').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const existingIds = new Set(res.data.data.map((a: AudioTrack) => a.id));
+        setTracks([...res.data.data, ...AUDIO_TRACKS.filter(a => !existingIds.has(a.id))]);
+      }
+    }).catch(() => {});
+  }, []);
 
   const categories = [
     { id: 'all', label: isHindi ? 'सभी नाद' : 'All Audio' },
@@ -188,24 +204,40 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
 
   const filteredTracks =
     selectedCategory === 'all'
-      ? AUDIO_TRACKS
-      : AUDIO_TRACKS.filter((t) => t.category === selectedCategory);
+      ? tracks
+      : tracks.filter((t) => t.category === selectedCategory);
 
-  // Playback timer simulation
+  // Fallback timer simulation only when track has no live audioUrl or stream failed
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (isPlaying && activeTrack) {
+    const hasLiveStream = Boolean(activeTrack?.audioUrl && !streamError);
+    if (isPlaying && activeTrack && !hasLiveStream) {
       interval = setInterval(() => {
         setPlaybackSeconds((sec) => sec + 1);
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isPlaying, activeTrack]);
+  }, [isPlaying, activeTrack, streamError]);
 
   const handleOpenPlayer = (track: AudioTrack) => {
-    setActiveTrack(track);
+    setActiveTrack({
+      ...track,
+      audioUrl:
+        track.audioUrl ||
+        'https://cdn.pixabay.com/download/audio/2022/05/16/audio_c89013e896.mp3',
+    });
     setIsPlaying(true);
     setPlaybackSeconds(0);
+    setDurationSeconds(300);
+    setStreamError(false);
+  };
+
+  const handleSeekBy = (delta: number) => {
+    const nextSec = Math.max(0, Math.min(durationSeconds, playbackSeconds + delta));
+    setPlaybackSeconds(nextSec);
+    if (activeTrack?.audioUrl && !streamError) {
+      videoRef.current?.seek(nextSec);
+    }
   };
 
   const formatSeconds = (sec: number) => {
@@ -433,16 +465,44 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
                     <View style={styles.playerProgressRow}>
                       <Text style={styles.timerText}>{formatSeconds(playbackSeconds)}</Text>
                       <View style={styles.progressTrack}>
-                        <View style={[styles.progressFill, { width: `${Math.min(100, (playbackSeconds / 300) * 100)}%` }]} />
+                        <View style={[styles.progressFill, { width: `${Math.min(100, (playbackSeconds / Math.max(1, durationSeconds)) * 100)}%` }]} />
                       </View>
                       <Text style={styles.timerText}>{activeTrack.duration}</Text>
                     </View>
+
+                    {activeTrack.audioUrl && !streamError && (
+                      <Video
+                        ref={videoRef}
+                        source={{ uri: activeTrack.audioUrl }}
+                        paused={!isPlaying}
+                        playInBackground={false}
+                        ignoreSilentSwitch="ignore"
+                        onLoad={(meta) => {
+                          if (meta?.duration && meta.duration > 0) {
+                            setDurationSeconds(Math.round(meta.duration));
+                          }
+                        }}
+                        onProgress={(prog) => {
+                          if (typeof prog?.currentTime === 'number') {
+                            setPlaybackSeconds(Math.floor(prog.currentTime));
+                          }
+                        }}
+                        onEnd={() => {
+                          setIsPlaying(false);
+                          setPlaybackSeconds(0);
+                        }}
+                        onError={() => {
+                          setStreamError(true);
+                        }}
+                        style={{ width: 0, height: 0, opacity: 0 }}
+                      />
+                    )}
 
                     {/* Central Play/Pause Controls */}
                     <View style={styles.mainControlsRow}>
                       <TouchableOpacity
                         style={styles.secondaryControlBtn}
-                        onPress={() => setPlaybackSeconds((s) => Math.max(0, s - 15))}
+                        onPress={() => handleSeekBy(-15)}
                       >
                         <RotateCcw size={18} color="#64748B" />
                         <Text style={styles.skipText}>-15s</Text>

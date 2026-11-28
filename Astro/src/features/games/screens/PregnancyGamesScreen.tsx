@@ -28,6 +28,8 @@ import {
 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 
 const { width } = Dimensions.get('window');
 
@@ -172,20 +174,35 @@ export const PregnancyGamesScreen: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
 
+  const user = useAuthStore((state) => state.user);
   const [activeTab, setActiveTab] = useState<GameMode>('cravings');
   const [totalPoints, setTotalPoints] = useState<number>(120);
 
   // Load points
   useEffect(() => {
-    AsyncStorage.getItem('mom_game_points').then((val) => {
-      if (val) setTotalPoints(parseInt(val, 10));
+    api.get('/api/v1/mom/games/score', {
+      params: { phone: user?.phone || '9366128220' },
+    }).then((res) => {
+      if (res?.data?.success && typeof res.data.data?.totalPoints === 'number') {
+        setTotalPoints(res.data.data.totalPoints);
+        AsyncStorage.setItem('mom_game_points', String(res.data.data.totalPoints)).catch(() => {});
+      }
+    }).catch(() => {
+      AsyncStorage.getItem('mom_game_points').then((val) => {
+        if (val) setTotalPoints(parseInt(val, 10));
+      });
     });
-  }, []);
+  }, [user?.phone]);
 
   const addPoints = (pts: number) => {
     setTotalPoints((prev) => {
       const next = Math.max(0, prev + pts);
       AsyncStorage.setItem('mom_game_points', next.toString());
+      api.post('/api/v1/mom/games/score', {
+        phone: user?.phone || '9366128220',
+        totalPoints: next,
+        lastMode: activeTab,
+      }).catch(() => {});
       return next;
     });
   };

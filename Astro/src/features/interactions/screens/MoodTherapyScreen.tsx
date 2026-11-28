@@ -27,6 +27,7 @@ import {
   Flower2,
 } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
+import { api } from '~/shared/api';
 
 const { width } = Dimensions.get('window');
 
@@ -130,6 +131,30 @@ export const MoodTherapyScreen = () => {
 
   const loadRecentLogs = async () => {
     try {
+      const res = await api.get('/api/v1/mom/mood', {
+        params: { phone: user?.phone || '9366128220' },
+      }).catch(() => null);
+
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const mapped = res.data.data.slice(0, 10).map((item: any) => ({
+          id: item._id || item.id || String(Date.now()),
+          date: item.createdAt
+            ? new Date(item.createdAt).toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : 'Recent',
+          moodId: item.moodId || 'calm',
+          title: item.moodLabel || 'Calm',
+          emoji: item.moodEmoji || '🌸',
+        }));
+        setRecentLogs(mapped);
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+        return;
+      }
+
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
         setRecentLogs(JSON.parse(stored));
@@ -212,6 +237,14 @@ export const MoodTherapyScreen = () => {
     const updated = [newEntry, ...recentLogs.slice(0, 9)];
     setRecentLogs(updated);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+    api.post('/api/v1/mom/mood', {
+      phone: user?.phone || '9366128220',
+      moodId: selectedMood.id,
+      moodLabel: isHindi ? selectedMood.titleHi : selectedMood.titleEn,
+      moodEmoji: selectedMood.emoji,
+      breathingSeconds: breathingActive ? breathTimer : 0,
+    }).catch(() => {});
 
     Alert.alert(
       isHindi ? 'चेक-इन सहेजा गया 🌸' : 'Mood Recorded! 🌸',

@@ -4,7 +4,9 @@ import { activityService } from './activity.service';
 export const activityController = {
   getDailyJourney: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = activityService.getDailyJourney();
+      const month = req.query.month ? Number(req.query.month) : undefined;
+      const day = req.query.day ? Number(req.query.day) : undefined;
+      const data = activityService.getDailyJourney(month, day);
       return res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

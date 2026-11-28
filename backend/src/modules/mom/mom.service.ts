@@ -2,7 +2,10 @@ import {
   kickSessionRepository,
   moodLogRepository,
   samvadNoteRepository,
+  waterLogRepository,
+  weightLogRepository,
 } from './mom.repository';
+import { PreconceiveCollection, UserJourneysCollection, GameScoresCollection } from '../../shared/db/dbStore';
 
 function sortNewestFirst<T extends { createdAt?: string }>(items: T[]): T[] {
   return [...items].sort(
@@ -164,6 +167,143 @@ export const momService = {
   async getSamvadNotes(phone: string) {
     const all = await samvadNoteRepository.find({ phone });
     return sortNewestFirst(all);
+  },
+
+  async saveWaterLog(params: {
+    userId: string;
+    phone: string;
+    date?: string;
+    intakeMl: number;
+    targetMl?: number;
+    history?: string[];
+  }) {
+    const today = params.date || new Date().toISOString().split('T')[0];
+    const record = await waterLogRepository.upsert(
+      { phone: params.phone, date: today } as any,
+      {
+        userId: params.userId,
+        phone: params.phone,
+        date: today,
+        intakeMl: Math.max(0, Number(params.intakeMl) || 0),
+        targetMl: Math.max(500, Number(params.targetMl) || 2500),
+        history: Array.isArray(params.history) ? params.history.slice(0, 20) : [],
+      } as any
+    );
+    return record;
+  },
+
+  async getWaterLog(phone: string, date?: string) {
+    const today = date || new Date().toISOString().split('T')[0];
+    const all = await waterLogRepository.find({ phone });
+    const todayRecord = all.find(r => r.date === today) || null;
+
+    // Calculate consecutive days meeting target
+    const sorted = [...all].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    let streak = 0;
+    for (const entry of sorted) {
+      if (entry.intakeMl >= (entry.targetMl || 2500)) {
+        streak++;
+      } else if (entry.date !== today) {
+        break;
+      }
+    }
+
+    return {
+      today: todayRecord || {
+        phone,
+        date: today,
+        intakeMl: 0,
+        targetMl: 2500,
+        history: [],
+      },
+      streak,
+      recentDays: sorted.slice(0, 7),
+    };
+  },
+
+  async saveWeightLog(params: {
+    userId: string;
+    phone: string;
+    weightKg: number;
+    week?: number;
+    prePregnancyWeightKg?: number;
+    prePregnancyWeight?: number;
+    notes?: string;
+    date?: string;
+  }) {
+    const weightKg = Number(params.weightKg);
+    const baseline = Number(params.prePregnancyWeightKg ?? params.prePregnancyWeight ?? 58);
+    const diffKg = Number((weightKg - baseline).toFixed(1));
+    const dateLabel =
+      params.date ||
+      new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+    const record = await weightLogRepository.create({
+      userId: params.userId,
+      phone: params.phone,
+      date: dateLabel,
+      week: Number(params.week) || 18,
+      weightKg,
+      prePregnancyWeightKg: baseline,
+      diffKg,
+      notes:
+        params.notes ||
+        (diffKg >= 0 ? `+${diffKg} kg from baseline` : `${diffKg} kg from baseline`),
+    });
+    return record;
+  },
+
+  async getWeightLogs(phone: string) {
+    const all = await weightLogRepository.find({ phone });
+    return sortNewestFirst(all);
+  },
+
+  async saveFertilityProfile(params: {
+    phone: string;
+    lmpDate: string;
+    cycleLength: number;
+  }) {
+    const cycleLength = Math.min(45, Math.max(20, Number(params.cycleLength) || 28));
+    await PreconceiveCollection.upsert(
+      { phone: params.phone } as any,
+      {
+        phone: params.phone,
+        lastPeriodDate: params.lmpDate,
+        cycleLength,
+      } as any
+    );
+    await UserJourneysCollection.upsert(
+      { phone: params.phone },
+      { lmp_date: params.lmpDate } as any
+    );
+    return { phone: params.phone, lmpDate: params.lmpDate, cycleLength };
+  },
+
+  async getFertilityProfile(phone: string) {
+    const rec = await PreconceiveCollection.findOne({ phone } as any);
+    const journey = await UserJourneysCollection.findOne({ phone });
+    return {
+      phone,
+      lmpDate: (rec as any)?.lastPeriodDate || journey?.lmp_date || null,
+      cycleLength: Number((rec as any)?.cycleLength) || 28,
+    };
+  },
+
+  async saveGameScore(params: { phone: string; totalPoints: number; lastMode?: string }) {
+    const record = await GameScoresCollection.upsert(
+      { phone: params.phone } as any,
+      {
+        phone: params.phone,
+        totalPoints: Math.max(0, Number(params.totalPoints) || 0),
+        lastMode: params.lastMode,
+      } as any
+    );
+    return record;
+  },
+
+  async getGameScore(phone: string) {
+    const rec = await GameScoresCollection.findOne({ phone } as any);
+    return rec || { phone, totalPoints: 120 };
   },
 };
 

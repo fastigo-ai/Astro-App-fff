@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api } from '~/shared/api';
 import {
   View,
   Text,
@@ -202,14 +203,24 @@ export const PregnancySafetyScreen = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
 
+  const [safetyItems, setSafetyItems] = useState<SafetyItem[]>(SAFETY_DATABASE);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<
     'all' | 'food' | 'medicine' | 'herbs' | 'activity' | 'skincare'
   >('all');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
 
+  useEffect(() => {
+    api.get('/api/v1/content/safety').then((res) => {
+      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        const existingIds = new Set(res.data.data.map((i: SafetyItem) => i.id));
+        setSafetyItems([...res.data.data, ...SAFETY_DATABASE.filter(i => !existingIds.has(i.id))]);
+      }
+    }).catch(() => {});
+  }, []);
+
   // Filter items
-  const filteredItems = SAFETY_DATABASE.filter(item => {
+  const filteredItems = safetyItems.filter(item => {
     const matchesCategory =
       selectedCategory === 'all' || item.category === selectedCategory;
     const query = searchQuery.toLowerCase().trim();

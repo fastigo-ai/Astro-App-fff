@@ -104,5 +104,111 @@ export const momController = {
       next(error);
     }
   },
+
+  saveWaterLog: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const userId = req.user?.id || 'usr_123';
+      const record = await momService.saveWaterLog({
+        userId,
+        phone,
+        ...req.body,
+      });
+      return res.status(200).json({ success: true, data: record });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getWaterLog: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const date = req.query.date as string | undefined;
+      const data = await momService.getWaterLog(phone, date);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveWeightLog: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const userId = req.user?.id || 'usr_123';
+      if (req.body.weightKg === undefined || isNaN(Number(req.body.weightKg))) {
+        return res.status(400).json({ success: false, error: 'Valid weightKg is required' });
+      }
+      const record = await momService.saveWeightLog({
+        userId,
+        phone,
+        ...req.body,
+      });
+      return res.status(201).json({ success: true, data: record });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getWeightLogs: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = await momService.getWeightLogs(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveFertilityProfile: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const { lmpDate, cycleLength } = req.body;
+      if (!lmpDate) {
+        return res.status(400).json({ success: false, error: 'lmpDate is required' });
+      }
+      const data = await momService.saveFertilityProfile({
+        phone,
+        lmpDate: String(lmpDate),
+        cycleLength: Number(cycleLength) || 28,
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getFertilityProfile: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = await momService.getFertilityProfile(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveGameScore: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const data = await momService.saveGameScore({
+        phone,
+        totalPoints: Number(req.body.totalPoints) || 0,
+        lastMode: req.body.lastMode,
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getGameScore: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = await momService.getGameScore(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
 };
 

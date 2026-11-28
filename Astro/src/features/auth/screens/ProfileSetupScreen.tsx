@@ -24,10 +24,56 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedState, setSelectedState] = useState('');
   const [city, setCity] = useState('');
+  const [statesList, setStatesList] = useState<string[]>(STATES_LIST);
+  const [stateCodeMap, setStateCodeMap] = useState<Record<string, string>>({});
+  const [citiesList, setCitiesList] = useState<string[]>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const setHasProfile = useAuthStore(state => state.setHasProfile);
   const setHasLanguage = useAuthStore(state => state.setHasLanguage);
+
+  useEffect(() => {
+    api.get('/api/v1/locations/states').then((res) => {
+      const items = Array.isArray(res?.data) ? res.data : res?.data?.data;
+      if (Array.isArray(items) && items.length > 0) {
+        const codeMap: Record<string, string> = {};
+        const names: string[] = [];
+        items.forEach((st: any) => {
+          if (st?.name) {
+            names.push(st.name);
+            if (st.iso2) codeMap[st.name] = st.iso2;
+          }
+        });
+        if (names.length > 0) {
+          setStatesList(names);
+          setStateCodeMap(codeMap);
+        }
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleStateSelect = async (val: string) => {
+    setSelectedState(val);
+    setCity(''); // Reset city when state changes
+    const fallbackCities = INDIA_STATES_CITIES[val] || [];
+    setCitiesList(fallbackCities);
+
+    const stateCode = stateCodeMap[val];
+    if (stateCode) {
+      try {
+        const res = await api.get(`/api/v1/locations/cities/${stateCode}`);
+        const items = Array.isArray(res?.data) ? res.data : res?.data?.data;
+        if (Array.isArray(items) && items.length > 0) {
+          const cityNames = items.map((c: any) => c.name || c).filter(Boolean);
+          if (cityNames.length > 0) {
+            setCitiesList(cityNames);
+          }
+        }
+      } catch (e) {
+        // keep fallbackCities
+      }
+    }
+  };
 
   const handlePickPhoto = async () => {
     try {
@@ -194,12 +240,9 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.inputGroup}>
               <SearchableDropdown
                 label={t('profileSetup.state')}
-                data={STATES_LIST}
+                data={statesList}
                 value={selectedState}
-                onSelect={(val) => {
-                  setSelectedState(val);
-                  setCity(''); // Reset city when state changes
-                }}
+                onSelect={handleStateSelect}
                 placeholder={t('profileSetup.statePlaceholder')}
               />
             </View>
@@ -207,7 +250,7 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.inputGroup}>
               <SearchableDropdown
                 label={t('profileSetup.city')}
-                data={selectedState ? INDIA_STATES_CITIES[selectedState] : []}
+                data={selectedState ? citiesList : []}
                 value={city}
                 onSelect={setCity}
                 placeholder={selectedState ? t('profileSetup.cityPlaceholder') : t('profileSetup.selectStateFirst')}
