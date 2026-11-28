@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions } from 'rea
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Headphones, BookOpen, ChevronRight } from 'lucide-react-native';
+import { useAuthStore } from '~/store/useAuthStore';
 
 const { width } = Dimensions.get('window');
 
@@ -27,6 +28,47 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
   const navigation = useNavigation<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+
+  const getBannersConfig = () => {
+    switch (activeProgramId) {
+      case 'beej_sanskar':
+        return {
+          audioSub: isHindi ? 'बीज संस्कार' : 'Beej Sanskar',
+          audioTitle: isHindi ? 'ध्यान एवं मंत्र' : 'Dhyan & Audio',
+          audioTap: isHindi ? 'बीज शुद्धि मंत्र सुनने के लिए टैप करें...' : 'Tap to listen to Beej mantras...',
+          libTitle: isHindi ? 'बीज आहार एवं विधि' : 'Detox Protocols',
+          libTap: isHindi ? 'पंचकर्म आहार व शुद्धि नियम पढ़ें...' : 'Tap to read Ayurvedic detox guides...',
+        };
+      case 'bal_sanskar':
+        return {
+          audioSub: isHindi ? 'बाल संस्कार' : 'Bal Sanskar',
+          audioTitle: isHindi ? 'वैदिक लोरी व मंत्र' : 'Lullabies & Audio',
+          audioTap: isHindi ? 'शिशु लोरी सुनने के लिए टैप करें...' : 'Tap to listen to soothing lullabies...',
+          libTitle: isHindi ? 'शिशु संस्कार ज्ञान' : 'Infant Milestones',
+          libTap: isHindi ? 'सुवर्ण प्राशन व संस्कार विधियां पढ़ें...' : 'Tap to read child milestone guides...',
+        };
+      case 'garbhdhaan_sanskar':
+      case 'garbhadhaan':
+        return {
+          audioSub: isHindi ? 'गर्भाधान संस्कार' : 'Garbhadhaan Sanskar',
+          audioTitle: isHindi ? 'संतान गोपाल स्तोत्र' : 'Sacred Chants & Audio',
+          audioTap: isHindi ? 'पवित्र स्तोत्र सुनने के लिए टैप करें...' : 'Tap to listen to sacred mantras...',
+          libTitle: isHindi ? 'मुहूर्त एवं विधि' : 'Muhurat & Asanas',
+          libTap: isHindi ? 'गर्भाधान साधना व मुहूर्त पढ़ें...' : 'Tap to read auspicious muhurat guides...',
+        };
+      default:
+        return {
+          audioSub: isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar',
+          audioTitle: isHindi ? 'ऑडियो संगीत' : 'Audio',
+          audioTap: isHindi ? 'सुनने के लिए टैप करें...' : 'Tap here to listen...',
+          libTitle: isHindi ? 'लाइब्रेरी' : 'Library',
+          libTap: isHindi ? 'कथाएं पढ़ने के लिए टैप करें...' : 'Tap to read sacred stories...',
+        };
+    }
+  };
+
+  const config = getBannersConfig();
 
   const handleAudioPress = () => {
     navigation.navigate('GarbhSanskarAudio');
@@ -39,7 +81,7 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
   return (
     <View style={styles.container}>
       {/* ============================================================== */}
-      {/* Box 1: Garbh Sanskar Audio Banner (Half Diagonal Image Ready) */}
+      {/* Box 1: Dynamic Audio Banner (Half Diagonal Image Ready) */}
       {/* ============================================================== */}
       <TouchableOpacity
         testID="banner-garbh-audio"
@@ -61,14 +103,14 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
         {/* Right Half: Text & Action Content */}
         <View style={styles.rightContentArea}>
           <Text style={styles.audioSubheading}>
-            {isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar'}
+            {config.audioSub}
           </Text>
           <Text style={styles.audioScriptTitle}>
-            {isHindi ? 'ऑडियो संगीत' : 'Audio'}
+            {config.audioTitle}
           </Text>
           <View style={styles.tapPromptRow}>
             <Text style={styles.audioTapText}>
-              {isHindi ? 'सुनने के लिए टैप करें...' : 'Tap here to listen...'}
+              {config.audioTap}
             </Text>
             <ChevronRight size={13} color="#E9D5FF" />
           </View>
@@ -81,7 +123,7 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
       </TouchableOpacity>
 
       {/* ================================================================ */}
-      {/* Box 2: Garbh Sanskar Library Banner (Half Diagonal Image Ready) */}
+      {/* Box 2: Dynamic Library Banner (Half Diagonal Image Ready) */}
       {/* ================================================================ */}
       <TouchableOpacity
         testID="banner-garbh-library"
@@ -111,13 +153,13 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
           {/* Hanging Red Library Board */}
           <View style={styles.hangingSignBoard}>
             <Text style={styles.hangingSignText}>
-              {isHindi ? 'लाइब्रेरी' : 'Library'}
+              {config.libTitle}
             </Text>
           </View>
 
           <View style={styles.tapPromptRow}>
             <Text style={styles.libraryTapText}>
-              {isHindi ? 'कथाएं पढ़ने के लिए टैप करें...' : 'Tap to read sacred stories...'}
+              {config.libTap}
             </Text>
             <ChevronRight size={13} color="#C2410C" />
           </View>

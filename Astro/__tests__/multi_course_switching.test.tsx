@@ -91,8 +91,8 @@ describe('Multi-Course Handling & Dynamic Preconception/Infant Dashboard', () =>
 
     // Bal Sanskar milestones
     expect(screen.getByText(/BAL SANSKAR • 0-2 YEARS/i)).toBeTruthy();
-    expect(screen.getByText(/Suvarna Prashan/i)).toBeTruthy();
-    expect(screen.getByText(/Shishu Abhyanga/i)).toBeTruthy();
+    expect(screen.getAllByText(/Suvarna Prashan/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Shishu Abhyanga/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('adapts ActivityScreen dynamically to Beej Sanskar routines', async () => {
@@ -136,5 +136,31 @@ describe('Multi-Course Handling & Dynamic Preconception/Infant Dashboard', () =>
     await fireEvent.press(garbhChip);
 
     expect(useAuthStore.getState().activeProgramId).toBe('garbh_sanskar');
+  });
+
+  it('renders dynamic Daily Sanskar Activities on Dashboard when Bal Sanskar is active', async () => {
+    useAuthStore.setState({ activeProgramId: 'bal_sanskar' });
+    await render(<DashboardScreen />);
+
+    // Header action
+    expect(screen.getByText('Milestones')).toBeTruthy();
+
+    // Activities section
+    expect(screen.getByText('Suvarna Prashan Drops')).toBeTruthy();
+    expect(screen.getByText('Shishu Abhyanga (Massage)')).toBeTruthy();
+    expect(screen.getByText('Visual & Motor Stimulation')).toBeTruthy();
+  });
+
+  it('renders dynamic Daily Sanskar Activities on Dashboard when Beej Sanskar is active', async () => {
+    useAuthStore.setState({ activeProgramId: 'beej_sanskar' });
+    await render(<DashboardScreen />);
+
+    // Header action
+    expect(screen.getByText('Cycle')).toBeTruthy();
+
+    // Activities section
+    expect(screen.getByText('Beej Shuddhi Vidhi')).toBeTruthy();
+    expect(screen.getByText('Swara & Prana Yoga')).toBeTruthy();
+    expect(screen.getByText('Shatavari & Medha Diet')).toBeTruthy();
   });
 });

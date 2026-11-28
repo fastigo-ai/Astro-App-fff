@@ -38,6 +38,7 @@ export const DashboardHeader: React.FC = () => {
 
   const courseConfig = getCourseConfig(activeProgramId);
   const isPreconception = activeProgramId === 'beej_sanskar' || activeProgramId === 'garbhdhaan_sanskar' || activeProgramId === 'garbhadhaan';
+  const isBalSanskar = activeProgramId === 'bal_sanskar' || activeProgramId === 'infant_care';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
@@ -65,7 +66,7 @@ export const DashboardHeader: React.FC = () => {
           <ChevronDown size={13} color={courseConfig.color} style={{ marginLeft: 2 }} />
         </TouchableOpacity>
 
-        {/* Dynamic Action: Baby Kicks for Pregnant vs Cycle/Fertility for Preconception */}
+        {/* Dynamic Action: Baby Kicks for Pregnant vs Cycle/Fertility for Preconception vs Milestones for Infant */}
         {isPreconception ? (
           <TouchableOpacity
             style={[styles.kickButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
@@ -84,6 +85,26 @@ export const DashboardHeader: React.FC = () => {
             </View>
             <Text style={[styles.kickButtonText, { color: '#059669' }]}>
               {isHindi ? 'ऋतु चक्र' : 'Cycle'}
+            </Text>
+          </TouchableOpacity>
+        ) : isBalSanskar ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              if (parent) {
+                (parent as any).navigate('Subscribed');
+              } else {
+                (navigation as any).navigate('Subscribed');
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Sparkles size={15} color="#D97706" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#D97706' }]}>
+              {isHindi ? 'शिशु विकास' : 'Milestones'}
             </Text>
           </TouchableOpacity>
         ) : (
