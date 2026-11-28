@@ -84,7 +84,7 @@ const ALL_COURSES_META = [
     ],
     color: '#7C3AED',
     bgLight: '#FAF5FF',
-    image: require('../../../assets/programs/garbhdhaan.jpg'),
+    image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
     progress: 50,
   },
 ];
