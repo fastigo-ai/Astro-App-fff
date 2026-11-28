@@ -1118,8 +1118,15 @@ export const CoursePreviewScreen = () => {
           </View>
         </View>
 
-        {/* Symmetric placeholder to keep title centered without Plans button */}
-        <View style={{ width: 34 }} />
+        {/* Header Pricing Button */}
+        <TouchableOpacity 
+          style={styles.headerPlansBtn}
+          onPress={() => handleOpenPricing(selectedMonth)}
+          activeOpacity={0.8}
+        >
+          <Wallet size={12} color="#854D0E" style={{ marginRight: 4 }} />
+          <Text style={styles.headerPlansBtnText}>Plans</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView 
@@ -1143,13 +1150,24 @@ export const CoursePreviewScreen = () => {
                 <Text style={styles.classMain}>{experience.mentor?.classTitle || experience.title}</Text>
                 <Text style={styles.classBy}>— By {experience.mentor?.mentorName || 'Senior Faculty'} —</Text>
 
-                <TouchableOpacity 
-                  style={styles.viewDetailsBtn}
-                  onPress={() => setShowUpgradeModal(true)}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.viewDetailsText}>View Details</Text>
-                </TouchableOpacity>
+                <View style={styles.mentorActionRow}>
+                  <TouchableOpacity 
+                    style={styles.viewDetailsBtn}
+                    onPress={() => setShowUpgradeModal(true)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.viewDetailsText}>View Details</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.mentorPlansBtn, { borderColor: experience.themeColor || '#9F1239' }]}
+                    onPress={() => handleOpenPricing(selectedMonth)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.mentorPlansBtnText, { color: experience.themeColor || '#9F1239' }]}>
+                      {isHindi ? 'प्लान्स ↗' : 'Pricing Plans ↗'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <View style={styles.mentorAvatarWrapper}>
@@ -1477,6 +1495,33 @@ export const CoursePreviewScreen = () => {
           </TouchableOpacity>
         </View>
 
+        {/* Dedicated Course Pricing Plans Card */}
+        <View style={styles.coursePricingBannerCard}>
+          <View style={styles.coursePricingHeader}>
+            <View style={styles.coursePricingBadge}>
+              <Sparkles size={12} color="#BE123C" />
+              <Text style={styles.coursePricingBadgeText}>MEMBERSHIP & PRICING</Text>
+            </View>
+            <Text style={styles.coursePricingTitle}>
+              {experience.title} Packages & Tiers
+            </Text>
+            <Text style={styles.coursePricingSubtitle}>
+              {isHindi
+                ? 'मासिक, अर्धवार्षिक एवं वार्षिक योजनाओं में से चुनें। सभी दैनिक क्रियाएं, डॉक्टर परामर्श और वैदिक ट्रैकर शामिल हैं।'
+                : 'Select from flexible monthly, 6-month & annual packages with complete access to all modules.'}
+            </Text>
+          </View>
+          <TouchableOpacity 
+            style={[styles.coursePricingCTA, { backgroundColor: experience.themeColor || '#BE123C' }]}
+            onPress={() => handleOpenPricing(selectedMonth)}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.coursePricingCTAText}>
+              {isHindi ? 'योजनाएं और मूल्य देखें →' : 'View Pricing Plans & Packages →'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Happy Families Wall Collage */}
         <View style={styles.wallCollageCard}>
           <RNImage
@@ -1487,7 +1532,7 @@ export const CoursePreviewScreen = () => {
         </View>
 
         {/* Clean bottom padding without tab bar */}
-        <View style={{ height: 32 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
 
       {/* Floating "JUST JOINED" Social Proof Badge (left side) */}
@@ -2149,6 +2194,25 @@ export const CoursePreviewScreen = () => {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Sticky Bottom Bar to View Pricing Plans */}
+      <View style={[styles.stickyBottomBar, activeTrack && { bottom: 74 }]}>
+        <View style={styles.stickyBottomCol}>
+          <Text style={styles.stickyBottomProgramTitle}>{experience.title}</Text>
+          <Text style={styles.stickyBottomSub}>
+            {isHindi ? 'वैदिक सत्र एवं डॉक्टर परामर्श' : 'Full Curriculum & Consultations'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.stickyBottomActionBtn, { backgroundColor: experience.themeColor || '#BE123C' }]}
+          onPress={() => handleOpenPricing(selectedMonth)}
+          activeOpacity={0.88}
+        >
+          <Text style={styles.stickyBottomActionBtnText}>
+            {isHindi ? 'प्लान्स व मूल्य ↗' : 'View Plans ↗'}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   );
 };
@@ -3636,5 +3700,131 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 6,
+  },
+  // Pricing Action Elements
+  mentorActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  mentorPlansBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mentorPlansBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  coursePricingBannerCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#FCE7F3',
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  coursePricingHeader: {
+    marginBottom: 12,
+  },
+  coursePricingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FDF2F8',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+    marginBottom: 6,
+  },
+  coursePricingBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#BE123C',
+    letterSpacing: 0.5,
+  },
+  coursePricingTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1E1B4B',
+  },
+  coursePricingSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  coursePricingCTA: {
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  coursePricingCTAText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  stickyBottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1.5,
+    borderTopColor: '#F1F5F9',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  stickyBottomCol: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  stickyBottomProgramTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  stickyBottomSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+    fontWeight: '500',
+  },
+  stickyBottomActionBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stickyBottomActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
   },
 });

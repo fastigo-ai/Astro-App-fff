@@ -143,4 +143,28 @@ describe('CoursePreviewScreen Enhancements', () => {
       });
     });
   });
+
+  it('displays prominent pricing buttons on non-Garbh course detail screen (Beej Sanskar) and navigates to pricing packages', async () => {
+    await renderScreen({ courseId: 'beej_sanskar' });
+
+    // 1. Check dedicated pricing plan card
+    expect(screen.getByText(/Packages & Tiers/i)).toBeTruthy();
+
+    // 2. Check sticky bottom bar action button
+    const bottomPlansBtn = screen.getByText(/View Plans ↗/i);
+    expect(bottomPlansBtn).toBeTruthy();
+
+    // 3. Pressing sticky bottom button navigates to Course pricing tab
+    fireEvent.press(bottomPlansBtn);
+
+    await waitFor(() => {
+      expect(lastNavigatedTo).toEqual({
+        screen: 'Course',
+        params: {
+          courseId: 'beej_sanskar',
+          initialTab: 'pricing',
+        },
+      });
+    });
+  });
 });
