@@ -1,4 +1,4 @@
-package com.astro
+package com.astrobaby.app
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

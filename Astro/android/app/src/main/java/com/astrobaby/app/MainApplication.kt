@@ -1,4 +1,4 @@
-package com.astro
+package com.astrobaby.app
 
 import android.app.Application
 import com.facebook.react.PackageList
