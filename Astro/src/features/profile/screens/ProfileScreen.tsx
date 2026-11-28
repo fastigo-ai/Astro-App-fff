@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '~/store/useAuthStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PROGRAMS_DATA } from '~/features/course/data/programsData';
 import { 
   User, 
   Calendar, 
@@ -23,6 +24,7 @@ import {
   X,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   FileText,
   Trash2
 } from 'lucide-react-native';
@@ -58,7 +60,29 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
   const { t, i18n } = useTranslation();
   const hookNavigation = useNavigation();
   const navigation = propNavigation || hookNavigation;
-  const { user, journeyData, logout } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
+  const journeyData = useAuthStore((state) => state.journeyData);
+  const logout = useAuthStore((state) => state.logout);
+  const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
+  const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
+
+  const isSubscribed =
+    subscriptionStatus === 'active' ||
+    (user as any)?.subscriptionStatus === 'active' ||
+    (activeSubscriptions && Object.keys(activeSubscriptions).length > 0);
+
+  const activeKeys = Object.keys(activeSubscriptions || {});
+  const primarySub = activeKeys.length > 0 ? activeSubscriptions[activeKeys[0]!] : null;
+  const primaryProg = activeKeys.length > 0 && PROGRAMS_DATA[activeKeys[0]!]
+    ? PROGRAMS_DATA[activeKeys[0]!]
+    : PROGRAMS_DATA['garbh_sanskar'];
+
+  const isHindi = i18n.language?.startsWith('hi');
+  const planName = primarySub?.planName || primaryProg?.title || (isHindi ? 'वैदिक गर्भ संस्कार योजना' : 'Vedic Garbh Sanskar Plan');
+  const expiryDate = primarySub?.expiresAt
+    ? new Date(primarySub.expiresAt).toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
+
   const insets = useSafeAreaInsets();
   const [notifications, setNotifications] = React.useState(true);
   const [isContactModalVisible, setContactModalVisible] = React.useState(false);
@@ -83,8 +107,6 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     .join('')
     .substring(0, 2)
     .toUpperCase();
-
-  const isHindi = i18n.language?.startsWith('hi');
 
   const navigateToScreen = (screenName: string, params?: any) => {
     const parent = navigation.getParent();
@@ -207,28 +229,62 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
 
         <View style={styles.contentSection}>
           
-          {/* Premium Banner */}
-          <TouchableOpacity 
-            style={styles.premiumBanner} 
-            activeOpacity={0.8}
-            onPress={() => {
-              const parent = navigation.getParent();
-              if (parent) {
-                (parent as any).navigate('Pricing');
-              } else {
-                (navigation as any).navigate('Pricing');
-              }
-            }}
-          >
-            <View style={styles.premiumIconBox}>
-              <Crown size={24} color="#D97706" />
-            </View>
-            <View style={styles.premiumTextBox}>
-              <Text style={styles.premiumTitle}>{t('profile.unlockPremium')}</Text>
-              <Text style={styles.premiumSubtitle}>{t('profile.unlockPremiumSub')}</Text>
-            </View>
-            <ChevronRight size={20} color="#D97706" />
-          </TouchableOpacity>
+          {/* Subscribed Plan Badge vs Upgrade Banner */}
+          {isSubscribed ? (
+            <TouchableOpacity 
+              style={styles.subscribedBanner} 
+              activeOpacity={0.85}
+              onPress={() => navigateToScreen('SubscriptionDetails')}
+              accessibilityRole="button"
+              accessibilityLabel="View Active Subscription Details"
+            >
+              <View style={styles.subscribedIconBox}>
+                <ShieldCheck size={24} color="#059669" />
+              </View>
+              <View style={styles.subscribedTextBox}>
+                <View style={styles.subscribedTitleRow}>
+                  <Text style={styles.subscribedTitle}>
+                    {isHindi ? 'AstroBaby प्रीमियम' : 'AstroBaby Premium'}
+                  </Text>
+                  <View style={styles.activePill}>
+                    <Text style={styles.activePillText}>
+                      {isHindi ? 'सक्रिय' : 'SUBSCRIBED'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.subscribedSubtitle} numberOfLines={1}>
+                  {expiryDate
+                    ? (isHindi ? `${planName} • ${expiryDate} तक वैध` : `${planName} • Valid till ${expiryDate}`)
+                    : (isHindi ? `${planName} • सभी सुविधाएं सक्रिय` : `${planName} • Full Access Active`)}
+                </Text>
+              </View>
+              <ChevronRight size={20} color="#059669" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity 
+              style={styles.premiumBanner} 
+              activeOpacity={0.8}
+              onPress={() => {
+                const parent = navigation.getParent();
+                if (parent) {
+                  (parent as any).navigate('Pricing');
+                } else {
+                  (navigation as any).navigate('Pricing');
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Unlock AstroBaby Premium"
+            >
+              <View style={styles.premiumIconBox}>
+                <Crown size={24} color="#D97706" />
+              </View>
+              <View style={styles.premiumTextBox}>
+                <Text style={styles.premiumTitle}>{t('profile.unlockPremium')}</Text>
+                <Text style={styles.premiumSubtitle}>{t('profile.unlockPremiumSub')}</Text>
+              </View>
+              <ChevronRight size={20} color="#D97706" />
+            </TouchableOpacity>
+          )}
 
           {/* Section: My Journey */}
           <View style={styles.sectionContainer}>
@@ -683,6 +739,61 @@ const styles = StyleSheet.create({
   premiumSubtitle: {
     fontSize: 12,
     color: '#B45309',
+  },
+  subscribedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 24,
+    borderWidth: 1.5,
+    borderColor: '#DCFCE7',
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  subscribedIconBox: {
+    width: 44,
+    height: 44,
+    backgroundColor: '#DCFCE7',
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  subscribedTextBox: {
+    flex: 1,
+  },
+  subscribedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 3,
+  },
+  subscribedTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  activePill: {
+    backgroundColor: '#059669',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 10,
+  },
+  activePillText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  subscribedSubtitle: {
+    fontSize: 12,
+    color: '#047857',
+    fontWeight: '500',
   },
   sectionContainer: {
     marginBottom: 24,
