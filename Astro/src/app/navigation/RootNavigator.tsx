@@ -8,8 +8,11 @@ import { SplashScreen } from '~/shared/components/SplashScreen';
 import { useAuthStore } from '~/store/useAuthStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+export const NAVIGATION_STATE_KEY = '@astrobaby_navigation_state';
+
 export const RootNavigator = () => {
   const [isReady, setIsReady] = useState(false);
+  const [initialNavigationState, setInitialNavigationState] = useState<any>();
   const status = useAuthStore(state => state.status);
   const restoreSession = useAuthStore(state => state.restoreSession);
 
@@ -18,7 +21,17 @@ export const RootNavigator = () => {
   useEffect(() => {
     const init = async () => {
       console.log('RootNavigator: Initializing session...');
-      const minDelay = new Promise(resolve => setTimeout(resolve, 3000));
+      try {
+        const savedStateString = await AsyncStorage.getItem(NAVIGATION_STATE_KEY);
+        const state = savedStateString ? JSON.parse(savedStateString) : undefined;
+        if (state !== undefined) {
+          setInitialNavigationState(state);
+        }
+      } catch (e) {
+        console.warn('Failed to restore navigation state:', e);
+      }
+
+      const minDelay = new Promise(resolve => setTimeout(resolve, 1500));
       await Promise.all([restoreSession(), minDelay]);
       console.log('RootNavigator: Session restored.');
       setIsReady(true);
@@ -33,7 +46,14 @@ export const RootNavigator = () => {
   // Assuming AppStack contains dashboard, etc.
   // We can add OnboardingStack later for !hasProfile scenario
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      initialState={status === 'authenticated' ? initialNavigationState : undefined}
+      onStateChange={(state) => {
+        if (status === 'authenticated' && state) {
+          AsyncStorage.setItem(NAVIGATION_STATE_KEY, JSON.stringify(state)).catch(() => {});
+        }
+      }}
+    >
       {status === 'authenticated' ? (
         <AppStack />
       ) : (

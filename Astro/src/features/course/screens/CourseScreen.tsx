@@ -47,7 +47,8 @@ export const CourseScreen: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi') ?? false;
 
-  const rawCourseId = (route.params?.courseId || 'garbh_sanskar').toLowerCase();
+  const journeyData = useAuthStore((state) => state.journeyData);
+  const rawCourseId = (route.params?.courseId || journeyData?.selected_module || 'garbh_sanskar').toLowerCase();
   const canonicalCourseId =
     rawCourseId.includes('beej')
       ? 'beej_sanskar'

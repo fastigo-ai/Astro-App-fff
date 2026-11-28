@@ -86,6 +86,7 @@ export interface JourneyData {
   confirmed_month?: number;
   remaining_months?: number;
   planning_timeline?: string;
+  selected_module?: string;
 }
 
 interface AuthState {
@@ -669,9 +670,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  resetState: () => set({ status: 'idle', errorReason: null }),
+  resetState: () => {
+    AsyncStorage.removeItem('@astrobaby_navigation_state').catch(() => {});
+    set({ status: 'idle', errorReason: null });
+  },
 
   logout: async () => {
+    await AsyncStorage.removeItem('@astrobaby_navigation_state');
     await AsyncStorage.removeItem('@mock_session');
     await AsyncStorage.removeItem('@jwt_token');
     await AsyncStorage.removeItem('@refresh_token');

@@ -825,7 +825,8 @@ export const CoursePreviewScreen = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi') ?? false;
 
-  const currentCourseId = (route.params?.courseId || 'garbh_sanskar').toLowerCase();
+  const journeyData = useAuthStore(state => state.journeyData);
+  const currentCourseId = (route.params?.courseId || journeyData?.selected_module || 'garbh_sanskar').toLowerCase();
   const [courseData, setCourseData] = useState<any>(null);
 
   useEffect(() => {
@@ -891,7 +892,6 @@ export const CoursePreviewScreen = () => {
 
   const activateDemo = useAuthStore(state => state.activateDemo);
   const setJourneyData = useAuthStore(state => state.setJourneyData);
-  const journeyData = useAuthStore(state => state.journeyData);
 
   // Selected Month State (Default to Month 2 Free Demo matching Krishna Coming)
   const [selectedMonth, setSelectedMonth] = useState<number>(2);

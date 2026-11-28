@@ -54,6 +54,7 @@ export const AppStack = () => {
   const hasLifeStage = useAuthStore(state => state.hasLifeStage);
   const hasSeenPricing = useAuthStore(state => state.hasSeenPricing);
   const hasSeenIntro = useAuthStore(state => state.hasSeenIntro);
+  const journeyData = useAuthStore(state => state.journeyData);
 
   const initialRoute: keyof AppStackParamList = !hasLanguage
     ? 'LanguageSelect'
@@ -76,7 +77,15 @@ export const AppStack = () => {
       <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
       <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
       <Stack.Screen name="WelcomeCourseSelection" component={WelcomeCourseSelectionScreen} />
-      <Stack.Screen name="CoursePreview" component={CoursePreviewScreen} />
+      <Stack.Screen 
+        name="CoursePreview" 
+        component={CoursePreviewScreen} 
+        initialParams={
+          journeyData?.selected_module 
+            ? { courseId: journeyData.selected_module } 
+            : undefined
+        }
+      />
       <Stack.Screen name="LifeStage" component={LifeStageScreen} />
       <Stack.Screen 
         name="Pricing" 
@@ -86,7 +95,15 @@ export const AppStack = () => {
       <Stack.Screen name="IntroVideo" component={IntroVideoScreen} />
       <Stack.Screen name="MainTabs" component={MainTabNavigator} />
       <Stack.Screen name="AllPrograms" component={AllProgramsScreen} />
-      <Stack.Screen name="Course" component={CourseScreen} />
+      <Stack.Screen 
+        name="Course" 
+        component={CourseScreen} 
+        initialParams={
+          journeyData?.selected_module 
+            ? { courseId: journeyData.selected_module } 
+            : undefined
+        }
+      />
       <Stack.Screen name="Garbhadhaan" component={GarbhadhaanScreen} />
       <Stack.Screen name="ProfileSettings" component={ProfileSettingsScreen} />
       <Stack.Screen name="Contact" component={ContactScreen} />
