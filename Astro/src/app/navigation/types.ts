@@ -3,6 +3,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = {
   PhoneEntry: undefined;
   OtpVerification: undefined;
+  PrivacyPolicy: undefined;
+  TermsConditions: undefined;
 };
 
 export type OnboardingStackParamList = {

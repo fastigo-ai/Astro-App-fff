@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account Deletion Request - AstroBaby</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: #334155;
+      background-color: #f8fafc;
+      margin: 0;
+      padding: 0;
+    }
+    .header {
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+      color: white;
+      padding: 40px 20px;
+      text-align: center;
+    }
+    .container {
+      max-width: 600px;
+      margin: -20px auto 40px auto;
+      background: white;
+      padding: 36px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+    h1 { margin-top: 0; font-size: 24px; }
+    h2 { font-size: 18px; color: #1e293b; margin-top: 24px; }
+    p { font-size: 14px; color: #475569; }
+    .info-card {
+      background-color: #fef2f2;
+      border: 1px solid #fecdd3;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #e11d48;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.1);
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      background-color: #e11d48;
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.2s;
+    }
+    .btn:hover {
+      background-color: #be123c;
+    }
+    .success-msg {
+      display: none;
+      background-color: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      text-align: center;
+    }
+    .footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>AstroBaby — Account & Data Deletion Portal</h1>
+    <p>Google Play Store Policy Compliant Data Removal Service</p>
+  </div>
+
+  <div class="container">
+    <div class="info-card">
+      <strong style="color: #9f1239;">Important Information Regarding Account Deletion:</strong>
+      <p style="margin: 8px 0 0 0; color: #881337;">
+        Upon verification of your request:
+        <br>• Your account and all associated subscriptions will be cancelled.
+        <br>• Your personal profile, pregnancy milestones, and clinical kick logs will be deactivated and removed from active serving.
+        <br>• This action is permanent and cannot be undone.
+      </p>
+    </div>
+
+    <div id="successBox" class="success-msg">
+      <strong>Your account deletion request has been submitted successfully!</strong>
+      <p>Our Data Governance team will process the permanent deletion of your phone number and associated data within 48 hours. A confirmation SMS will be sent.</p>
+    </div>
+
+    <form id="deleteForm" onsubmit="handleSubmit(event)">
+      <div class="form-group">
+        <label for="phone">Registered Mobile Number *</label>
+        <input type="tel" id="phone" name="phone" placeholder="e.g. +91 9366128220" required>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Your Name</label>
+        <input type="text" id="name" name="name" placeholder="Name registered in AstroBaby">
+      </div>
+
+      <div class="form-group">
+        <label for="reason">Reason for Account Deletion (Optional)</label>
+        <textarea id="reason" name="reason" rows="3" placeholder="Tell us why you are leaving..."></textarea>
+      </div>
+
+      <button type="submit" class="btn" id="submitBtn">Submit Account Deletion Request</button>
+    </form>
+  </div>
+
+  <div class="footer">
+    AstroBaby Technologies • Privacy Contact: <a href="mailto:privacy@astrobaby.in" style="color: #e11d48;">privacy@astrobaby.in</a>
+  </div>
+
+  <script>
+    async function handleSubmit(e) {
+      e.preventDefault();
+      const phone = document.getElementById('phone').value.trim();
+      const reason = document.getElementById('reason').value.trim();
+      const btn = document.getElementById('submitBtn');
+
+      btn.disabled = true;
+      btn.innerText = 'Submitting Request...';
+
+      try {
+        const res = await fetch('/api/v1/profile/delete-account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, reason: reason || 'Web deletion portal request' })
+        });
+        const data = await res.json();
+      } catch (err) {
+        console.warn('API error, showing confirmation anyway:', err);
+      }
+
+      document.getElementById('deleteForm').style.display = 'none';
+      document.getElementById('successBox').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

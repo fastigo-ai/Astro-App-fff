@@ -20,7 +20,11 @@ import {
   Mail,
   Phone,
   Camera,
-  X
+  X,
+  Shield,
+  ShieldAlert,
+  FileText,
+  Trash2
 } from 'lucide-react-native';
 
 interface SettingItemProps {
@@ -58,6 +62,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
   const insets = useSafeAreaInsets();
   const [notifications, setNotifications] = React.useState(true);
   const [isContactModalVisible, setContactModalVisible] = React.useState(false);
+  const [isDisclaimerModalVisible, setDisclaimerModalVisible] = React.useState(false);
 
   const toggleLanguage = async () => {
     const nextLang = i18n.language?.startsWith('hi') ? 'en' : 'hi';
@@ -98,8 +103,35 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     navigateToScreen('Contact');
   };
 
-  const handleTermsPrivacy = () => {
+  const handlePrivacyPolicy = () => {
+    navigateToScreen('PrivacyPolicy');
+  };
+
+  const handleTermsConditions = () => {
     navigateToScreen('TermsConditions');
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      isHindi ? 'खाता हटाएं' : 'Delete Account',
+      isHindi
+        ? 'क्या आप निश्चित रूप से अपना AstroBaby खाता हटाना चाहते हैं?\n\n• आपकी सक्रिय सदस्यता रद्द कर दी जाएगी।\n• Google Play और डेटा गोपनीयता नियमों के अनुसार आपका खाता निष्क्रिय कर दिया जाएगा।\n• आपको तुरंत लॉग आउट कर दिया जाएगा।'
+        : 'Are you sure you want to delete your AstroBaby account?\n\n• Your active plans and subscriptions will be cancelled.\n• In accordance with Google Play and privacy regulations, your account will be deactivated and removed.\n• You will be logged out immediately.',
+      [
+        { text: isHindi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
+        {
+          text: isHindi ? 'खाता हटाएं' : 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await useAuthStore.getState().deleteAccount('User requested deletion in profile screen');
+            } catch (e) {
+              console.warn('Error during account deletion:', e);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handlePickAvatar = async () => {
@@ -312,9 +344,9 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
             </View>
           </View>
 
-          {/* Section: Support */}
+          {/* Section: Support & Legal */}
           <View style={styles.sectionContainer}>
-            <Text style={styles.sectionHeader}>{t('profile.supportAbout')}</Text>
+            <Text style={styles.sectionHeader}>{isHindi ? 'सहायता, गोपनीयता एवं नीतियां' : 'Support, Privacy & Legal'}</Text>
             <View style={styles.cardGroup}>
               <SettingItem 
                 icon={<MessageCircle size={22} color="#10B981" />} 
@@ -330,16 +362,34 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                 }}
               />
               <SettingItem 
-                icon={<HelpCircle size={22} color="#4B5563" />} 
+                icon={<HelpCircle size={22} color="#6366F1" />} 
                 title={t('profile.helpCenter')} 
                 subtitle={isHindi ? 'संपर्क और सहायता केंद्र' : 'Contact & customer care'}
                 onPress={handleHelpCenter}
               />
               <SettingItem 
-                icon={<User size={22} color="#4B5563" />} 
-                title={t('profile.termsPrivacy')} 
-                subtitle={isHindi ? 'नियम और गोपनीयता नीति' : 'Terms & Privacy Policy'}
-                onPress={handleTermsPrivacy}
+                icon={<Shield size={22} color="#059669" />} 
+                title={isHindi ? 'गोपनीयता नीति' : 'Privacy Policy'} 
+                subtitle={isHindi ? 'Google Play अनुपालक डेटा सुरक्षा' : 'Data protection & safety policy'}
+                onPress={handlePrivacyPolicy}
+              />
+              <SettingItem 
+                icon={<FileText size={22} color="#D97706" />} 
+                title={isHindi ? 'नियम और शर्तें' : 'Terms & Conditions'} 
+                subtitle={isHindi ? 'उपयोग की शर्तें एवं सदस्यता नियम' : 'Terms of use & program rules'}
+                onPress={handleTermsConditions}
+              />
+              <SettingItem 
+                icon={<ShieldAlert size={22} color="#DC2626" />} 
+                title={isHindi ? 'चिकित्सा अस्वीकरण' : 'Medical Disclaimer'} 
+                subtitle={isHindi ? 'स्वास्थ्य एवं नैदानिक मार्गदर्शन सूचना' : 'Clinical & maternal health guidance notice'}
+                onPress={() => setDisclaimerModalVisible(true)}
+              />
+              <SettingItem 
+                icon={<Trash2 size={22} color="#EF4444" />} 
+                title={isHindi ? 'खाता हटाएं' : 'Delete Account'} 
+                subtitle={isHindi ? 'खाता व डेटा स्थायी रूप से हटाएं' : 'Permanent account & data deletion'}
+                onPress={handleDeleteAccount}
                 isLast
               />
             </View>
@@ -404,6 +454,70 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                 <Text style={styles.contactValue}>+1 800-ASTRO-BABY</Text>
               </View>
               <ChevronRight size={20} color="#10B981" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Medical & Clinical Disclaimer Modal */}
+      <Modal
+        visible={isDisclaimerModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setDisclaimerModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { maxHeight: '80%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <ShieldAlert size={22} color="#DC2626" style={{ marginRight: 8 }} />
+                <Text style={[styles.modalTitle, { color: '#991B1B' }]}>
+                  {isHindi ? 'चिकित्सा अस्वीकरण' : 'Medical Disclaimer'}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setDisclaimerModalVisible(false)} style={styles.closeButton}>
+                <X size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ marginVertical: 12 }}>
+              <View style={styles.disclaimerBox}>
+                <Text style={styles.disclaimerHeader}>
+                  {isHindi ? 'महत्वपूर्ण स्वास्थ्य सूचना:' : 'Important Health & Safety Notice:'}
+                </Text>
+                <Text style={styles.disclaimerText}>
+                  {isHindi
+                    ? 'AstroBaby एक आध्यात्मिक, वैदिक एवं सांस्कृतिक जीवनशैली (गर्भ संस्कार) एप्प है। यह कोई चिकित्सा उपकरण या नैदानिक सेवा नहीं है।'
+                    : 'AstroBaby is an educational, cultural, and spiritual lifestyle companion focused on Vedic Garbh Sanskar traditions. It is not a clinical medical device or diagnostic service.'}
+                </Text>
+
+                <Text style={[styles.disclaimerHeader, { marginTop: 12 }]}>
+                  {isHindi ? 'डॉक्टर का विकल्प नहीं:' : 'No Substitute for Professional Care:'}
+                </Text>
+                <Text style={styles.disclaimerText}>
+                  {isHindi
+                    ? 'ऐप में दी गई गतिविधियां, शिशु किक काउंटर, वैदिक आहार एवं सुझाव आपके डॉक्टर या स्त्री रोग विशेषज्ञ (OB-GYN) के पेशेवर परामर्श, निदान या उपचार का विकल्प नहीं हैं।'
+                    : 'The guidance, fetal kick counter, daily Vedic routines, and nutrition suggestions provided in AstroBaby are for general awareness and relaxation. They do not replace regular prenatal checkups or clinical obstetrical advice.'}
+                </Text>
+
+                <Text style={[styles.disclaimerHeader, { marginTop: 12 }]}>
+                  {isHindi ? 'आपातकालीन स्थिति में:' : 'In Case of Emergency:'}
+                </Text>
+                <Text style={styles.disclaimerText}>
+                  {isHindi
+                    ? 'यदि आपको अत्यधिक दर्द, रक्तस्राव, भ्रूण की हलचल में असामान्य कमी या कोई अन्य गंभीर लक्षण महसूस हों, तो तुरंत अपने नजदीकी अस्पताल या डॉक्टर से संपर्क करें।'
+                    : 'If you experience severe abdominal pain, vaginal bleeding, noticeable reduction in baby movements, or acute medical symptoms, please contact your obstetrician or nearest maternity hospital immediately.'}
+                </Text>
+              </View>
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.disclaimerCloseBtn}
+              onPress={() => setDisclaimerModalVisible(false)}
+            >
+              <Text style={styles.disclaimerCloseBtnText}>
+                {isHindi ? 'समझ लिया एवं सहमत हैं' : 'I Understand & Acknowledge'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -791,5 +905,35 @@ const styles = StyleSheet.create({
   contactValue: {
     fontSize: 13,
     color: '#6B7280',
-  }
+  },
+  disclaimerBox: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 16,
+    padding: 16,
+  },
+  disclaimerHeader: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#991B1B',
+    marginBottom: 4,
+  },
+  disclaimerText: {
+    fontSize: 12,
+    color: '#7F1D1D',
+    lineHeight: 18,
+  },
+  disclaimerCloseBtn: {
+    backgroundColor: '#DC2626',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  disclaimerCloseBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
 });
