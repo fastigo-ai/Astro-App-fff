@@ -860,7 +860,7 @@ export const CoursePreviewScreen = () => {
   // Feature Preview Player Modal
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false);
   const [previewContent, setPreviewContent] = useState<{
-    id: number;
+    id: string | number;
     title: string;
     subtitle: string;
     duration: string;

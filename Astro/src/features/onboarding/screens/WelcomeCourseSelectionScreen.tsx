@@ -556,7 +556,7 @@ export const WelcomeCourseSelectionScreen: React.FC<WelcomeCourseSelectionScreen
 
               {/* Bullet Points */}
               <View style={styles.bulletList}>
-                {course.bullets.map((bullet, idx) => (
+                {course.bullets.map((bullet: string, idx: number) => (
                   <View key={idx} style={styles.bulletRow}>
                     <Text style={styles.bulletDot}>•</Text>
                     <Text style={styles.bulletText} numberOfLines={1}>{bullet}</Text>

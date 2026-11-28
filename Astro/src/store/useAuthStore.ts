@@ -25,12 +25,6 @@ export interface User {
   selected_module?: string;
   confirmed_month?: number;
   baby_dob?: string;
-  city?: string;
-  state?: string;
-  bloodGroup?: string;
-  doctorName?: string;
-  hospitalName?: string;
-  partnerName?: string;
 }
 
 export interface MotherDetails {
@@ -47,7 +41,6 @@ export interface MotherDetails {
   selected_module?: string;
   confirmed_month?: number;
   baby_dob?: string;
-  bloodGroup?: string;
   height?: string;
   weight?: string;
   occupation?: string;
@@ -72,7 +65,6 @@ export interface FatherDetails {
   selected_module?: string;
   confirmed_month?: number;
   baby_dob?: string;
-  bloodGroup?: string;
   occupation?: string;
   notes?: string;
 }

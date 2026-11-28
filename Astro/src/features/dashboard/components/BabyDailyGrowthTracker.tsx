@@ -7,8 +7,9 @@ import {
   Modal,
   ScrollView,
   Image as RNImage,
+  Platform,
 } from 'react-native';
-import { Sparkles, Heart, X } from 'lucide-react-native';
+import { Sparkles, X } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
 import { useTranslation } from 'react-i18next';
 
@@ -220,83 +221,79 @@ export const BabyDailyGrowthTracker: React.FC = () => {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        {/* Top Header Row with Badges */}
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <View style={styles.weekPill}>
-              <Text style={styles.weekPillText}>🌸 Week {currentWeek}</Text>
-            </View>
-            <Text style={styles.growthTrackerTitle}>
-              {isHindi ? 'शिशु का दैनिक विकास' : 'Baby Daily Growth Tracker'}
+        {/* Top Centered Week & Trimester Badge */}
+        <View style={styles.topHeader}>
+          <View style={styles.weekTrimesterPill}>
+            <Text style={styles.weekTrimesterText}>
+              Week {currentWeek} · {isHindi ? data.trimester.hi : data.trimester.en}
             </Text>
           </View>
-
-          <View style={styles.trimesterPill}>
-            <Text style={styles.trimesterPillText}>
-              {isHindi ? data.trimester.hi : data.trimester.en}
-            </Text>
-          </View>
-        </View>
-
-        {/* Hero Visual Card: Fetus <-> Fruit Comparison */}
-        <View style={styles.heroVisualCard}>
-          <View style={styles.visualCirclesRow}>
-            {/* Baby Fetus Avatar */}
-            <View style={styles.babyAvatarRing}>
-              <RNImage
-                source={require('../../../assets/images/baby_cute.png')}
-                style={styles.babyAvatarImg}
-                resizeMode="contain"
-              />
-            </View>
-
-            {/* Comparison Indicator */}
-            <View style={styles.compareSymbolBox}>
-              <Text style={styles.compareSymbolText}>↔</Text>
-            </View>
-
-            {/* Accurate Fruit Avatar */}
-            <View style={styles.fruitAvatarRing}>
-              <Text style={styles.fruitAvatarEmoji}>{data.emoji}</Text>
-            </View>
-          </View>
-
-          {/* Size Metaphor Headline */}
-          <Text style={styles.sizeHeadline}>
-            {isHindi
-              ? `शिशु वर्तमान में ${data.fruit} के आकार का है`
-              : `Baby is currently the size of a ${data.fruit}`}
+          <Text style={styles.trackerSubtitle}>
+            {isHindi ? 'शिशु का दैनिक विकास' : 'Baby Daily Growth Tracker'}
           </Text>
         </View>
 
-        {/* Bento Vital Stats Row (3 Clean Metric Chips) */}
-        <View style={styles.bentoRow}>
-          {/* Length */}
-          <View style={[styles.bentoChip, styles.bentoGreen]}>
-            <Text style={styles.bentoIcon}>📏</Text>
-            <Text style={styles.bentoLabel}>{isHindi ? 'लंबाई' : 'Length'}</Text>
-            <Text style={styles.bentoValue}>{data.length}</Text>
+        {/* Hero Visual Row: Fetus <---> Fruit Comparison Dishes */}
+        <View style={styles.visualCirclesRow}>
+          {/* Baby Fetus Frosted Dish */}
+          <View style={styles.avatarDish}>
+            <RNImage
+              source={require('../../../assets/images/baby_cute.png')}
+              style={styles.avatarDishImg}
+              resizeMode="contain"
+            />
           </View>
 
-          {/* Weight */}
-          <View style={[styles.bentoChip, styles.bentoBlue]}>
-            <Text style={styles.bentoIcon}>⚖️</Text>
-            <Text style={styles.bentoLabel}>{isHindi ? 'वजन' : 'Weight'}</Text>
-            <Text style={styles.bentoValue}>{data.weight}</Text>
+          {/* Curved Dashed Connector Arrow */}
+          <View style={styles.dashedArrowBox}>
+            <Text style={styles.dashedArrowText}>- - - - ›</Text>
           </View>
 
-          {/* Fetal Heartbeat */}
-          <View style={[styles.bentoChip, styles.bentoRose]}>
-            <Text style={styles.bentoIcon}>💓</Text>
-            <Text style={styles.bentoLabel}>{isHindi ? 'धड़कन' : 'Heartbeat'}</Text>
-            <Text style={styles.bentoValue}>{data.heartbeat}</Text>
+          {/* Fruit Frosted Dish */}
+          <View style={styles.avatarDish}>
+            <Text style={styles.fruitEmoji}>{data.emoji}</Text>
           </View>
         </View>
 
-        {/* Today's Miracle Milestone Card */}
+        {/* Size Metaphor Headline - Clean & Elegant Typography */}
+        <Text style={styles.sizeHeadline}>
+          {isHindi ? `आकार: ${data.fruit}` : `Size of a ${data.fruit}`}
+        </Text>
+
+        {/* Bento Vital Stats Pills (Green, Peach, Soft Pink) */}
+        <View style={styles.bentoPillsRow}>
+          {/* Length */}
+          <View style={[styles.bentoPill, styles.pillGreen]}>
+            <View style={styles.pillStatHeader}>
+              <Text style={styles.pillIcon}>📏</Text>
+              <Text style={styles.pillValue}>{data.length}</Text>
+            </View>
+            <Text style={styles.pillLabel}>{isHindi ? 'लंबाई' : 'LENGTH'}</Text>
+          </View>
+
+          {/* Weight */}
+          <View style={[styles.bentoPill, styles.pillPeach]}>
+            <View style={styles.pillStatHeader}>
+              <Text style={styles.pillIcon}>⚖️</Text>
+              <Text style={styles.pillValue}>{data.weight}</Text>
+            </View>
+            <Text style={styles.pillLabel}>{isHindi ? 'वजन' : 'WEIGHT'}</Text>
+          </View>
+
+          {/* Fetal Heartbeat */}
+          <View style={[styles.bentoPill, styles.pillPink]}>
+            <View style={styles.pillStatHeader}>
+              <Text style={styles.pillIcon}>❤️</Text>
+              <Text style={styles.pillValue}>{data.heartbeat}</Text>
+            </View>
+            <Text style={styles.pillLabel}>{isHindi ? 'धड़कन' : 'HEARTBEAT'}</Text>
+          </View>
+        </View>
+
+        {/* Today's Miracle Milestone Card - Airy, Soft Cream Background */}
         <View style={styles.milestoneCard}>
           <View style={styles.milestoneHeaderRow}>
-            <Sparkles size={14} color="#D97706" />
+            <Sparkles size={14} color="#B45309" />
             <Text style={styles.milestoneHeaderTitle}>
               {isHindi ? 'आज का दिव्य विकास' : "Today's Miracle Milestone"}
             </Text>
@@ -307,25 +304,25 @@ export const BabyDailyGrowthTracker: React.FC = () => {
         </View>
 
         {/* Journey Progress Bar & Letter CTA */}
-        <View style={styles.journeySection}>
-          <View style={styles.journeyTopRow}>
-            <Text style={styles.daysLeftPillText}>
+        <View style={styles.bottomSection}>
+          <View style={styles.bottomRow}>
+            <Text style={styles.daysLeftText}>
               ⏳ {data.daysLeft} {isHindi ? 'दिन शेष' : 'days left till birth'}
             </Text>
             <TouchableOpacity
               onPress={() => setShowLetterModal(true)}
               activeOpacity={0.7}
-              style={styles.letterCtaRow}
+              style={styles.letterTrigger}
               accessibilityRole="button"
               accessibilityLabel="Read Full Letter from Womb"
             >
-              <Text style={styles.letterCtaText}>
-                {isHindi ? '💌 गर्भ से पूरा पत्र पढ़ें >' : '💌 Read Full Letter from Womb >'}
+              <Text style={styles.letterTriggerText}>
+                {isHindi ? 'गर्भ से पूरा पत्र पढ़ें >' : 'Read Full Letter from Womb >'}
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Visual Progress Bar */}
+          {/* Visual Progress Bar (Warm Terracotta Fill) */}
           <View style={styles.progressBarTrack}>
             <View style={[styles.progressBarFill, { width: `${journeyPercent}%` }]} />
           </View>
@@ -395,275 +392,204 @@ export const BabyDailyGrowthTracker: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    marginVertical: 10,
+    marginVertical: 8,
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderRadius: 28,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#F0ECE4',
+    shadowColor: '#382B22',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowRadius: 12,
+    elevation: 2,
   },
-  headerRow: {
-    flexDirection: 'row',
+  topHeader: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  weekPill: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 14,
-  },
-  weekPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#92400E',
-  },
-  growthTrackerTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#1E293B',
-  },
-  growthTrackerSub: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  trimesterPill: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  trimesterPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  heroVisualCard: {
-    backgroundColor: '#FFFDF9',
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#FEF08A',
     marginBottom: 12,
+  },
+  weekTrimesterPill: {
+    backgroundColor: '#F5EBE1',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 16,
+    marginBottom: 6,
+  },
+  weekTrimesterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7C583F',
+  },
+  trackerSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#8C827A',
+    textAlign: 'center',
   },
   visualCirclesRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-    marginBottom: 10,
+    marginVertical: 6,
   },
-  babyAvatarRing: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    backgroundColor: '#F8FAFC',
+  avatarDish: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1.5,
+    borderColor: '#F1EBE4',
+    shadowColor: '#5C4436',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  babyAvatarImg: {
-    width: 46,
-    height: 46,
+  avatarDishImg: {
+    width: 50,
+    height: 50,
   },
-  compareSymbolBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  fruitEmoji: {
+    fontSize: 36,
+  },
+  dashedArrowBox: {
+    paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compareSymbolText: {
-    fontSize: 16,
-    color: '#64748B',
-    fontWeight: '800',
-  },
-  fruitAvatarRing: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    backgroundColor: '#FEF9C3',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FDE047',
-    shadowColor: '#CA8A04',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  fruitAvatarEmoji: {
-    fontSize: 32,
+  dashedArrowText: {
+    fontSize: 15,
+    color: '#B5A89E',
+    letterSpacing: 2,
+    fontWeight: '600',
   },
   sizeHeadline: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1E1B4B',
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1E1915',
     textAlign: 'center',
-    letterSpacing: -0.2,
+    marginTop: 10,
+    marginBottom: 14,
+    letterSpacing: -0.3,
+    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
-  sizeSubHeadline: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
-    marginTop: 3,
-  },
-  bentoRow: {
+  bentoPillsRow: {
     flexDirection: 'row',
     gap: 8,
     marginBottom: 12,
   },
-  bentoChip: {
+  bentoPill: {
     flex: 1,
-    borderRadius: 16,
-    paddingVertical: 8,
+    borderRadius: 22,
+    paddingVertical: 10,
     paddingHorizontal: 6,
     alignItems: 'center',
-    borderWidth: 1,
+    justifyContent: 'center',
+    shadowColor: '#382B22',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  bentoGreen: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#DCFCE7',
+  pillGreen: {
+    backgroundColor: '#CDE2D4',
   },
-  bentoBlue: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#DBEAFE',
+  pillPeach: {
+    backgroundColor: '#F8D9BF',
   },
-  bentoRose: {
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FFE4E6',
+  pillPink: {
+    backgroundColor: '#FBD2D7',
   },
-  bentoIcon: {
-    fontSize: 14,
-    marginBottom: 2,
+  pillStatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 3,
   },
-  bentoLabel: {
-    fontSize: 10,
+  pillIcon: {
+    fontSize: 13,
+  },
+  pillValue: {
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    color: '#26201B',
   },
-  bentoValue: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    color: '#1E293B',
-    marginTop: 1,
+  pillLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#635347',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   milestoneCard: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 16,
-    padding: 12,
+    backgroundColor: '#FAF4EC',
+    borderRadius: 18,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EFE5D5',
     marginBottom: 12,
   },
   milestoneHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   milestoneHeaderTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#92400E',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7C4A21',
   },
   milestoneText: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#451A03',
-    fontWeight: '500',
+    fontSize: 12.5,
+    lineHeight: 18.5,
+    color: '#423328',
+    fontWeight: '400',
   },
-  journeySection: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 10,
+  bottomSection: {
+    paddingTop: 2,
   },
-  journeyTopRow: {
+  bottomRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
-  daysLeftPillText: {
+  daysLeftText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#991B1B',
+    fontWeight: '600',
+    color: '#4A3B32',
   },
-  letterCtaRow: {
+  letterTrigger: {
     paddingVertical: 2,
-    paddingHorizontal: 4,
   },
-  letterCtaText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#0D9488',
+  letterTriggerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#241D17',
   },
   progressBarTrack: {
-    height: 7,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 4,
+    height: 6,
+    backgroundColor: '#EDE5DB',
+    borderRadius: 3,
     overflow: 'hidden',
     marginBottom: 6,
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#0D9488',
-    borderRadius: 4,
+    backgroundColor: '#E07A5F',
+    borderRadius: 3,
   },
   progressPercentSubtext: {
     fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
+    color: '#7D7065',
+    fontWeight: '500',
     textAlign: 'center',
-  },
-  timerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#FEF3C7',
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  timerPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#92400E',
   },
   modalBackdrop: {
     flex: 1,

@@ -180,7 +180,7 @@ describe('UI Components, Card Containers & Minimal Design (R1 Acceptance Criteri
       // Verify daily tracker elements
       expect(screen.getByText('Baby Daily Growth Tracker')).toBeTruthy();
       expect(screen.getAllByText(/days left till birth/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/Baby is currently the size of/i)).toBeTruthy();
+      expect(screen.getByText(/Size of a /i)).toBeTruthy();
     });
 
     it('opens and closes expanded growth milestone modal in BabyDailyGrowthTracker', async () => {
