@@ -15,6 +15,10 @@ export const swaggerSpec: any = {
   },
   servers: [
     {
+      url: 'https://astrobaby-pj0t.onrender.com',
+      description: 'Production Live Render Server',
+    },
+    {
       url: 'http://localhost:8000',
       description: 'Local Development Server (Port 8000)',
     },

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { Platform } from 'react-native';
 import { useAuthStore } from '../store/useAuthStore';
 
-// Production Render Cloud Server (works on any physical phone via mobile data or Wi-Fi)
+// Production Render Cloud Server (works on physical devices and emulators anywhere)
 export const PRODUCTION_URL = 'https://astrobaby-pj0t.onrender.com';
 export const LAN_DEV_URL = 'http://10.163.211.1:8000';
 export const EMULATOR_DEV_URL = Platform.select({
@@ -11,8 +11,8 @@ export const EMULATOR_DEV_URL = Platform.select({
   default: 'http://localhost:8000',
 });
 
-// In development, automatically connect to the local active backend on port 8000
-export const baseURL = __DEV__ ? (EMULATOR_DEV_URL || PRODUCTION_URL) : PRODUCTION_URL;
+// Connected directly to live Render cloud backend
+export const baseURL = PRODUCTION_URL;
 
 export const api = axios.create({
   baseURL,
