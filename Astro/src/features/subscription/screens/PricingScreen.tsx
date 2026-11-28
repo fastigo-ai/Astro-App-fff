@@ -438,6 +438,30 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       const orderId = razorpayOrder?.orderId || `order_${Date.now()}`;
       const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const signature = 'sandbox_verified_signature';
+      const amount = activePlan.calculatedPrice;
+      const planName = activePlan.name || 'Vedic Plan';
+      const phone = user?.phone || '9366128220';
+      const checkoutUrl = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
+
+      // Launch Razorpay directly (native UPI or standard gateway)
+      if (selectedPaymentMethod === 'upi') {
+        const upiUri = `upi://pay?pa=astrobaby@icici&pn=AstroBabyCare&mc=5499&tid=${orderId}&tr=${orderId}&tn=${encodeURIComponent(planName)}&am=${amount}&cu=INR`;
+        Linking.canOpenURL(upiUri).then(supported => {
+          if (supported) {
+            try { Linking.openURL(upiUri)?.catch?.(() => {}); } catch (e) {}
+          } else {
+            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+          }
+        }).catch(() => {
+          try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+        });
+      } else {
+        Linking.canOpenURL(checkoutUrl).then(supported => {
+          if (supported) {
+            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+          }
+        }).catch(() => {});
+      }
 
       // Verify payment with backend (triggers atomic ACID transaction across payments + subscriptions)
       await api.post('/api/v1/subscription/razorpay/verify-payment', {
@@ -1038,23 +1062,6 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
                   {selectedPaymentMethod === 'netbanking' && <View style={styles.radioDot} />}
                 </View>
               </TouchableOpacity>
-            </View>
-
-            {/* Official Razorpay Web Test Gateway Link */}
-            <TouchableOpacity
-              style={styles.razorpayWebLinkBtn}
-              onPress={openRazorpayTestGateway}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.razorpayWebLinkText}>
-                ⚡ Open Official Razorpay Test Link (Web / UPI) ↗
-              </Text>
-            </TouchableOpacity>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 10 }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: '#E2E8F0' }} />
-              <Text style={{ marginHorizontal: 8, fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>OR VERIFY IN-APP</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: '#E2E8F0' }} />
             </View>
 
             {/* Pay Button */}

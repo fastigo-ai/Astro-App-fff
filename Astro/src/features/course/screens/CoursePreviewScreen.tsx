@@ -10,7 +10,7 @@ import {
   Modal,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import {
@@ -892,6 +892,7 @@ export const CoursePreviewScreen = () => {
 
   const activateDemo = useAuthStore(state => state.activateDemo);
   const setJourneyData = useAuthStore(state => state.setJourneyData);
+  const insets = useSafeAreaInsets();
 
   // Selected Month State (Default to Month 2 Free Demo matching Krishna Coming)
   const [selectedMonth, setSelectedMonth] = useState<number>(2);
@@ -2196,11 +2197,17 @@ export const CoursePreviewScreen = () => {
       )}
 
       {/* Sticky Bottom Bar to View Pricing Plans */}
-      <View style={[styles.stickyBottomBar, activeTrack && { bottom: 74 }]}>
+      <View
+        style={[
+          styles.stickyBottomBar,
+          { paddingBottom: Math.max(insets.bottom, 12) },
+          activeTrack && { bottom: 74 + insets.bottom },
+        ]}
+      >
         <View style={styles.stickyBottomCol}>
           <Text style={styles.stickyBottomProgramTitle}>{experience.title}</Text>
           <Text style={styles.stickyBottomSub}>
-            {isHindi ? 'वैदिक सत्र एवं डॉक्टर परामर्श' : 'Full Curriculum & Consultations'}
+            {isHindi ? 'वैदिक पैकेज व प्लान्स चुनें' : 'Choose Package & Plans'}
           </Text>
         </View>
         <TouchableOpacity
@@ -3790,15 +3797,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1.5,
     borderTopColor: '#F1F5F9',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 8,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 12,
+    zIndex: 999,
   },
   stickyBottomCol: {
     flex: 1,

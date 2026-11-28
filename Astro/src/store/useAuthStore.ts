@@ -238,13 +238,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setHasLifeStage: async (val: boolean, stageId?: string, extraData?: any) => {
+    const isGarbhStage = stageId === 'pregnant';
+    const cleanExtraData = isGarbhStage
+      ? extraData
+      : {
+          ...extraData,
+          lmp_date: undefined,
+          edd_date: undefined,
+          confirmed_month: undefined,
+          remaining_months: undefined,
+        };
+
     if (val) {
       await AsyncStorage.setItem('@garbhcompanion/has_life_stage', 'true');
       if (stageId) {
         await AsyncStorage.setItem('@garbhcompanion/life_stage_data', stageId);
       }
-      if (extraData) {
-        await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(extraData));
+      if (cleanExtraData) {
+        await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(cleanExtraData));
       }
 
       // Automatically sync life stage to backend
@@ -252,18 +263,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (phone) {
         api.post('/api/v1/auth/journey', {
           phone,
-          stage: stageId || 'pregnant',
-          ...extraData,
+          stage: stageId || (isGarbhStage ? 'pregnant' : 'planning'),
+          ...cleanExtraData,
         }).catch(() => {});
       }
     }
     
     // Also save to state so it's instantly available without reloading
-    const jData = extraData ? { stage: (stageId as any) || 'pregnant', ...extraData } : null;
+    const jData = cleanExtraData ? { stage: (stageId as any) || (isGarbhStage ? 'pregnant' : 'planning'), ...cleanExtraData } : null;
     set((state) => ({ 
       hasLifeStage: val,
       journeyData: jData || state.journeyData,
-      user: state.user ? { ...state.user, lmp_date: extraData?.lmp_date } : null
+      user: state.user ? { ...state.user, lmp_date: isGarbhStage ? extraData?.lmp_date : undefined } : null
     }));
   },
 
@@ -324,7 +335,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (storedExtra) extraData = JSON.parse(storedExtra);
     }
 
-    const jData: JourneyData | null = extraData ? { stage: (stageId as any) || 'pregnant', ...extraData } : null;
+    const isPregnantStage = stageId === 'pregnant' || extraData?.stage === 'pregnant';
+    const jData: JourneyData | null = extraData ? { 
+      stage: (stageId as any) || (isPregnantStage ? 'pregnant' : 'planning'), 
+      ...extraData,
+      lmp_date: isPregnantStage ? extraData.lmp_date : undefined,
+      edd_date: isPregnantStage ? extraData.edd_date : undefined,
+      confirmed_month: isPregnantStage ? extraData.confirmed_month : undefined,
+      remaining_months: isPregnantStage ? extraData.remaining_months : undefined,
+    } : null;
     
     const storedAvatar = await AsyncStorage.getItem('@garbhcompanion/user_avatar');
     const storedPhone = await AsyncStorage.getItem('@garbhcompanion/auth_phone');
@@ -619,13 +638,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           await AsyncStorage.setItem('@garbhcompanion/has_seen_intro', 'true');
           await AsyncStorage.setItem('@garbhcompanion/has_language', 'true');
 
+          const isGarbhUser = user?.stage === 'pregnant' || user?.selected_module?.includes('garbh');
           const jData: JourneyData | null = user?.stage
             ? {
                 stage: user.stage,
-                lmp_date: user.lmp_date,
-                edd_date: user.edd_date,
-                confirmed_month: user.confirmed_month || 2,
-                remaining_months: user.remaining_months || 8,
+                lmp_date: isGarbhUser ? user.lmp_date : undefined,
+                edd_date: isGarbhUser ? user.edd_date : undefined,
+                confirmed_month: isGarbhUser ? (user.confirmed_month || 2) : undefined,
+                remaining_months: isGarbhUser ? (user.remaining_months || 8) : undefined,
               }
             : null;
 

@@ -190,7 +190,7 @@ export const CourseScreen: React.FC = () => {
     }
   };
 
-  // Process Razorpay Payment (Blinkit-Grade Flow)
+  // Process Razorpay Payment (Direct Gateway & Blinkit-Grade Flow)
   const processPayment = async () => {
     try {
       setPaymentStep('authorizing');
@@ -199,8 +199,9 @@ export const CourseScreen: React.FC = () => {
 
       const phone = user?.phone || '9366128220';
       const orderAmount = selectedTier.calculatedPrice;
+      const planName = `${program.title} - ${selectedTier.name}`;
 
-      // 1. Create order on backend
+      // 1. Create order on backend Razorpay API
       const orderRes = await api.post('/api/v1/subscription/razorpay/create-order', {
         planId: selectedTier.id,
         tier: selectedTier.id.includes('full') || selectedTier.id.includes('complete') || selectedTier.id.includes('utkarsh') ? 'full' : 'half',
@@ -211,12 +212,25 @@ export const CourseScreen: React.FC = () => {
 
       const orderData = orderRes.data?.data;
       const orderId = orderData?.orderId || `order_${Date.now()}`;
+      const checkoutUrl = `${baseURL}/checkout.html?amount=${orderAmount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
 
-      // Simulate native UPI app trigger if on a real device
+      // 2. Directly open Razorpay checkout
       if (selectedPaymentMethod === 'upi' && selectedUpiApp !== 'vpa') {
         const upiUri = `upi://pay?pa=astrobaby@icici&pn=AstroBabyCare&mc=5499&tid=${orderId}&tr=${orderId}&tn=${encodeURIComponent(program.title)}&am=${orderAmount}&cu=INR`;
         Linking.canOpenURL(upiUri).then(supported => {
-          if (supported) Linking.openURL(upiUri).catch(() => {});
+          if (supported) {
+            try { Linking.openURL(upiUri)?.catch?.(() => {}); } catch (e) {}
+          } else {
+            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+          }
+        }).catch(() => {
+          try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+        });
+      } else {
+        Linking.canOpenURL(checkoutUrl).then(supported => {
+          if (supported) {
+            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
+          }
         }).catch(() => {});
       }
 
@@ -907,17 +921,6 @@ export const CourseScreen: React.FC = () => {
                     </View>
                   </TouchableOpacity>
 
-                  {/* Official Razorpay Web Test Gateway Link */}
-                  <TouchableOpacity
-                    style={styles.webCheckoutBtn}
-                    onPress={openRazorpayWebCheckout}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.webCheckoutBtnText}>
-                      ⚡ Open Official Razorpay Test Link (Web / UPI / QR) ↗
-                    </Text>
-                  </TouchableOpacity>
-
                   <View style={styles.securityRow}>
                     <ShieldCheck size={16} color="#16A34A" />
                     <Text style={styles.securityText}>
@@ -926,15 +929,15 @@ export const CourseScreen: React.FC = () => {
                   </View>
                 </ScrollView>
 
-                {/* Sticky Pay Action Button */}
+                {/* Direct Razorpay Checkout Action Button */}
                 <TouchableOpacity
-                  style={[styles.payNowButton, { backgroundColor: program.color }]}
+                  style={[styles.payNowButton, { backgroundColor: '#0C2340' }]}
                   onPress={processPayment}
                   activeOpacity={0.88}
                 >
                   <Lock size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
                   <Text style={styles.payNowButtonText}>
-                    Pay ₹{selectedTier.calculatedPrice} & Unlock
+                    🔒 Pay ₹{selectedTier.calculatedPrice} via Razorpay
                   </Text>
                 </TouchableOpacity>
               </View>

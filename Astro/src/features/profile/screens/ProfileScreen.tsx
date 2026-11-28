@@ -83,17 +83,36 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     ? new Date(primarySub.expiresAt).toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 
+  const formatDisplayDate = (d?: string | null) => {
+    if (!d) return isHindi ? 'अनिर्दिष्ट' : 'Not Set';
+    try {
+      const parsed = new Date(d);
+      if (!isNaN(parsed.getTime())) {
+        return parsed.toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      }
+    } catch (e) {}
+    return d;
+  };
+
+  const isBalSanskar = journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal');
+  const isPlanning = journeyData?.stage === 'planning' || journeyData?.selected_module?.includes('beej') || journeyData?.selected_module?.includes('garbhdhaan');
+  const isPregnant = (journeyData?.stage === 'pregnant' || journeyData?.selected_module?.includes('garbh')) && !!(journeyData?.confirmed_month || journeyData?.lmp_date || journeyData?.edd_date);
+
   const profileStatus = React.useMemo(() => {
-    if (journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal')) {
+    if (isBalSanskar) {
       return isHindi ? 'बाल संस्कार • ०-२ वर्ष 👶' : 'Bal Sanskar • 0-2 Years 👶';
     }
-    if (journeyData?.stage === 'planning' || journeyData?.selected_module?.includes('beej') || journeyData?.selected_module?.includes('garbhdhaan')) {
+    if (isPlanning) {
       return isHindi ? 'गर्भधारण पूर्व तैयारी 🌱' : 'Preconception Planning 🌱';
     }
     if (journeyData?.selected_module === 'infant_care') {
       return isHindi ? 'शिशु देखभाल एवं स्वास्थ्य 🌸' : 'Infant Care & Healing 🌸';
     }
-    if (journeyData?.stage === 'pregnant' || journeyData?.selected_module?.includes('garbh')) {
+    if (isPregnant) {
       if (journeyData?.confirmed_month) {
         const m = journeyData.confirmed_month;
         const trim = m <= 3 ? (isHindi ? 'प्रथम' : '1st') : m <= 6 ? (isHindi ? 'द्वितीय' : '2nd') : (isHindi ? 'तृतीय' : '3rd');
@@ -102,7 +121,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
       return isHindi ? 'गर्भ संस्कार यात्रा ✨' : 'Garbh Sanskar Journey ✨';
     }
     return t('profile.status');
-  }, [journeyData, isHindi, t]);
+  }, [journeyData, isBalSanskar, isPlanning, isPregnant, isHindi, t]);
 
   const insets = useSafeAreaInsets();
   const [notifications, setNotifications] = React.useState(true);
@@ -333,20 +352,24 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pregnancyStageTitle}>
-                    {journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal')
+                    {isBalSanskar
                       ? (isHindi ? 'बाल संस्कार (०-२ वर्ष)' : 'Bal Sanskar (0-2 Years)')
-                      : journeyData?.stage === 'planning'
+                      : isPlanning
                       ? (isHindi ? 'गर्भधान योजना चरण' : 'Conception Planning Stage')
-                      : (isHindi 
+                      : isPregnant
+                      ? (isHindi 
                           ? (journeyData?.confirmed_month ? `गर्भावस्था माह ${journeyData.confirmed_month} (${journeyData.confirmed_month <= 3 ? 'प्रथम' : journeyData.confirmed_month <= 6 ? 'द्वितीय' : 'तृतीय'} तिमाही)` : 'गर्भ संस्कार यात्रा')
-                          : (journeyData?.confirmed_month ? `Pregnancy Month ${journeyData.confirmed_month} • ${journeyData.confirmed_month <= 3 ? '1st' : journeyData.confirmed_month <= 6 ? '2nd' : '3rd'} Trimester` : 'Pregnancy Journey'))}
+                          : (journeyData?.confirmed_month ? `Pregnancy Month ${journeyData.confirmed_month} • ${journeyData.confirmed_month <= 3 ? '1st' : journeyData.confirmed_month <= 6 ? '2nd' : '3rd'} Trimester` : 'Pregnancy Journey'))
+                      : (isHindi ? 'एस्ट्रोबेबी समग्र यात्रा' : 'AstroBaby Holistic Journey')}
                   </Text>
                   <Text style={styles.pregnancyMilestoneSubtitle}>
-                    {journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal')
+                    {isBalSanskar
                       ? (isHindi ? 'नवजात शिशु संस्कार एवं मस्तिष्क विकास' : 'Infant Vedic Sanskar & Milestone Tracking')
-                      : journeyData?.stage === 'planning'
+                      : isPlanning
                       ? (isHindi ? 'बीज शुद्धि एवं सात्विक तैयारी' : 'Preconception Vedic Detox & Wellness')
-                      : (isHindi ? 'मस्तिष्क व संवेदी तंत्रिकाओं का तीव्र विकास' : 'Auditory sensory nerves & brain wiring active')}
+                      : isPregnant
+                      ? (isHindi ? 'मस्तिष्क व संवेदी तंत्रिकाओं का तीव्र विकास' : 'Auditory sensory nerves & brain wiring active')
+                      : (isHindi ? 'वैदिक मातृत्व एवं शिशु कल्याण' : 'Vedic Motherhood & Child Care')}
                   </Text>
                 </View>
                 <ChevronRight size={18} color="#94A3B8" />
@@ -354,7 +377,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
 
               {/* Quick Details Chips */}
               <View style={styles.collectedChipsGrid}>
-                {journeyData?.stage === 'bal_sanskar' || journeyData?.selected_module?.includes('bal') ? (
+                {isBalSanskar ? (
                   <>
                     <View style={styles.collectedChip}>
                       <Text style={styles.chipLabel}>{isHindi ? 'शिशु आयु' : 'Baby Age'}</Text>
@@ -369,7 +392,7 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                       <Text style={styles.chipValue}>{user?.city || (isHindi ? 'अनिर्दिष्ट' : 'Not Set')}</Text>
                     </View>
                   </>
-                ) : journeyData?.stage === 'planning' ? (
+                ) : isPlanning ? (
                   <>
                     <View style={styles.collectedChip}>
                       <Text style={styles.chipLabel}>{isHindi ? 'चरण' : 'Stage'}</Text>
@@ -377,7 +400,22 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                     </View>
                     <View style={styles.collectedChip}>
                       <Text style={styles.chipLabel}>{isHindi ? 'फोकस' : 'Focus'}</Text>
-                      <Text style={styles.chipValue}>{isHindi ? 'बीज शुद्धि' : 'Detox'}</Text>
+                      <Text style={styles.chipValue}>{isHindi ? 'बीज शुद्धि' : 'Beej Shuddhi'}</Text>
+                    </View>
+                    <View style={styles.collectedChip}>
+                      <Text style={styles.chipLabel}>{isHindi ? 'स्थान' : 'City'}</Text>
+                      <Text style={styles.chipValue}>{user?.city || (isHindi ? 'अनिर्दिष्ट' : 'Not Set')}</Text>
+                    </View>
+                  </>
+                ) : isPregnant ? (
+                  <>
+                    <View style={styles.collectedChip}>
+                      <Text style={styles.chipLabel}>{isHindi ? 'प्रसव तिथि (EDD)' : 'Due Date (EDD)'}</Text>
+                      <Text style={styles.chipValue}>{formatDisplayDate(journeyData?.edd_date)}</Text>
+                    </View>
+                    <View style={styles.collectedChip}>
+                      <Text style={styles.chipLabel}>{isHindi ? 'अंतिम माहवारी (LMP)' : 'LMP Date'}</Text>
+                      <Text style={styles.chipValue}>{formatDisplayDate(journeyData?.lmp_date || user?.lmp_date)}</Text>
                     </View>
                     <View style={styles.collectedChip}>
                       <Text style={styles.chipLabel}>{isHindi ? 'स्थान' : 'City'}</Text>
@@ -387,12 +425,12 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
                 ) : (
                   <>
                     <View style={styles.collectedChip}>
-                      <Text style={styles.chipLabel}>{isHindi ? 'प्रसव तिथि (EDD)' : 'Due Date (EDD)'}</Text>
-                      <Text style={styles.chipValue}>{journeyData?.edd_date || (isHindi ? 'अनिर्दिष्ट' : 'Not Set')}</Text>
+                      <Text style={styles.chipLabel}>{isHindi ? 'योजना' : 'Program'}</Text>
+                      <Text style={styles.chipValue}>{isHindi ? 'एस्ट्रोबेबी' : 'AstroBaby'}</Text>
                     </View>
                     <View style={styles.collectedChip}>
-                      <Text style={styles.chipLabel}>{isHindi ? 'अंतिम माहवारी (LMP)' : 'LMP Date'}</Text>
-                      <Text style={styles.chipValue}>{journeyData?.lmp_date || user?.lmp_date || (isHindi ? 'अनिर्दिष्ट' : 'Not Set')}</Text>
+                      <Text style={styles.chipLabel}>{isHindi ? 'स्थिति' : 'Status'}</Text>
+                      <Text style={styles.chipValue}>{isHindi ? 'सक्रिय सदस्य' : 'Member'}</Text>
                     </View>
                     <View style={styles.collectedChip}>
                       <Text style={styles.chipLabel}>{isHindi ? 'स्थान' : 'City'}</Text>

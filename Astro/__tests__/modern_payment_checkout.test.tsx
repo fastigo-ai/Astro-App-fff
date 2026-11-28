@@ -71,7 +71,7 @@ describe('Modern Blinkit-Grade Razorpay Checkout in CourseScreen', () => {
     expect(screen.getByText('Detailed Bill Summary')).toBeTruthy();
 
     // Verify Pay Button
-    expect(screen.getByText(/Pay ₹\d+ & Unlock/i)).toBeTruthy();
+    expect(screen.getByText(/Pay ₹\d+ via Razorpay/i)).toBeTruthy();
   });
 
   it('processes payment through authorization and unlocks course syllabus in-place on success', async () => {
@@ -82,7 +82,7 @@ describe('Modern Blinkit-Grade Razorpay Checkout in CourseScreen', () => {
     await fireEvent.press(enrollBtn);
 
     // Tap Pay Now
-    const payBtn = screen.getByText(/Pay ₹\d+ & Unlock/i);
+    const payBtn = screen.getByText(/Pay ₹\d+ via Razorpay/i);
     await fireEvent.press(payBtn);
 
     // Verify backend order creation was invoked

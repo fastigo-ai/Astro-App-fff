@@ -117,17 +117,18 @@ export const authService = {
     );
 
     const dobInfo = parseDobInfo(params.dob);
+    const isPregnant = params.stage === 'pregnant' || params.selected_module?.includes('garbh');
 
     return authRepository.upsertUserJourney(params.phone, {
       userId: params.userId,
       phone: params.phone,
       stage: params.stage as any,
-      lmp_date: params.lmp_date,
-      edd_date: params.edd_date,
-      baby_dob: params.baby_dob,
-      confirmed_month: params.confirmed_month ? Number(params.confirmed_month) : undefined,
-      remaining_months: params.remaining_months ? Number(params.remaining_months) : undefined,
-      planning_timeline: params.planning_timeline,
+      lmp_date: isPregnant ? params.lmp_date : undefined,
+      edd_date: isPregnant ? params.edd_date : undefined,
+      baby_dob: params.stage === 'bal_sanskar' ? params.baby_dob : undefined,
+      confirmed_month: isPregnant && params.confirmed_month ? Number(params.confirmed_month) : undefined,
+      remaining_months: isPregnant && params.remaining_months ? Number(params.remaining_months) : undefined,
+      planning_timeline: params.stage === 'planning' ? params.planning_timeline : undefined,
       selected_module: params.selected_module,
       ...(params.name ? { name: params.name } : {}),
       ...(params.city ? { city: params.city } : {}),
