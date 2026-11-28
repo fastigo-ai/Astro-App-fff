@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 
 import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 
 const LOCAL_ACTIVITY_IMAGES: Record<string, any> = {
   '1': require('../../../assets/programs/garbh_sanskar.jpg'),
@@ -91,13 +92,139 @@ const DEFAULT_ACTIVITIES = [
   },
 ];
 
+const COURSE_ACTIVITIES: Record<string, any[]> = {
+  beej_sanskar: [
+    {
+      id: 'beej_1',
+      title: 'Beej Shuddhi Vidhi',
+      subtitle: 'Cellular Detox & Shukra/Oocyte Purity',
+      scheduleText: 'Daily Morning | 06:30 AM',
+      time: '06:30 AM',
+      type: 'Ayurvedic Detox',
+      duration: '15 mins',
+      completed: true,
+      color: '#059669',
+      iconName: 'Sparkles',
+      image: require('../../../assets/programs/beej_sanskar.jpg'),
+    },
+    {
+      id: 'beej_2',
+      title: 'Swara & Prana Yoga',
+      subtitle: 'Pelvic Circulation & Hormone Balance',
+      scheduleText: 'Daily Morning | 07:30 AM',
+      time: '07:30 AM',
+      type: 'Fertility Yoga',
+      duration: '20 mins',
+      completed: true,
+      color: '#0284C7',
+      iconName: 'BookOpen',
+      image: require('../../../assets/programs/beej_sanskar.jpg'),
+    },
+    {
+      id: 'beej_3',
+      title: 'Shatavari & Medha Diet',
+      subtitle: 'Sattvic Nourishment for Reproductive Health',
+      scheduleText: 'Daily Afternoon | 01:00 PM',
+      time: '01:00 PM',
+      type: 'Nutrition & Herbs',
+      duration: '10 mins',
+      completed: false,
+      color: '#D97706',
+      iconName: 'CheckCircle2',
+      image: require('../../../assets/programs/beej_sanskar.jpg'),
+    },
+    {
+      id: 'beej_4',
+      title: 'Couple Beej Dhyan',
+      subtitle: 'Sacred Soul Invitation Meditation',
+      scheduleText: 'Daily Evening | 07:30 PM',
+      time: '07:30 PM',
+      type: 'Couple Dhyan',
+      duration: '15 mins',
+      completed: false,
+      color: '#7C3AED',
+      iconName: 'Music',
+      image: require('../../../assets/programs/beej_sanskar.jpg'),
+    },
+  ],
+  bal_sanskar: [
+    {
+      id: 'bal_1',
+      title: 'Suvarna Prashan Drops',
+      subtitle: 'Gold Bhasma & Medhya Herbs for IQ',
+      scheduleText: 'Daily Morning | 07:00 AM',
+      time: '07:00 AM',
+      type: 'Immunity Drops',
+      duration: '5 mins',
+      completed: true,
+      color: '#D97706',
+      iconName: 'Sparkles',
+      image: require('../../../assets/programs/bal_sanskar.jpg'),
+    },
+    {
+      id: 'bal_2',
+      title: 'Shishu Abhyanga (Massage)',
+      subtitle: 'Warm Bala-Ashwagandha Oil Massage',
+      scheduleText: 'Daily Morning | 08:30 AM',
+      time: '08:30 AM',
+      type: 'Baby Massage',
+      duration: '20 mins',
+      completed: true,
+      color: '#059669',
+      iconName: 'BookOpen',
+      image: require('../../../assets/programs/bal_sanskar.jpg'),
+    },
+    {
+      id: 'bal_3',
+      title: 'Visual & Motor Stimulation',
+      subtitle: 'Sensory High-Contrast Cards & Tummy Time',
+      scheduleText: 'Daily Afternoon | 03:00 PM',
+      time: '03:00 PM',
+      type: 'Brain Stimulation',
+      duration: '15 mins',
+      completed: false,
+      color: '#0284C7',
+      iconName: 'CheckCircle2',
+      image: require('../../../assets/programs/bal_sanskar.jpg'),
+    },
+    {
+      id: 'bal_4',
+      title: 'Vedic Lullaby Therapy',
+      subtitle: '432Hz Raag Kalyani for Serene Sleep',
+      scheduleText: 'Daily Evening | 08:00 PM',
+      time: '08:00 PM',
+      type: 'Lullaby Therapy',
+      duration: '25 mins',
+      completed: false,
+      color: '#7C3AED',
+      iconName: 'Music',
+      image: require('../../../assets/programs/bal_sanskar.jpg'),
+    },
+  ],
+  garbh_sanskar: DEFAULT_ACTIVITIES,
+};
+
 export const ActivityScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+
+  const courseActivities =
+    COURSE_ACTIVITIES[activeProgramId] ||
+    (activeProgramId?.includes('beej') || activeProgramId?.includes('garbhdhaan') || activeProgramId?.includes('garbhadhaan')
+      ? COURSE_ACTIVITIES.beej_sanskar
+      : activeProgramId?.includes('bal') || activeProgramId?.includes('infant')
+      ? COURSE_ACTIVITIES.bal_sanskar
+      : DEFAULT_ACTIVITIES);
+
   const [selectedDay, setSelectedDay] = useState(28);
   const [days, setDays] = useState<any[]>(DEFAULT_DAYS);
-  const [activities, setActivities] = useState<any[]>(DEFAULT_ACTIVITIES);
+  const [activities, setActivities] = useState<any[]>(courseActivities);
   const [streak, setStreak] = useState(5);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    setActivities(courseActivities);
+  }, [activeProgramId]);
 
   useEffect(() => {
     const fetchJourney = async () => {
@@ -106,14 +233,6 @@ export const ActivityScreen = () => {
         if (response.data && response.data.success && response.data.data) {
           if (Array.isArray(response.data.data.days) && response.data.data.days.length > 0) {
             setDays(response.data.data.days);
-          }
-          if (Array.isArray(response.data.data.activities) && response.data.data.activities.length > 0) {
-            // merge images
-            const merged = response.data.data.activities.map((act: any) => ({
-              ...act,
-              image: act.image || LOCAL_ACTIVITY_IMAGES[act.id] || LOCAL_ACTIVITY_IMAGES['1'],
-            }));
-            setActivities(merged);
           }
           if (typeof response.data.data.streak === 'number') {
             setStreak(response.data.data.streak);
@@ -127,7 +246,7 @@ export const ActivityScreen = () => {
       }
     };
     fetchJourney();
-  }, []);
+  }, [activeProgramId]);
 
   const currentDayInfo = (days || []).find((d) => d && d.day === selectedDay);
   const isLocked = currentDayInfo?.status === 'locked';
@@ -172,8 +291,16 @@ export const ActivityScreen = () => {
             {/* Ornate Ribbon Badge */}
             <View style={styles.ribbonWrapper}>
               <View style={styles.ribbonBanner}>
-                <Text style={styles.ribbonSmallText}>Activity Calendar</Text>
-                <Text style={styles.ribbonMonthText}>November Month</Text>
+                <Text style={styles.ribbonSmallText}>
+                  {activeProgramId?.includes('beej')
+                    ? 'Beej Sanskar Routine'
+                    : activeProgramId?.includes('bal')
+                    ? 'Bal Sanskar Routine'
+                    : activeProgramId?.includes('garbhdhaan')
+                    ? 'Garbhadhaan Routine'
+                    : 'Garbh Sanskar Routine'}
+                </Text>
+                <Text style={styles.ribbonMonthText}>Daily Vedic Calendar</Text>
               </View>
             </View>
 

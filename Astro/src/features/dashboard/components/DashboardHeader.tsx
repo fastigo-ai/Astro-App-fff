@@ -1,23 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { theme } from '~/shared/theme';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
-import { Footprints, Bell } from 'lucide-react-native';
+import { Footprints, Bell, ChevronDown, Sparkles, Heart } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CourseSwitcherModal } from './CourseSwitcherModal';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
 
 import { useTranslation } from 'react-i18next';
 
 export const DashboardHeader: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isHindi = i18n.language?.startsWith('hi');
   const navigation = useNavigation<NavigationProp>();
   const babyKicks = useAuthStore(state => state.babyKicks);
-  const incrementBabyKicks = useAuthStore(state => state.incrementBabyKicks);
+  const activeProgramId = useAuthStore(state => state.activeProgramId);
   const insets = useSafeAreaInsets();
+  const [showCourseModal, setShowCourseModal] = useState(false);
+
+  const getCourseConfig = (id: string) => {
+    switch (id) {
+      case 'beej_sanskar':
+        return { label: isHindi ? 'बीज संस्कार' : 'Beej Sanskar', icon: '🌱', color: '#059669', bg: '#ECFDF5' };
+      case 'bal_sanskar':
+        return { label: isHindi ? 'बाल संस्कार' : 'Bal Sanskar', icon: '👶', color: '#D97706', bg: '#FFFBEB' };
+      case 'garbhdhaan_sanskar':
+      case 'garbhadhaan':
+        return { label: isHindi ? 'गर्भाधान' : 'Garbhadhaan', icon: '🌸', color: '#7C3AED', bg: '#FAF5FF' };
+      default:
+        return { label: isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar', icon: '🤰', color: '#BE123C', bg: '#FFF1F2' };
+    }
+  };
+
+  const courseConfig = getCourseConfig(activeProgramId);
+  const isPreconception = activeProgramId === 'beej_sanskar' || activeProgramId === 'garbhdhaan_sanskar' || activeProgramId === 'garbhadhaan';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
@@ -30,28 +50,63 @@ export const DashboardHeader: React.FC = () => {
         />
       </View>
 
-      {/* Right Side: Interactive Actions (Minimalist Icons) */}
+      {/* Right Side: Interactive Actions */}
       <View style={styles.rightContainer}>
-        {/* Baby Kick Counter */}
+        {/* Active Course Switcher Button */}
         <TouchableOpacity
-          style={styles.kickButton}
-          onPress={() => {
-            const parent = navigation.getParent();
-            if (parent) {
-              (parent as any).navigate('KickCounter');
-            } else {
-              (navigation as any).navigate('KickCounter');
-            }
-          }}
-          activeOpacity={0.7}
+          style={[styles.courseSwitcherPill, { borderColor: courseConfig.color, backgroundColor: courseConfig.bg }]}
+          onPress={() => setShowCourseModal(true)}
+          activeOpacity={0.8}
         >
-          <View style={styles.kickIconWrapper}>
-            <Footprints size={16} color="#E11D48" strokeWidth={2.5} />
-          </View>
-          <Text style={styles.kickButtonText}>
-            {babyKicks > 0 ? `${babyKicks} ${t('dashboard.kicks')}` : t('dashboard.recordKick')}
+          <Text style={styles.courseSwitcherEmoji}>{courseConfig.icon}</Text>
+          <Text style={[styles.courseSwitcherText, { color: courseConfig.color }]} numberOfLines={1}>
+            {courseConfig.label}
           </Text>
+          <ChevronDown size={13} color={courseConfig.color} style={{ marginLeft: 2 }} />
         </TouchableOpacity>
+
+        {/* Dynamic Action: Baby Kicks for Pregnant vs Cycle/Fertility for Preconception */}
+        {isPreconception ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              if (parent) {
+                (parent as any).navigate('FertilityTracker');
+              } else {
+                (navigation as any).navigate('FertilityTracker');
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Heart size={15} color="#059669" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#059669' }]}>
+              {isHindi ? 'ऋतु चक्र' : 'Cycle'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.kickButton}
+            onPress={() => {
+              const parent = navigation.getParent();
+              if (parent) {
+                (parent as any).navigate('KickCounter');
+              } else {
+                (navigation as any).navigate('KickCounter');
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Footprints size={15} color="#E11D48" strokeWidth={2.5} />
+            </View>
+            <Text style={styles.kickButtonText}>
+              {babyKicks > 0 ? `${babyKicks} ${t('dashboard.kicks')}` : t('dashboard.recordKick')}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Notification Bell */}
         <TouchableOpacity
@@ -59,10 +114,16 @@ export const DashboardHeader: React.FC = () => {
           onPress={() => navigation.navigate('Notifications')}
           activeOpacity={0.7}
         >
-          <Bell size={26} color="#111827" strokeWidth={1.5} />
+          <Bell size={24} color="#111827" strokeWidth={1.5} />
           <View style={styles.dotBadge} />
         </TouchableOpacity>
       </View>
+
+      {/* Universal Course Switcher Modal */}
+      <CourseSwitcherModal
+        visible={showCourseModal}
+        onClose={() => setShowCourseModal(false)}
+      />
     </View>
   );
 };
@@ -95,7 +156,25 @@ const styles = StyleSheet.create({
   rightContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 22,
+    gap: 8,
+  },
+  courseSwitcherPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: 130,
+  },
+  courseSwitcherEmoji: {
+    fontSize: 12,
+    marginRight: 4,
+  },
+  courseSwitcherText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    maxWidth: 82,
   },
   iconButton: {
     position: 'relative',

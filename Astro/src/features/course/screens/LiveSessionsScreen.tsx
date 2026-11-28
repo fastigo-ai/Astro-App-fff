@@ -78,6 +78,7 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const user = useAuthStore(state => state.user);
+  const activeProgramId = useAuthStore(state => state.activeProgramId);
 
   // 3 Main Headings: 'live' (default), 'recorded', 'qa'
   const [activeTab, setActiveTab] = useState<'live' | 'recorded' | 'qa'>('live');
@@ -231,6 +232,38 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
     }
   };
 
+  const sortedLiveClasses = React.useMemo(() => {
+    return [...liveClasses].sort((a, b) => {
+      const isBeej = activeProgramId?.includes('beej') || activeProgramId?.includes('garbhdhaan') || activeProgramId?.includes('garbhadhaan');
+      const isBal = activeProgramId?.includes('bal') || activeProgramId?.includes('infant');
+      const aMatch = (isBeej && (a.courseName.toLowerCase().includes('preconception') || a.title.toLowerCase().includes('योजना') || a.title.toLowerCase().includes('detox'))) ||
+                     (isBal && (a.courseName.toLowerCase().includes('bal') || a.title.toLowerCase().includes('शिशु') || a.title.toLowerCase().includes('newborn'))) ||
+                     (!isBeej && !isBal && (a.courseName.toLowerCase().includes('brain') || a.courseName.toLowerCase().includes('safe')));
+      const bMatch = (isBeej && (b.courseName.toLowerCase().includes('preconception') || b.title.toLowerCase().includes('योजना') || b.title.toLowerCase().includes('detox'))) ||
+                     (isBal && (b.courseName.toLowerCase().includes('bal') || b.title.toLowerCase().includes('शिशु') || b.title.toLowerCase().includes('newborn'))) ||
+                     (!isBeej && !isBal && (b.courseName.toLowerCase().includes('brain') || b.courseName.toLowerCase().includes('safe')));
+      if (aMatch && !bMatch) return -1;
+      if (!aMatch && bMatch) return 1;
+      return 0;
+    });
+  }, [liveClasses, activeProgramId]);
+
+  const sortedRecordedClasses = React.useMemo(() => {
+    return [...recordedClasses].sort((a, b) => {
+      const isBeej = activeProgramId?.includes('beej') || activeProgramId?.includes('garbhdhaan') || activeProgramId?.includes('garbhadhaan');
+      const isBal = activeProgramId?.includes('bal') || activeProgramId?.includes('infant');
+      const aMatch = (isBeej && (a.courseName.toLowerCase().includes('conception') || a.title.toLowerCase().includes('detox'))) ||
+                     (isBal && (a.courseName.toLowerCase().includes('bal') || a.title.toLowerCase().includes('newborn') || a.title.toLowerCase().includes('शिशु'))) ||
+                     (!isBeej && !isBal && (a.courseName.toLowerCase().includes('safe') || a.courseName.toLowerCase().includes('bonding')));
+      const bMatch = (isBeej && (b.courseName.toLowerCase().includes('conception') || b.title.toLowerCase().includes('detox'))) ||
+                     (isBal && (b.courseName.toLowerCase().includes('bal') || b.title.toLowerCase().includes('newborn') || b.title.toLowerCase().includes('शिशु'))) ||
+                     (!isBeej && !isBal && (b.courseName.toLowerCase().includes('safe') || b.courseName.toLowerCase().includes('bonding')));
+      if (aMatch && !bMatch) return -1;
+      if (!aMatch && bMatch) return 1;
+      return 0;
+    });
+  }, [recordedClasses, activeProgramId]);
+
   const uCleanCategory = (cat: string) => {
     return cat.replace(/[^\w\s]/gi, '').trim().split(' ')[0] || 'Garbh Sanskar';
   };
@@ -369,7 +402,7 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
         {/* ========================================= */}
         {activeTab === 'live' && (
           <View style={styles.cardsList}>
-            {liveClasses.map(item => {
+            {sortedLiveClasses.map(item => {
               const isReminded = reminders.includes(item.id);
 
               return (
@@ -441,7 +474,7 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
         {/* ========================================= */}
         {activeTab === 'recorded' && (
           <View style={styles.cardsList}>
-            {recordedClasses.map(rec => (
+            {sortedRecordedClasses.map(rec => (
               <View key={rec.id} style={styles.minimalCard}>
                 {/* Theme Hero Image Banner */}
                 <View style={styles.cardImageContainer}>

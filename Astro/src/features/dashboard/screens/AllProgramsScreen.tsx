@@ -91,6 +91,8 @@ const COURSES = [
 export const AllProgramsScreen = () => { // force refresh
   const navigation = useNavigation<any>();
   const isProgramSubscribed = useAuthStore(state => state.isProgramSubscribed);
+  const activeProgramId = useAuthStore(state => state.activeProgramId);
+  const setActiveProgramId = useAuthStore(state => state.setActiveProgramId);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
@@ -111,12 +113,20 @@ export const AllProgramsScreen = () => { // force refresh
       >
         {COURSES.map((item, index) => {
           const isSubscribed = isProgramSubscribed(item.id);
+          const isActive = activeProgramId === item.id;
           return (
             <TouchableOpacity 
               key={item.id}
-              style={[styles.card, isSubscribed && { borderColor: '#BBF7D0', borderWidth: 2 }]} 
+              style={[
+                styles.card,
+                isSubscribed && { borderColor: '#BBF7D0', borderWidth: 2 },
+                isActive && { borderColor: '#E11D48', borderWidth: 2, backgroundColor: '#FFF5F7' }
+              ]} 
               activeOpacity={0.9}
               onPress={() => {
+                if (isSubscribed) {
+                  setActiveProgramId(item.id);
+                }
                 if (item.id === 'garbh_kundli') {
                   navigation.navigate('Kundli');
                 } else if (item.id === 'bal_sanskar') {
@@ -141,7 +151,7 @@ export const AllProgramsScreen = () => { // force refresh
                 </View>
                 <View style={[styles.floatingTextBadge, isSubscribed && { backgroundColor: '#DCFCE7' }]}>
                   <Text style={[styles.floatingBadgeText, isSubscribed && { color: '#15803D' }]}>
-                    {isSubscribed ? '✓ ACTIVE MEMBER' : item.badge}
+                    {isActive ? '★ CURRENTLY ACTIVE' : isSubscribed ? '✓ ACTIVE MEMBER' : item.badge}
                   </Text>
                 </View>
               </View>

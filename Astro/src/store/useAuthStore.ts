@@ -109,8 +109,10 @@ interface AuthState {
   motherDetails: MotherDetails | null;
   fatherDetails: FatherDetails | null;
   doctorDetails: DoctorDetails | null;
+  activeProgramId: string;
   
   // Actions
+  setActiveProgramId: (programId: string) => Promise<void>;
   fetchFamilyDetails: () => Promise<void>;
   updateMotherDetails: (details: Partial<MotherDetails>) => Promise<boolean>;
   updateFatherDetails: (details: Partial<FatherDetails>) => Promise<boolean>;
@@ -162,6 +164,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   motherDetails: null,
   fatherDetails: null,
   doctorDetails: null,
+  activeProgramId: 'garbh_sanskar',
+
+  setActiveProgramId: async (programId: string) => {
+    await AsyncStorage.setItem('@garbhcompanion/active_program_id', programId).catch(() => {});
+    set({ activeProgramId: programId });
+  },
 
   activateDemo: async (month = 2) => {
     await AsyncStorage.setItem('@garbhcompanion/has_seen_pricing', 'true');
@@ -271,9 +279,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     
     // Also save to state so it's instantly available without reloading
     const jData = cleanExtraData ? { stage: (stageId as any) || (isGarbhStage ? 'pregnant' : 'planning'), ...cleanExtraData } : null;
+    const initialProgForStage = stageId === 'planning' ? 'beej_sanskar' : stageId === 'bal_sanskar' ? 'bal_sanskar' : 'garbh_sanskar';
+    AsyncStorage.setItem('@garbhcompanion/active_program_id', initialProgForStage).catch(() => {});
     set((state) => ({ 
       hasLifeStage: val,
       journeyData: jData || state.journeyData,
+      activeProgramId: initialProgForStage,
       user: state.user ? { ...state.user, lmp_date: isGarbhStage ? extraData?.lmp_date : undefined } : null
     }));
   },
@@ -349,6 +360,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const storedPhone = await AsyncStorage.getItem('@garbhcompanion/auth_phone');
     const storedPrograms = await AsyncStorage.getItem('@garbhcompanion/subscribed_programs');
     const storedActiveSubs = await AsyncStorage.getItem('@garbhcompanion/active_subscriptions');
+    const storedActiveProg = await AsyncStorage.getItem('@garbhcompanion/active_program_id');
     let parsedPrograms: string[] = [];
     let parsedActiveSubs: Record<string, any> = {};
     if (storedPrograms) {
@@ -358,6 +370,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try { parsedActiveSubs = JSON.parse(storedActiveSubs); } catch (e) {}
     }
 
+    const effectiveActiveProg =
+      storedActiveProg ||
+      (parsedPrograms.length > 0 ? parsedPrograms[0] : null) ||
+      (extraData?.selected_module ? extraData.selected_module : null) ||
+      (stageId === 'planning' ? 'beej_sanskar' : stageId === 'bal_sanskar' ? 'bal_sanskar' : 'garbh_sanskar');
+
     if (hasSession === 'true' && token) {
       // Restore API token for subsequent requests
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -365,6 +383,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ 
         status: 'authenticated', 
         phoneNumber: profileData?.phone || storedPhone || null,
+        activeProgramId: effectiveActiveProg || 'garbh_sanskar',
         user: { 
           id: '1', 
           name: profileData?.name || 'New Mom', 
@@ -396,6 +415,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } else {
       set({ 
         status: 'idle', 
+        activeProgramId: effectiveActiveProg || 'garbh_sanskar',
         user: storedAvatar ? { 
           id: '1', 
           name: profileData?.name || 'New Mom', 
@@ -822,11 +842,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await AsyncStorage.setItem('@garbhcompanion/subscribed_programs', JSON.stringify(updatedPrograms));
     await AsyncStorage.setItem('@garbhcompanion/active_subscriptions', JSON.stringify(updatedActiveSubs));
     await AsyncStorage.setItem('@garbhcompanion/subscription_status', 'active');
+    await AsyncStorage.setItem('@garbhcompanion/active_program_id', programId);
 
     set({
       subscribedPrograms: updatedPrograms,
       activeSubscriptions: updatedActiveSubs,
       subscriptionStatus: 'active',
+      activeProgramId: programId,
     });
   },
 }));

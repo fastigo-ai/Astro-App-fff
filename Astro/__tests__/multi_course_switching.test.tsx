@@ -1,0 +1,111 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { DashboardScreen } from '../src/features/dashboard/screens/DashboardScreen';
+import { ActivityScreen } from '../src/features/dashboard/screens/ActivityScreen';
+import { useAuthStore } from '../src/store/useAuthStore';
+
+const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: mockGoBack,
+    getParent: () => null,
+  }),
+  useRoute: () => ({
+    params: {},
+  }),
+}));
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
+}));
+
+jest.mock('../src/shared/api', () => ({
+  api: {
+    get: jest.fn().mockResolvedValue({
+      data: {
+        success: true,
+        data: {},
+      },
+    }),
+    post: jest.fn().mockResolvedValue({
+      data: { success: true },
+    }),
+  },
+  baseURL: 'http://localhost:8000',
+}));
+
+describe('Multi-Course Handling & Dynamic Preconception/Infant Dashboard', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useAuthStore.setState({
+      activeProgramId: 'garbh_sanskar',
+      subscribedPrograms: ['garbh_sanskar', 'beej_sanskar'],
+      subscriptionStatus: 'active',
+      user: {
+        id: 'usr_123',
+        name: 'Snahangshu',
+        phone: '9366128220',
+      } as any,
+    });
+  });
+
+  it('renders BabyDailyGrowthTracker when active course is Garbh Sanskar', async () => {
+    useAuthStore.setState({ activeProgramId: 'garbh_sanskar' });
+    await render(<DashboardScreen />);
+
+    // Garbh Sanskar fetal growth card
+    expect(screen.getByText(/days left till birth/i)).toBeTruthy();
+    expect(screen.getByText(/Read Full Letter from Womb/i)).toBeTruthy();
+  });
+
+  it('removes fetal growth stages and renders Preconception Follicular Phase Tracker when Beej Sanskar is active', async () => {
+    useAuthStore.setState({ activeProgramId: 'beej_sanskar' });
+    await render(<DashboardScreen />);
+
+    // Fetal growth womb letter must NOT be displayed
+    expect(screen.queryByText(/Read Full Letter from Womb/i)).toBeNull();
+
+    // Follicular Phase & Beej Shuddhi Tracker must be present
+    expect(screen.getByText(/FOLLICULAR PHASE \(Days 6–13\)/i)).toBeTruthy();
+    expect(screen.getByText(/Oocyte Maturation & Seed Detox/i)).toBeTruthy();
+    expect(screen.getByText(/Beej Shuddhi Score/i)).toBeTruthy();
+    expect(screen.getByText(/Cycle Day 8 of 28/i)).toBeTruthy();
+  });
+
+  it('renders Infant Milestone Tracker when Bal Sanskar is active', async () => {
+    useAuthStore.setState({ activeProgramId: 'bal_sanskar' });
+    await render(<DashboardScreen />);
+
+    // Fetal womb letter must NOT be displayed
+    expect(screen.queryByText(/A Letter From The Womb/i)).toBeNull();
+
+    // Bal Sanskar milestones
+    expect(screen.getByText(/BAL SANSKAR • 0-2 YEARS/i)).toBeTruthy();
+    expect(screen.getByText(/Suvarna Prashan/i)).toBeTruthy();
+    expect(screen.getByText(/Shishu Abhyanga/i)).toBeTruthy();
+  });
+
+  it('adapts ActivityScreen dynamically to Beej Sanskar routines', async () => {
+    useAuthStore.setState({ activeProgramId: 'beej_sanskar' });
+    await render(<ActivityScreen />);
+
+    expect(screen.getByText('Beej Shuddhi Vidhi')).toBeTruthy();
+    expect(screen.getByText('Swara & Prana Yoga')).toBeTruthy();
+    expect(screen.getByText('Beej Sanskar Routine')).toBeTruthy();
+  });
+
+  it('adapts ActivityScreen dynamically to Bal Sanskar routines', async () => {
+    useAuthStore.setState({ activeProgramId: 'bal_sanskar' });
+    await render(<ActivityScreen />);
+
+    expect(screen.getByText('Suvarna Prashan Drops')).toBeTruthy();
+    expect(screen.getByText('Shishu Abhyanga (Massage)')).toBeTruthy();
+    expect(screen.getByText('Bal Sanskar Routine')).toBeTruthy();
+  });
+});

@@ -95,7 +95,8 @@ export const adminService = {
       const userSubs = subscriptions.filter(
         (s) => s.phone === u.phone || (uNormPhone && normalizePhoneNumber(s.phone) === uNormPhone)
       );
-      const activeSub = userSubs.find((s) => s.status === 'active');
+      const activeSubs = userSubs.filter((s) => s.status === 'active');
+      const activeSub = activeSubs[0] || null;
       const userPayments = payments.filter(
         (p) => p.phone === u.phone || (uNormPhone && normalizePhoneNumber(p.phone) === uNormPhone)
       );
@@ -112,6 +113,8 @@ export const adminService = {
         age,
         hasActiveSubscription: !!activeSub,
         activeSubscription: activeSub || null,
+        activeSubscriptions: activeSubs,
+        subscribedPrograms: Array.from(new Set(activeSubs.map((s) => s.programId || 'garbh_sanskar'))),
         allSubscriptions: userSubs,
         totalSpent: userPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
         paymentsCount: userPayments.length,

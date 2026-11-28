@@ -5,6 +5,8 @@ import { theme } from '~/shared/theme';
 
 import { DashboardHeader } from '../components/DashboardHeader';
 import { BabyDailyGrowthTracker } from '../components/BabyDailyGrowthTracker';
+import { PreconceptionCycleTracker } from '../components/PreconceptionCycleTracker';
+import { InfantMilestoneTracker } from '../components/InfantMilestoneTracker';
 import { PregnancyPowerPack } from '../components/PregnancyPowerPack';
 import { KrishnaDailyVedicActivities } from '../components/KrishnaDailyVedicActivities';
 import { GarbhSanskarLibraryBanners } from '../components/GarbhSanskarLibraryBanners';
@@ -19,8 +21,18 @@ import { WhyAstroBabyVideo } from '../components/WhyAstroBabyVideo';
 import { DashboardFaqSection } from '../components/DashboardFaqSection';
 
 import { useScrollStore } from '~/store/useScrollStore';
+import { useAuthStore } from '~/store/useAuthStore';
 
 export const DashboardScreen = () => {
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const isPreconception =
+    activeProgramId === 'beej_sanskar' ||
+    activeProgramId === 'garbhdhaan_sanskar' ||
+    activeProgramId === 'garbhadhaan';
+  const isBalSanskar =
+    activeProgramId === 'bal_sanskar' ||
+    activeProgramId === 'infant_care';
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['right', 'bottom', 'left']}>
       <DashboardHeader />
@@ -30,8 +42,15 @@ export const DashboardScreen = () => {
         scrollEventThrottle={16}
         onScroll={(e) => useScrollStore.getState().setScrollY(e.nativeEvent.contentOffset.y)}
       >
-        {/* 1. Baby Daily Growth Tracker (Fruit comparison, days left, Baby Says letter from womb) */}
-        <BabyDailyGrowthTracker />
+        {/* Dynamic Hero Section based on selected course:
+            Preconception (Follicular Phase) vs Infant (Bal Sanskar) vs Pregnant (Baby Growth in Womb) */}
+        {isPreconception ? (
+          <PreconceptionCycleTracker />
+        ) : isBalSanskar ? (
+          <InfantMilestoneTracker />
+        ) : (
+          <BabyDailyGrowthTracker />
+        )}
 
         {/* 2. Today's Vedic Routine / Daily Sanskar Activities */}
         <KrishnaDailyVedicActivities />

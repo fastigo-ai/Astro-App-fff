@@ -1569,9 +1569,14 @@
 
       tbody.innerHTML = users.map(u => {
         const hasActive = u.hasActiveSubscription || u.subscription_status === 'active';
-        const sub = u.activeSubscription;
-        const schemeTitle = sub?.planName || u.last_subscribed_program || 'None';
-        const modules = sub?.unlockedModules || [];
+        const activeSubs = u.activeSubscriptions && u.activeSubscriptions.length ? u.activeSubscriptions : (u.activeSubscription ? [u.activeSubscription] : []);
+        const schemesHtml = activeSubs.length ? activeSubs.map(s => `
+          <div style="font-weight: 600; color: #fff; margin-bottom: 2px;">
+            <span class="badge badge-purple" style="font-size: 10px; margin-right: 4px;">${s.programId || 'Scheme'}</span>${s.planName}
+          </div>
+          ${s.expiresAt ? `<div style="font-size: 10px; color: var(--text-dim); margin-bottom: 4px;">Exp: ${new Date(s.expiresAt).toLocaleDateString()}</div>` : ''}
+        `).join('') : '<span style="color: var(--text-dim);">None</span>';
+        const modules = (activeSubs[0]?.unlockedModules) || [];
 
         return `
           <tr>
@@ -1581,8 +1586,7 @@
             </td>
             <td><span class="badge badge-purple">${u.stage || 'pregnancy'}</span></td>
             <td>
-              <div style="font-weight: 600;">${schemeTitle}</div>
-              ${sub?.expiresAt ? `<div style="font-size: 11px; color: var(--text-dim);">Exp: ${new Date(sub.expiresAt).toLocaleDateString()}</div>` : ''}
+              ${schemesHtml}
             </td>
             <td>
               ${hasActive ? `<span class="badge badge-success">● Active Access</span>` : `<span class="badge badge-warning">Free / Inactive</span>`}
