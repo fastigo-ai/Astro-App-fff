@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState('9366128220');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
@@ -127,14 +127,11 @@ export default function LoginPage() {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 9366128220"
+                  placeholder="Enter 10-digit mobile number"
                   required
                   className="w-full pl-11 pr-4 py-3 bg-slate-800/90 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-saffron-500 focus:border-transparent transition"
                 />
               </div>
-              <p className="text-xs text-slate-400 mt-2">
-                Root Super Admin bypass phone: <span className="font-mono text-amber-400">9366128220</span> (OTP: 1234)
-              </p>
             </div>
 
             <button
