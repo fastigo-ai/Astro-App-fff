@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   FileHeart,
   Save,
@@ -37,6 +37,10 @@ export default function DailyCareNotesPage() {
       // Keep existing default
     }
   };
+
+  useEffect(() => {
+    loadNotes(selectedMonth, selectedDay);
+  }, []);
 
   const handleMonthChange = (m: number) => {
     setSelectedMonth(m);

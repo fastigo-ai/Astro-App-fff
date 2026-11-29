@@ -14,10 +14,20 @@ import {
   CheckCircle2,
   Play,
   Layers,
+  Trash2,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { VEDIC_MONTH_MILESTONES } from '@/lib/constants';
 import { api } from '@/lib/api';
+
+interface CustomActivity {
+  id: string;
+  title: string;
+  type: string;
+  duration: string;
+  description?: string;
+  mediaUrl?: string;
+}
 
 interface DailySchedule {
   day: number;
@@ -32,6 +42,7 @@ interface DailySchedule {
   yogaVideoUrl: string;
   dietTip: string;
   bedtimeRaaga: string;
+  customActivities?: CustomActivity[];
 }
 
 const DEFAULT_DAYS_SCHEDULE: Record<number, DailySchedule> = {
@@ -70,6 +81,39 @@ export default function DailyActivitiesPage() {
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [schedule, setSchedule] = useState<DailySchedule>(DEFAULT_DAYS_SCHEDULE[1]!);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [showAddActivity, setShowAddActivity] = useState(false);
+  const [newAct, setNewAct] = useState({
+    title: '',
+    type: 'Wellness',
+    duration: '15 mins',
+    description: '',
+    mediaUrl: '',
+  });
+
+  const handleAddCustomActivity = () => {
+    if (!newAct.title.trim()) return;
+    const created: CustomActivity = {
+      id: `act_custom_${Date.now()}`,
+      title: newAct.title.trim(),
+      type: newAct.type,
+      duration: newAct.duration || '15 mins',
+      description: newAct.description.trim(),
+      mediaUrl: newAct.mediaUrl.trim(),
+    };
+    setSchedule((prev) => ({
+      ...prev,
+      customActivities: [...(prev.customActivities || []), created],
+    }));
+    setNewAct({ title: '', type: 'Wellness', duration: '15 mins', description: '', mediaUrl: '' });
+    setShowAddActivity(false);
+  };
+
+  const handleRemoveCustomActivity = (id: string) => {
+    setSchedule((prev) => ({
+      ...prev,
+      customActivities: (prev.customActivities || []).filter((a) => a.id !== id),
+    }));
+  };
 
   const activeMilestone =
     VEDIC_MONTH_MILESTONES.find((m) => m.month === selectedMonth) || VEDIC_MONTH_MILESTONES[3]!;
@@ -402,6 +446,111 @@ export default function DailyActivitiesPage() {
                 />
               </div>
             </div>
+          </div>
+
+          {/* Custom / Extra Activities Section */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 md:col-span-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h5 className="font-bold text-slate-900 text-sm">Extra / Custom Daily Activities</h5>
+                  <p className="text-xs text-slate-400">Add additional activities for Month {selectedMonth}, Day {selectedDay}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddActivity((prev) => !prev)}
+                className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-saffron-600 text-white hover:bg-saffron-700 transition"
+              >
+                <Plus className="w-4 h-4 mr-1" /> {showAddActivity ? 'Cancel' : 'Add New Activity'}
+              </button>
+            </div>
+
+            {showAddActivity && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Activity Title *"
+                    value={newAct.title}
+                    onChange={(e) => setNewAct({ ...newAct, title: e.target.value })}
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm"
+                  />
+                  <select
+                    value={newAct.type}
+                    onChange={(e) => setNewAct({ ...newAct, type: e.target.value })}
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm"
+                  >
+                    <option value="Wellness">Wellness</option>
+                    <option value="Yoga">Yoga</option>
+                    <option value="Meditation">Meditation</option>
+                    <option value="Music">Music / Raaga</option>
+                    <option value="Bonding">Garbh Samvad</option>
+                    <option value="Nutrition">Nutrition</option>
+                    <option value="Learning">Learning / Story</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Duration (e.g. 15 mins)"
+                    value={newAct.duration}
+                    onChange={(e) => setNewAct({ ...newAct, duration: e.target.value })}
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Short Description (optional)"
+                    value={newAct.description}
+                    onChange={(e) => setNewAct({ ...newAct, description: e.target.value })}
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Audio / Video URL (optional)"
+                    value={newAct.mediaUrl}
+                    onChange={(e) => setNewAct({ ...newAct, mediaUrl: e.target.value })}
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleAddCustomActivity}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    Add to Day {selectedDay}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(!schedule.customActivities || schedule.customActivities.length === 0) ? (
+              <p className="text-xs text-slate-400">No extra activities added for this day yet. Click &quot;Add New Activity&quot; to add one.</p>
+            ) : (
+              <div className="space-y-2">
+                {schedule.customActivities.map((act) => (
+                  <div key={act.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <div className="font-bold text-sm text-slate-900">{act.title}</div>
+                      <div className="text-xs text-slate-500">
+                        {act.type} • {act.duration} {act.description ? `• ${act.description}` : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomActivity(act.id)}
+                      className="p-2 rounded-lg text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </form>
       </div>

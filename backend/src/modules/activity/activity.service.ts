@@ -17,6 +17,20 @@ export const activityService = {
 
     if (!custom) return base;
 
+    const customExtras = Array.isArray(custom.customActivities)
+      ? custom.customActivities.map((act, idx) => ({
+          id: act.id || `custom_${idx + 1}`,
+          title: act.title,
+          type: act.type || 'Wellness',
+          duration: act.duration || '15 mins',
+          completed: false,
+          color: '#10B981',
+          iconName: 'Sparkles',
+          description: act.description,
+          mediaUrl: act.mediaUrl,
+        }))
+      : [];
+
     return {
       ...base,
       activities: [
@@ -56,6 +70,7 @@ export const activityService = {
           color: '#8B5CF6',
           iconName: 'Music',
         },
+        ...customExtras,
       ],
       customSchedule: custom,
     };
@@ -120,6 +135,7 @@ export const activityService = {
       yogaVideoUrl: body.yogaVideoUrl,
       dietTip: body.dietTip || 'Diet',
       bedtimeRaaga: body.bedtimeRaaga,
+      customActivities: Array.isArray(body.customActivities) ? body.customActivities : [],
       updatedAt: new Date().toISOString(),
     };
 

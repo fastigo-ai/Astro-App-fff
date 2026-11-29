@@ -775,6 +775,14 @@ export interface IDailyActivityRecord {
   yogaVideoUrl?: string;
   dietTip: string;
   bedtimeRaaga?: string;
+  customActivities?: Array<{
+    id: string;
+    title: string;
+    type: string;
+    duration: string;
+    description?: string;
+    mediaUrl?: string;
+  }>;
   updatedAt?: string;
 }
 

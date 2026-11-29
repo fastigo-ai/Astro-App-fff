@@ -240,6 +240,25 @@ export const ActivityScreen = () => {
           if (typeof response.data.data.selectedDay === 'number') {
             setSelectedDay(response.data.data.selectedDay);
           }
+          if (Array.isArray(response.data.data.activities) && response.data.data.activities.length > 0) {
+            const backendActs = response.data.data.activities.map((a: any, idx: number) => ({
+              id: a.id || `act_${idx + 1}`,
+              title: a.title || 'Daily Activity',
+              type: a.type || 'Wellness',
+              duration: a.duration || '15 mins',
+              completed: Boolean(a.completed),
+              color: a.color || '#10B981',
+              iconName: a.iconName || 'Sparkles',
+            }));
+            // Keep course-specific activities and append/merge any admin-added custom activities
+            const customExtras = backendActs.filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'));
+            if (customExtras.length > 0) {
+              setActivities((prev) => {
+                const existingIds = new Set(prev.map((p) => p.id));
+                return [...prev, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
+              });
+            }
+          }
         }
       } catch (error) {
         console.error('Failed to fetch daily journey, using local fallback:', error);
