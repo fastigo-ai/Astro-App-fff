@@ -300,5 +300,239 @@ export const adminController = {
       return res.status(500).json({ success: false, error: error.message });
     }
   },
+
+  listAstrologyConsultations: async (_req: Request, res: Response) => {
+    try {
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const items = [...KundliCollection.read()].sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
+      const pendingCount = items.filter((i) => i.status === 'pending').length;
+      return res.status(200).json({ success: true, count: items.length, pendingCount, data: items });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  acceptAstrologyConsultation: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { zoomLink, astrologerNotes, astrologerName } = req.body || {};
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const all = KundliCollection.read();
+      const idx = all.findIndex((k) => k._id === id || k.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
+
+      const now = new Date().toISOString();
+      const rec = all[idx];
+      rec.status = 'accepted';
+      rec.acceptedAt = now;
+      rec.assignedAstrologer =
+        astrologerName || (req as any).user?.name || rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt';
+      if (zoomLink) rec.zoomLink = zoomLink;
+      if (astrologerNotes) rec.astrologerNotes = astrologerNotes;
+      rec.messages = [
+        ...(rec.messages || []),
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'astrologer',
+          senderName: rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt',
+          text: `Namaste! I have accepted your Astrology consultation.${zoomLink ? ' Your Zoom consultation link is ready below.' : ' Let us connect here in chat.'}`,
+          zoomLink: zoomLink || undefined,
+          timestamp: now,
+        },
+      ];
+      rec.updatedAt = now;
+      KundliCollection.write(all);
+      const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      return res.status(200).json({ success: true, data: rec });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  declineAstrologyConsultation: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { reassignTo, reason } = req.body || {};
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const all = KundliCollection.read();
+      const idx = all.findIndex((k) => k._id === id || k.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
+
+      const now = new Date().toISOString();
+      const rec = all[idx];
+      const decliner = (req as any).user?.name || rec.assignedAstrologer || 'Astrologer';
+      rec.declinedBy = Array.from(new Set([...(rec.declinedBy || []), decliner]));
+      rec.status = 'pending';
+      rec.assignedAstrologer = reassignTo ? String(reassignTo).trim() : 'Unassigned (Reassigned)';
+      rec.messages = [
+        ...(rec.messages || []),
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'astrologer',
+          senderName: 'AstroBaby Desk',
+          text: `Consultation declined by ${decliner}${reason ? ` (${reason})` : ''} and forwarded to ${rec.assignedAstrologer}.`,
+          timestamp: now,
+        },
+      ];
+      rec.updatedAt = now;
+      KundliCollection.write(all);
+      const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      return res.status(200).json({ success: true, data: rec });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  updateAstrologyZoom: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { zoomLink } = req.body || {};
+      if (!zoomLink) return res.status(400).json({ success: false, message: 'zoomLink is required' });
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const all = KundliCollection.read();
+      const idx = all.findIndex((k) => k._id === id || k.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
+
+      const now = new Date().toISOString();
+      const rec = all[idx];
+      rec.zoomLink = String(zoomLink).trim();
+      if (rec.status === 'pending') rec.status = 'accepted';
+      rec.messages = [
+        ...(rec.messages || []),
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'astrologer',
+          senderName: rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt',
+          text: 'Zoom consultation link has been scheduled for you. Tap below to join!',
+          zoomLink: rec.zoomLink,
+          timestamp: now,
+        },
+      ];
+      rec.updatedAt = now;
+      KundliCollection.write(all);
+      const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      return res.status(200).json({ success: true, data: rec });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  uploadAstrologyPdf: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const all = KundliCollection.read();
+      const idx = all.findIndex((k) => k._id === id || k.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
+
+      const rec = all[idx];
+      if (!rec.withKundaliPdf) {
+        return res.status(403).json({
+          success: false,
+          message: 'Astrologer PDF upload is disabled for Without Kundali PDF (₹2,100) plan.',
+        });
+      }
+
+      let pdfUrl = req.body?.pdfUrl || '';
+      const pdfName = req.file?.originalname || req.body?.pdfName || 'Kundali_Consultation_Report.pdf';
+
+      if (req.file?.buffer) {
+        try {
+          const { cloudinary } = await import('../../shared/services/cloudinary.service');
+          pdfUrl = await new Promise<string>((resolve, reject) => {
+            const stream = cloudinary.uploader.upload_stream(
+              {
+                folder: 'astrobaby/kundali_pdfs',
+                resource_type: 'raw',
+                public_id: `kundali_${id}_${Date.now()}.pdf`,
+              },
+              (err, result) => {
+                if (err || !result?.secure_url) return reject(err || new Error('Cloudinary upload failed'));
+                resolve(result.secure_url);
+              }
+            );
+            stream.end(req.file!.buffer);
+          });
+        } catch (cloudErr: any) {
+          console.warn('[AstrologyPDF] Cloudinary fallback to local public/uploads:', cloudErr?.message);
+          const fs = await import('fs');
+          const path = await import('path');
+          const uploadsDir = path.join(__dirname, '../../../public/uploads/kundali_pdfs');
+          if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+          const safeName = `kundali_${id}_${Date.now()}.pdf`;
+          fs.writeFileSync(path.join(uploadsDir, safeName), req.file.buffer);
+          const host = req.get('host') || 'localhost:8000';
+          pdfUrl = `${req.protocol}://${host}/uploads/kundali_pdfs/${safeName}`;
+        }
+      }
+
+      if (!pdfUrl) {
+        return res.status(400).json({ success: false, message: 'PDF file or pdfUrl is required' });
+      }
+
+      const now = new Date().toISOString();
+      rec.kundliPdfUrl = pdfUrl;
+      rec.status = 'ready';
+      if (req.body?.notes) rec.astrologerNotes = req.body.notes;
+      rec.messages = [
+        ...(rec.messages || []),
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'astrologer',
+          senderName: rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt',
+          text: `Your Astrology & Kundali Consultation PDF (${pdfName}) is ready!${req.body?.notes ? `\nNotes: ${req.body.notes}` : ''}`,
+          pdfUrl,
+          pdfName,
+          timestamp: now,
+        },
+      ];
+      rec.updatedAt = now;
+      KundliCollection.write(all);
+      const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      return res.status(200).json({ success: true, data: rec });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  replyAstrologyChat: async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { text } = req.body || {};
+      if (!text || !String(text).trim()) {
+        return res.status(400).json({ success: false, message: 'Message text is required' });
+      }
+      const { KundliCollection } = await import('../../shared/db/dbStore');
+      const all = KundliCollection.read();
+      const idx = all.findIndex((k) => k._id === id || k.id === id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
+
+      const now = new Date().toISOString();
+      const rec = all[idx];
+      rec.messages = [
+        ...(rec.messages || []),
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'astrologer',
+          senderName: rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt',
+          text: String(text).trim(),
+          timestamp: now,
+        },
+      ];
+      rec.updatedAt = now;
+      KundliCollection.write(all);
+      const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      return res.status(200).json({ success: true, data: rec });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
 };
 

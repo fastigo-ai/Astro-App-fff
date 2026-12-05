@@ -19,6 +19,8 @@ export const DashboardHeader: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const babyKicks = useAuthStore(state => state.babyKicks);
   const activeProgramId = useAuthStore(state => state.activeProgramId);
+  const user = useAuthStore(state => state.user);
+  const journeyData = useAuthStore(state => state.journeyData);
   const insets = useSafeAreaInsets();
   const [showCourseModal, setShowCourseModal] = useState(false);
 
@@ -31,24 +33,56 @@ export const DashboardHeader: React.FC = () => {
       case 'garbhdhaan_sanskar':
       case 'garbhadhaan':
         return { label: isHindi ? 'गर्भाधान' : 'Garbhadhaan', icon: '🌸', color: '#7C3AED', bg: '#FAF5FF' };
+      case 'astrology':
+        return { label: isHindi ? 'ज्योतिष' : 'Astrology', icon: '🔮', color: '#4338CA', bg: '#EEF2FF' };
+      case 'post_natal':
+        return { label: isHindi ? 'प्रसवोत्तर' : 'Post-Natal', icon: '🤱', color: '#B45309', bg: '#FFFBEB' };
+      case 'prodigy':
+        return { label: isHindi ? 'प्रॉडिजी' : 'Prodigy', icon: '🧠', color: '#0369A1', bg: '#F0F9FF' };
+      case 'parenting':
+        return { label: isHindi ? 'पेरेंटिंग' : 'Parenting', icon: '🏡', color: '#0F766E', bg: '#F0FDFA' };
       default:
-        return { label: isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar', icon: '🤰', color: '#BE123C', bg: '#FFF1F2' };
+        return { label: isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar', icon: '🤰', color: '#9F1239', bg: '#FFF5F5' };
     }
   };
 
   const courseConfig = getCourseConfig(activeProgramId);
   const isPreconception = activeProgramId === 'beej_sanskar' || activeProgramId === 'garbhdhaan_sanskar' || activeProgramId === 'garbhadhaan';
   const isBalSanskar = activeProgramId === 'bal_sanskar' || activeProgramId === 'infant_care';
+  const isParenting = activeProgramId === 'parenting';
+  const isProdigy = activeProgramId === 'prodigy';
+  const isPostNatal = activeProgramId === 'post_natal';
+  const isAstrology = activeProgramId === 'astrology';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
-      {/* Left Side: Logo */}
+      {/* Left Side: Designed Logo + User Profile Summary */}
       <View style={styles.leftContainer}>
         <Image
           source={require('~/assets/images/logo.png')}
           style={styles.logoImage}
           resizeMode="contain"
         />
+        {!!user?.name && (
+          <TouchableOpacity
+            style={{
+              marginLeft: 6,
+              backgroundColor: '#F8FAFC',
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              maxWidth: 110,
+            }}
+            onPress={() => (navigation as any).navigate('Profile')}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155' }} numberOfLines={1}>
+              {user.name.split(' ')[0]}
+              {journeyData?.confirmed_month ? ` • M${journeyData.confirmed_month}` : ''}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Right Side: Interactive Actions */}
@@ -107,6 +141,70 @@ export const DashboardHeader: React.FC = () => {
               {isHindi ? 'शिशु विकास' : 'Milestones'}
             </Text>
           </TouchableOpacity>
+        ) : isParenting ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              (parent || (navigation as any)).navigate('Parenting');
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Sparkles size={15} color="#0F766E" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#0F766E' }]}>
+              {isHindi ? 'ट्रैकर' : 'Trackers'}
+            </Text>
+          </TouchableOpacity>
+        ) : isProdigy ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              (parent || (navigation as any)).navigate('Prodigy');
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Sparkles size={15} color="#0369A1" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#0369A1' }]}>
+              {isHindi ? 'गतिविधि' : 'Slabs'}
+            </Text>
+          </TouchableOpacity>
+        ) : isPostNatal ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              (parent || (navigation as any)).navigate('PostNatal');
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Heart size={15} color="#B45309" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#B45309' }]}>
+              {isHindi ? 'रिकवरी' : 'Recovery'}
+            </Text>
+          </TouchableOpacity>
+        ) : isAstrology ? (
+          <TouchableOpacity
+            style={[styles.kickButton, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}
+            onPress={() => {
+              const parent = navigation.getParent();
+              (parent || (navigation as any)).navigate('Astrology');
+            }}
+            activeOpacity={0.7}
+          >
+            <View style={styles.kickIconWrapper}>
+              <Sparkles size={15} color="#4338CA" strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.kickButtonText, { color: '#4338CA' }]}>
+              {isHindi ? 'कुंडली' : 'Kundali'}
+            </Text>
+          </TouchableOpacity>
         ) : (
           <TouchableOpacity
             style={styles.kickButton}
@@ -121,7 +219,7 @@ export const DashboardHeader: React.FC = () => {
             activeOpacity={0.7}
           >
             <View style={styles.kickIconWrapper}>
-              <Footprints size={15} color="#E11D48" strokeWidth={2.5} />
+              <Footprints size={15} color="#9F1239" strokeWidth={2.5} />
             </View>
             <Text style={styles.kickButtonText}>
               {babyKicks > 0 ? `${babyKicks} ${t('dashboard.kicks')}` : t('dashboard.recordKick')}
@@ -204,19 +302,19 @@ const styles = StyleSheet.create({
   kickButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF1F2', // Soft rose pink
+    backgroundColor: '#FFF5F5',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: '#FECACA',
     marginRight: 4,
   },
   kickIconWrapper: {
     marginRight: 6,
   },
   kickButtonText: {
-    color: '#E11D48',
+    color: '#9F1239',
     fontWeight: '700',
     fontSize: 13,
   },

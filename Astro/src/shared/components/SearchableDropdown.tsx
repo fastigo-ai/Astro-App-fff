@@ -8,18 +8,34 @@ interface SearchableDropdownProps {
   onSelect: (item: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  allowCustomInput?: boolean;
+  isLoading?: boolean;
 }
 
 export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
-  label, data, value, onSelect, placeholder = 'Select...', disabled = false
+  label,
+  data,
+  value,
+  onSelect,
+  placeholder = 'Select...',
+  disabled = false,
+  allowCustomInput = false,
+  isLoading = false,
 }) => {
   const [modalVisible, setModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredData = useMemo(() => {
     if (!searchQuery) return data;
-    return data.filter(item => item.toLowerCase().includes(searchQuery.toLowerCase()));
+    const q = searchQuery.trim().toLowerCase();
+    return data.filter(item => item.toLowerCase().includes(q));
   }, [data, searchQuery]);
+
+  const trimmedQuery = searchQuery.trim();
+  const hasExactMatch = useMemo(
+    () => trimmedQuery.length > 0 && data.some(item => item.toLowerCase() === trimmedQuery.toLowerCase()),
+    [data, trimmedQuery]
+  );
 
   const handleSelect = (item: string) => {
     onSelect(item);
@@ -74,8 +90,36 @@ export const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
             )}
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             ListEmptyComponent={() => (
-              <Text style={styles.emptyText}>No results found.</Text>
+              <View style={styles.emptyContainer}>
+                {isLoading ? (
+                  <Text style={styles.emptyText}>Loading {label.toLowerCase()}s...</Text>
+                ) : (
+                  <>
+                    <Text style={styles.emptyText}>
+                      {trimmedQuery ? `No ${label.toLowerCase()} found for "${trimmedQuery}".` : 'No results found.'}
+                    </Text>
+                    {allowCustomInput && trimmedQuery.length >= 2 && !hasExactMatch && (
+                      <TouchableOpacity
+                        style={styles.customBtn}
+                        onPress={() => handleSelect(trimmedQuery)}
+                      >
+                        <Text style={styles.customBtnText}>+ Use &ldquo;{trimmedQuery}&rdquo;</Text>
+                      </TouchableOpacity>
+                    )}
+                  </>
+                )}
+              </View>
             )}
+            ListFooterComponent={() =>
+              allowCustomInput && filteredData.length > 0 && trimmedQuery.length >= 2 && !hasExactMatch ? (
+                <TouchableOpacity
+                  style={styles.customFooterBtn}
+                  onPress={() => handleSelect(trimmedQuery)}
+                >
+                  <Text style={styles.customFooterBtnText}>Can&apos;t find it? Use &ldquo;{trimmedQuery}&rdquo;</Text>
+                </TouchableOpacity>
+              ) : null
+            }
           />
         </SafeAreaView>
       </Modal>
@@ -111,5 +155,25 @@ const styles = StyleSheet.create({
   listItemSelected: { fontWeight: '700', color: '#4F46E5' },
   checkIcon: { fontSize: 16, color: '#4F46E5', fontWeight: 'bold' },
   separator: { height: 1, backgroundColor: '#F3F4F6', marginHorizontal: 20 },
-  emptyText: { textAlign: 'center', marginTop: 40, color: '#6B7280', fontSize: 15 }
+  emptyContainer: { alignItems: 'center', marginTop: 40, paddingHorizontal: 24 },
+  emptyText: { textAlign: 'center', color: '#6B7280', fontSize: 15 },
+  customBtn: {
+    marginTop: 16,
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  customFooterBtn: {
+    margin: 16,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  customBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  customFooterBtnText: { color: '#4338CA', fontWeight: '700', fontSize: 14 }
 });

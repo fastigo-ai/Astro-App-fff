@@ -72,7 +72,8 @@ export const activityController = {
     try {
       const month = Number(req.query.month) || 4;
       const day = Number(req.query.day) || 1;
-      const data = activityService.getCareNotes(month, day);
+      const programId = (req.query.programId as string) || 'garbh_sanskar';
+      const data = activityService.getCareNotes(month, day, programId);
       return res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

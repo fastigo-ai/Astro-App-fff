@@ -107,6 +107,10 @@ interface AuthState {
   subscriptionStatus: SubscriptionStatus;
   subscribedPrograms: string[];
   activeSubscriptions: Record<string, any>;
+  daysRemaining: number | null;
+  totalDays: number | null;
+  subscriptionExpiresAt: string | null;
+  isPlanExpired: boolean;
   babyKicks: number;
   isDemoActive: boolean;
   motherDetails: MotherDetails | null;
@@ -162,6 +166,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   subscriptionStatus: 'none',
   subscribedPrograms: [],
   activeSubscriptions: {},
+  daysRemaining: null,
+  totalDays: null,
+  subscriptionExpiresAt: null,
+  isPlanExpired: false,
   babyKicks: 0,
   isDemoActive: false,
   motherDetails: null,
@@ -807,34 +815,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   fetchSubscriptionStatus: async () => {
     try {
-      const userPhone = get().user?.phone;
+      const userPhone = get().user?.phone || get().phoneNumber || undefined;
       const res = await api.get('/api/v1/subscription/status', {
         params: userPhone ? { phone: userPhone } : undefined,
       });
       if (res.data?.success && res.data.data) {
         const subData = res.data.data;
+        const isExpired = !!(subData.isExpired || subData.status === 'expired');
         const status: SubscriptionStatus =
           subData.hasActiveSubscription || subData.status === 'active'
             ? 'active'
-            : get().isDemoActive
+            : subData.isTrial || subData.status === 'trial' || get().isDemoActive
             ? 'trial'
             : 'none';
 
-        const programs: string[] =
-          subData.subscribedPrograms ||
-          (subData.subscription?.programId ? [subData.subscription.programId] : []);
-        const activeSubs: Record<string, any> =
-          subData.activeSubscriptions ||
-          (subData.subscription
-            ? { [subData.subscription.programId || 'garbh_sanskar']: subData.subscription }
-            : {});
+        const programs: string[] = isExpired
+          ? []
+          : subData.subscribedPrograms ||
+            (subData.subscription?.programId ? [subData.subscription.programId] : []);
+        const activeSubs: Record<string, any> = isExpired
+          ? {}
+          : subData.activeSubscriptions ||
+            (subData.subscription
+              ? { [subData.subscription.programId || 'garbh_sanskar']: subData.subscription }
+              : {});
 
         await AsyncStorage.setItem('@garbhcompanion/subscription_status', status);
-        if (programs.length > 0) {
-          await AsyncStorage.setItem('@garbhcompanion/subscribed_programs', JSON.stringify(programs));
-        }
-        if (Object.keys(activeSubs).length > 0) {
-          await AsyncStorage.setItem('@garbhcompanion/active_subscriptions', JSON.stringify(activeSubs));
+        if (isExpired) {
+          await AsyncStorage.setItem('@garbhcompanion/subscribed_programs', JSON.stringify([]));
+          await AsyncStorage.setItem('@garbhcompanion/active_subscriptions', JSON.stringify({}));
+        } else {
+          if (programs.length > 0) {
+            await AsyncStorage.setItem('@garbhcompanion/subscribed_programs', JSON.stringify(programs));
+          }
+          if (Object.keys(activeSubs).length > 0) {
+            await AsyncStorage.setItem('@garbhcompanion/active_subscriptions', JSON.stringify(activeSubs));
+          }
         }
 
         const currentActive = get().activeProgramId;
@@ -844,9 +860,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         set({
           subscriptionStatus: status,
-          subscribedPrograms: programs.length > 0 ? programs : get().subscribedPrograms,
-          activeSubscriptions:
-            Object.keys(activeSubs).length > 0 ? activeSubs : get().activeSubscriptions,
+          isPlanExpired: isExpired,
+          daysRemaining: typeof subData.daysRemaining === 'number' ? subData.daysRemaining : null,
+          totalDays: typeof subData.totalDays === 'number' ? subData.totalDays : null,
+          subscriptionExpiresAt: subData.expiresAt || null,
+          subscribedPrograms: isExpired ? [] : programs.length > 0 ? programs : get().subscribedPrograms,
+          activeSubscriptions: isExpired
+            ? {}
+            : Object.keys(activeSubs).length > 0
+            ? activeSubs
+            : get().activeSubscriptions,
           activeProgramId: effectiveActive,
         });
       }

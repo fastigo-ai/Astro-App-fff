@@ -11,8 +11,8 @@ export const EMULATOR_DEV_URL = Platform.select({
   default: 'http://localhost:8000',
 });
 
-// Connected directly to live Render cloud backend
-export const baseURL = PRODUCTION_URL;
+// Use local backend in dev (Android emulator 10.0.2.2 / iOS localhost) and Render in production
+export const baseURL = __DEV__ ? EMULATOR_DEV_URL : PRODUCTION_URL;
 
 export const api = axios.create({
   baseURL,

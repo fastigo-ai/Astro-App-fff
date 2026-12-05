@@ -261,8 +261,8 @@ class ApiClient {
     });
   }
 
-  async getCareNotes(month: number, day: number) {
-    return this.request<{ success: boolean; data: any }>(`/admin/care-notes?month=${month}&day=${day}`);
+  async getCareNotes(month: number, day: number, programId = 'garbh_sanskar') {
+    return this.request<{ success: boolean; data: any }>(`/admin/care-notes?month=${month}&day=${day}&programId=${encodeURIComponent(programId)}`);
   }
 
   async saveCareNotes(data: any) {
@@ -443,6 +443,56 @@ class ApiClient {
     return this.request('/admin/broadcasts', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  }
+
+  async listAstrologyConsultations() {
+    return this.request<{ success: boolean; count: number; pendingCount: number; data: any[] }>(
+      '/admin/astrology/consultations'
+    );
+  }
+
+  async acceptAstrologyConsultation(
+    id: string,
+    payload: { zoomLink?: string; astrologerNotes?: string }
+  ) {
+    return this.request<{ success: boolean; data: any }>(`/admin/astrology/consultations/${id}/accept`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async declineAstrologyConsultation(
+    id: string,
+    payload: { reassignTo?: string; reason?: string }
+  ) {
+    return this.request<{ success: boolean; data: any }>(`/admin/astrology/consultations/${id}/decline`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateAstrologyZoom(id: string, zoomLink: string) {
+    return this.request<{ success: boolean; data: any }>(`/admin/astrology/consultations/${id}/zoom`, {
+      method: 'PUT',
+      body: JSON.stringify({ zoomLink }),
+    });
+  }
+
+  async uploadAstrologyPdf(id: string, formData: FormData) {
+    const token = this.getToken();
+    const res = await fetch(`${API_BASE_URL}/admin/astrology/consultations/${id}/pdf`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    return res.json();
+  }
+
+  async replyAstrologyChat(id: string, text: string) {
+    return this.request<{ success: boolean; data: any }>(`/admin/astrology/consultations/${id}/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
     });
   }
 }

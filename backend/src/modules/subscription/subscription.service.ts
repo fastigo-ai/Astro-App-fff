@@ -177,6 +177,7 @@ export const subscriptionService = {
     planName?: string;
     amount?: number;
     durationMonths?: number;
+    durationDays?: number;
     month?: number;
     method?: string;
     programId?: string;
@@ -209,8 +210,13 @@ export const subscriptionService = {
         }
 
         const duration = Number(params.durationMonths) || 3;
+        const matchedScheme = programSchemeRepository
+          .findAll()
+          .find((p) => p.id === (params.programId || 'garbh_sanskar'));
+        const durationDays =
+          Number(params.durationDays) || matchedScheme?.durationDays || duration * 30;
         const now = new Date();
-        const expires = new Date(now.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
+        const expires = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
         const paymentRecord = await paymentRepository.create({
           orderId: params.razorpay_order_id,
@@ -235,6 +241,7 @@ export const subscriptionService = {
           amount: Number(params.amount) || 1799,
           currency: 'INR',
           durationMonths: duration,
+          durationDays,
           calculatedForMonth: Number(params.month) || undefined,
           unlockedModules:
             params.unlockedModules || [
@@ -275,6 +282,17 @@ export const subscriptionService = {
     return { status: 'trial', trialDays: 3 };
   },
 
+  async savePostNatalProfile(
+    phone: string,
+    payload: { motherName: string; deliveryDate: string; deliveryType: 'normal' | 'c_section' }
+  ) {
+    return subscriptionRepository.upsertJourney(phone, {
+      post_natal_mother_name: payload.motherName,
+      delivery_date: payload.deliveryDate,
+      delivery_type: payload.deliveryType,
+    });
+  },
+
   async subscribe(params: {
     userId: string;
     phone: string;
@@ -312,8 +330,21 @@ export const subscriptionService = {
       const sNorm = (s.phone || '').replace(/\D/g, '').slice(-10);
       return s.phone === phone || (targetNorm.length >= 10 && sNorm === targetNorm);
     });
-    const activeSubs = allSubs.filter((s) => s.status === 'active' && !s.is_deleted);
+    const now = Date.now();
+    const activeSubs = allSubs.filter(
+      (s) =>
+        s.status === 'active' &&
+        !s.is_deleted &&
+        (!s.expiresAt || new Date(s.expiresAt).getTime() >= now)
+    );
+    const expiredSubs = allSubs.filter(
+      (s) =>
+        !s.is_deleted &&
+        (s.status === 'expired' ||
+          (s.status === 'active' && !!s.expiresAt && new Date(s.expiresAt).getTime() < now))
+    );
     const activeSub = activeSubs[0] || null;
+    const latestExpired = !activeSub && expiredSubs.length > 0 ? expiredSubs[0] : null;
     const subscribedPrograms = Array.from(
       new Set(activeSubs.map((s) => s.programId || 'garbh_sanskar'))
     );
@@ -323,10 +354,30 @@ export const subscriptionService = {
       activeSubscriptionsMap[prog] = s;
     });
 
+    const journey = !activeSub ? await subscriptionRepository.findJourneyByPhone(phone) : null;
+    const isTrial = !activeSub && journey?.subscription_status === 'trial';
+    const isExpired = !activeSub && !isTrial && !!latestExpired;
+
+    const totalDays = activeSub
+      ? activeSub.durationDays || (activeSub.durationMonths || 3) * 30
+      : 0;
+    const daysRemaining =
+      activeSub && activeSub.expiresAt
+        ? Math.max(0, Math.ceil((new Date(activeSub.expiresAt).getTime() - now) / (24 * 60 * 60 * 1000)))
+        : activeSub
+        ? totalDays
+        : 0;
+
     return {
       hasActiveSubscription: !!activeSub,
-      status: activeSub ? 'active' : 'none',
+      isTrial,
+      isExpired,
+      status: activeSub ? 'active' : isTrial ? 'trial' : isExpired ? 'expired' : 'none',
+      daysRemaining,
+      totalDays,
+      expiresAt: activeSub?.expiresAt || latestExpired?.expiresAt || null,
       subscription: activeSub || null,
+      expiredSubscription: latestExpired,
       subscribedPrograms,
       activeSubscriptions: activeSubscriptionsMap,
     };

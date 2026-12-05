@@ -51,11 +51,12 @@ export const krishnaController = {
   registerKundli: async (req: Request, res: Response) => {
     try {
       const userId = (req as any).user?.userId || 'usr_guest';
-      const { motherName, placeOfBirth } = req.body;
-      if (!motherName || !placeOfBirth) {
+      const resolvedName = req.body.partner1?.name || req.body.motherName;
+      const resolvedPob = req.body.partner1?.pob || req.body.placeOfBirth;
+      if (!resolvedName || !resolvedPob) {
         return res.status(400).json({
           success: false,
-          message: 'Mother name and place of birth are required',
+          message: 'Partner name and place of birth are required',
         });
       }
 
@@ -77,6 +78,33 @@ export const krishnaController = {
       return res.status(200).json({ success: true, data: record });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  sendKundliChat: async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.userId || 'usr_guest';
+      const { text, senderName } = req.body;
+      if (!text || !String(text).trim()) {
+        return res.status(400).json({ success: false, message: 'Message text is required' });
+      }
+      const updated = await krishnaService.sendKundliChatMessage(userId, {
+        text: String(text),
+        senderName,
+      });
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: any) {
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  uploadUserKundali: async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.userId || 'usr_guest';
+      const updated = await krishnaService.uploadUserKundali(userId, req.body || {});
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: any) {
+      return res.status(400).json({ success: false, error: err.message });
     }
   },
 

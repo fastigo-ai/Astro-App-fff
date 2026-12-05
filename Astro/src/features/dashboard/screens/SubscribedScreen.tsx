@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sparkles, CheckCircle2, PlayCircle, BookOpen, Clock, ChevronDown, Check } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { pastelPalette } from '~/shared/theme';
+import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 import { CourseSwitcherModal } from '../components/CourseSwitcherModal';
 
@@ -86,6 +87,78 @@ const ALL_COURSES_META = [
     bgLight: '#FAF5FF',
     image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
     progress: 50,
+  },
+  {
+    id: 'astrology',
+    title: 'Astrology & Kundali',
+    shortTitle: 'Astrology',
+    icon: '🪐',
+    category: 'Vedic Jyotish',
+    subtitle: 'Couple Horoscope & Zoom Consultation',
+    bullets: [
+      '• Couple Kundali Milan & Putra Bhava',
+      '• 1-on-1 Live Astrologer Chat & Zoom',
+      '• Downloadable Kundali Report PDF',
+    ],
+    color: '#6D28D9',
+    bgLight: '#F5F3FF',
+    image: require('../../../assets/programs/consultations.jpg'),
+    progress: 40,
+    specializedRoute: 'Astrology',
+  },
+  {
+    id: 'post_natal',
+    title: 'Post Natal Care',
+    shortTitle: 'Post Natal',
+    icon: '🤱',
+    category: '42-Day Recovery',
+    subtitle: 'Sutika Paricharya & Lactation Support',
+    bullets: [
+      '• Normal & C-Section Recovery Track',
+      '• Lactation-Boosting Ayurvedic Diet',
+      '• Pelvic Floor & Postpartum Healing',
+    ],
+    color: '#DB2777',
+    bgLight: '#FDF2F8',
+    image: require('../../../assets/programs/garbh_sanskar.jpg'),
+    progress: 30,
+    specializedRoute: 'PostNatal',
+  },
+  {
+    id: 'prodigy',
+    title: 'Prodigy Programme',
+    shortTitle: 'Prodigy',
+    icon: '🧠',
+    category: '0-6 Yrs Brain Labs',
+    subtitle: 'Age-Slab Neuro & Motor Development',
+    bullets: [
+      '• 0–6m, 6–12m, 1–2y, 2–3y Activity Slabs',
+      '• Sensory, Motor & Language Video Guides',
+      '• Cognitive Flashcards & Parent Checklists',
+    ],
+    color: '#0284C7',
+    bgLight: '#F0F9FF',
+    image: require('../../../assets/programs/infant_care.jpg'),
+    progress: 45,
+    specializedRoute: 'Prodigy',
+  },
+  {
+    id: 'parenting',
+    title: 'Conscious Parenting',
+    shortTitle: 'Parenting',
+    icon: '🏡',
+    category: 'Values & Mentorship',
+    subtitle: 'Emotional Intelligence & Vedic Sanskars',
+    bullets: [
+      '• Age-Wise Behavioural & Habit Building',
+      '• Weekly Live Q&A Mentorship Sessions',
+      '• Peaceful Screen-Free Family Routines',
+    ],
+    color: '#0D9488',
+    bgLight: '#F0FDFA',
+    image: require('../../../assets/programs/bal_sanskar.jpg'),
+    progress: 35,
+    specializedRoute: 'Parenting',
   },
 ];
 
@@ -203,6 +276,94 @@ const COURSE_TASKS: Record<string, any[]> = {
       completed: false,
     },
   ],
+  astrology: [
+    {
+      id: 'ast-1',
+      title: 'Couple Birth Chart Review',
+      duration: '15 mins',
+      tag: 'Jyotish Insight',
+      bullets: ['• Verify partner DOB, time & place', '• Review 5th house blessings'],
+      completed: true,
+    },
+    {
+      id: 'ast-2',
+      title: 'Santan Gopal Mantra & Remedies',
+      duration: '12 mins',
+      tag: 'Vedic Remedy',
+      bullets: ['• Dawn mantra recitation', '• Planetary harmony'],
+      completed: false,
+    },
+  ],
+  post_natal: [
+    {
+      id: 'pn-1',
+      title: 'Sutika Warm Oil Abhyanga & Rest',
+      duration: '20 mins',
+      tag: '42-Day Healing',
+      bullets: ['• Gentle warm sesame oil massage', '• Core & back warmth'],
+      completed: true,
+    },
+    {
+      id: 'pn-2',
+      title: 'Lactation & Shatavari Hydration',
+      duration: '15 mins',
+      tag: 'Nourishment',
+      bullets: ['• Ajwain water & warm meals', '• Galactagogue nutrition'],
+      completed: false,
+    },
+    {
+      id: 'pn-3',
+      title: 'Pelvic Floor Breathwork',
+      duration: '10 mins',
+      tag: 'Gentle Recovery',
+      bullets: ['• Diaphragmatic breathing', '• Gradual core activation'],
+      completed: false,
+    },
+  ],
+  prodigy: [
+    {
+      id: 'pr-1',
+      title: 'High-Contrast & Sensory Focus Play',
+      duration: '15 mins',
+      tag: 'Visual & Neuro',
+      bullets: ['• Age-slab tracking cards', '• Auditory bell & voice cues'],
+      completed: true,
+    },
+    {
+      id: 'pr-2',
+      title: 'Cross-Crawl & Motor Coordination',
+      duration: '20 mins',
+      tag: 'Motor Slab',
+      bullets: ['• Tummy time / balance play', '• Tactile grip exploration'],
+      completed: false,
+    },
+    {
+      id: 'pr-3',
+      title: 'Bilingual Sound & Rhythm Bonding',
+      duration: '10 mins',
+      tag: 'Language Brain',
+      bullets: ['• Rhythmic Sanskrit & folk rhymes', '• Eye-contact narration'],
+      completed: false,
+    },
+  ],
+  parenting: [
+    {
+      id: 'par-1',
+      title: '10-Minute Connection & Story Ritual',
+      duration: '15 mins',
+      tag: 'Emotional Bond',
+      bullets: ['• Screen-free presence', '• Empathy-first listening'],
+      completed: true,
+    },
+    {
+      id: 'par-2',
+      title: 'Gratitude & Sanskar Bedtime Circle',
+      duration: '12 mins',
+      tag: 'Value Building',
+      bullets: ['• Positive evening reflection', '• Calm sleep transition'],
+      completed: false,
+    },
+  ],
 };
 
 export const SubscribedScreen = () => {
@@ -217,6 +378,13 @@ export const SubscribedScreen = () => {
   const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
 
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [careNotes, setCareNotes] = useState<{
+    doctorNote?: string;
+    affirmation?: string;
+    superfoodTip?: string;
+    garbhaSamvad?: string;
+    warningSigns?: string;
+  } | null>(null);
 
   // Auto-sync live subscription grant status when screen gains focus or mounts
   useEffect(() => {
@@ -231,7 +399,11 @@ export const SubscribedScreen = () => {
 
   // Determine all courses the user has active subscription to
   const enrolledCourses = useMemo(() => {
-    const list = ALL_COURSES_META.filter((c) => isProgramSubscribed(c.id));
+    const list = ALL_COURSES_META.filter(
+      (c) =>
+        isProgramSubscribed(c.id) ||
+        (c.id === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan'))
+    );
     if (list.length === 0) {
       return [ALL_COURSES_META[0]]; // fallback to Garbh Sanskar
     }
@@ -240,7 +412,9 @@ export const SubscribedScreen = () => {
 
   // Current active course metadata
   const currentProgram = useMemo(() => {
-    const found = ALL_COURSES_META.find((c) => c.id === activeProgramId);
+    const normalizedActive =
+      activeProgramId === 'garbhadhaan' ? 'garbhdhaan_sanskar' : activeProgramId;
+    const found = ALL_COURSES_META.find((c) => c.id === normalizedActive);
     return found || enrolledCourses[0] || ALL_COURSES_META[0];
   }, [activeProgramId, enrolledCourses]);
 
@@ -252,6 +426,17 @@ export const SubscribedScreen = () => {
   useEffect(() => {
     const newTasks = COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar'];
     setTasks(newTasks);
+
+    api
+      .get('/api/v1/activities/care-notes', {
+        params: { month: 4, day: 1, programId: currentProgram.id },
+      })
+      .then((res) => {
+        if (res.data?.success && res.data?.data) {
+          setCareNotes(res.data.data);
+        }
+      })
+      .catch(() => {});
   }, [currentProgram.id]);
 
   const handleToggleTask = (taskId: string) => {
@@ -262,10 +447,12 @@ export const SubscribedScreen = () => {
 
   const handleOpenLibrary = () => {
     const parent = navigation.getParent();
-    if (parent) {
-      (parent as any).navigate('Course', { courseId: currentProgram.id });
+    const nav = (parent || navigation) as any;
+    const specializedRoute = (currentProgram as any).specializedRoute;
+    if (specializedRoute) {
+      nav.navigate(specializedRoute, { courseId: currentProgram.id });
     } else {
-      navigation.navigate('Course', { courseId: currentProgram.id });
+      nav.navigate('Course', { courseId: currentProgram.id });
     }
   };
 
@@ -463,6 +650,28 @@ export const SubscribedScreen = () => {
           </TouchableOpacity>
         ))}
 
+        {/* Daily Care Notes for Active Course */}
+        {careNotes && (
+          <View style={styles.careNotesCard}>
+            <Text style={styles.careNotesHeading}>Daily Care Notes • {currentProgram.shortTitle}</Text>
+            {!!careNotes.affirmation && (
+              <Text style={styles.careNotesAffirmation}>✨ “{careNotes.affirmation}”</Text>
+            )}
+            {!!careNotes.doctorNote && (
+              <Text style={styles.careNotesBody}>🩺 Doctor Note: {careNotes.doctorNote}</Text>
+            )}
+            {!!careNotes.superfoodTip && (
+              <Text style={styles.careNotesBody}>🥗 Superfood Tip: {careNotes.superfoodTip}</Text>
+            )}
+            {!!careNotes.garbhaSamvad && (
+              <Text style={styles.careNotesBody}>💛 Garbh Samvad: {careNotes.garbhaSamvad}</Text>
+            )}
+            {!!careNotes.warningSigns && (
+              <Text style={styles.careNotesWarning}>⚠️ Watch Out: {careNotes.warningSigns}</Text>
+            )}
+          </View>
+        )}
+
         {/* Open Program Library Button */}
         <TouchableOpacity
           style={[styles.libraryButton, { borderColor: currentProgram.color }]}
@@ -474,6 +683,20 @@ export const SubscribedScreen = () => {
           <BookOpen size={18} color={currentProgram.color} style={{ marginRight: 8 }} />
           <Text style={[styles.libraryButtonText, { color: currentProgram.color }]}>
             Open {currentProgram.title} Library & Syllabus
+          </Text>
+        </TouchableOpacity>
+
+        {/* Scheduled Live & Past Recorded Classes Button */}
+        <TouchableOpacity
+          style={[styles.libraryButton, { borderColor: '#7C3AED', marginTop: 12, backgroundColor: '#FAF5FF' }]}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('Classes')}
+          accessibilityRole="button"
+          accessibilityLabel="View Scheduled & Past Recorded Classes"
+        >
+          <Sparkles size={18} color="#7C3AED" style={{ marginRight: 8 }} />
+          <Text style={[styles.libraryButtonText, { color: '#7C3AED' }]}>
+            Scheduled Live & Past Recorded Classes
           </Text>
         </TouchableOpacity>
 
@@ -497,6 +720,38 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
+  },
+  careNotesCard: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    padding: 14,
+    marginBottom: 14,
+    gap: 6,
+  },
+  careNotesHeading: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
+    marginBottom: 2,
+  },
+  careNotesAffirmation: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: '#78350F',
+    fontWeight: '600',
+  },
+  careNotesBody: {
+    fontSize: 13,
+    color: '#374151',
+    lineHeight: 18,
+  },
+  careNotesWarning: {
+    fontSize: 12,
+    color: '#B91C1C',
+    lineHeight: 17,
+    marginTop: 2,
   },
   screenHeader: {
     flexDirection: 'row',

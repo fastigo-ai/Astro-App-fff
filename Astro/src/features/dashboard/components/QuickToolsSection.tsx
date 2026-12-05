@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView, Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Heart, Flower2, Mic, Camera, Sparkles, Compass, Puzzle, X, Brain, CheckCircle2, Gamepad2 } from 'lucide-react-native';
 import { AppStackParamList } from '~/app/navigation/types';
+import { useAuthStore } from '~/store/useAuthStore';
+import { fetchDynamicPrograms, getProgramById, ProgramDetail } from '~/features/course/data/programsData';
 
 interface QuickTool {
   id: string;
@@ -22,10 +24,24 @@ export const QuickToolsSection = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const isPlanExpired = useAuthStore((s) => s.isPlanExpired);
+  const [activeProgram, setActiveProgram] = useState<ProgramDetail>(() => getProgramById(activeProgramId));
 
   const [showPuzzleModal, setShowPuzzleModal] = useState(false);
   const [selectedPuzzleOption, setSelectedPuzzleOption] = useState<number | null>(null);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
+
+  useEffect(() => {
+    setActiveProgram(getProgramById(activeProgramId));
+    fetchDynamicPrograms()
+      .then((catalog) => {
+        if (catalog[activeProgramId]) {
+          setActiveProgram(catalog[activeProgramId]);
+        }
+      })
+      .catch(() => {});
+  }, [activeProgramId]);
 
   // Common Mom Support Tools for all mothers & all courses
   const TOOLS: QuickTool[] = [
@@ -91,18 +107,62 @@ export const QuickToolsSection = () => {
     },
   ];
 
-  const handleToolPress = (tool: typeof TOOLS[0]) => {
+  const TOOL_COLORS = [
+    { colors: ['#5EEAD4', '#0F766E'], bgColor: '#F0FDFA' },
+    { colors: ['#FCD34D', '#B45309'], bgColor: '#FFFBEB' },
+    { colors: ['#7DD3FC', '#0369A1'], bgColor: '#F0F9FF' },
+    { colors: ['#A7F3D0', '#059669'], bgColor: '#F0FDF4' },
+    { colors: ['#C7D2FE', '#4338CA'], bgColor: '#EEF2FF' },
+    { colors: ['#DDD6FE', '#6D28D9'], bgColor: '#F5F3FF' },
+    { colors: ['#FCA5A5', '#9F1239'], bgColor: '#FFF5F5' },
+  ];
+
+  const isGarbhSanskar = activeProgramId === 'garbh_sanskar' || !activeProgram?.tools?.length;
+  const displayTools: QuickTool[] = isGarbhSanskar
+    ? TOOLS
+    : (activeProgram.tools || []).map((t, idx) => {
+        const palette = TOOL_COLORS[idx % TOOL_COLORS.length];
+        return {
+          id: t.id,
+          title: t.title,
+          subtitle: t.description,
+          badge: activeProgram.title.split(' ')[0].toUpperCase(),
+          icon: <Text style={{ fontSize: 20 }}>{t.icon}</Text>,
+          colors: palette.colors,
+          bgColor: palette.bgColor,
+          route: (t.route as keyof AppStackParamList) || undefined,
+        };
+      });
+
+  const handleToolPress = (tool: QuickTool) => {
+    if (isPlanExpired) {
+      Alert.alert(
+        'Subscription Ended',
+        'Your plan duration has ended. Please renew your plan to continue using course tools.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Renew Plan',
+            onPress: () => (navigation as any).navigate('Course', { courseId: activeProgramId }),
+          },
+        ]
+      );
+      return;
+    }
     if (tool.onPress) {
       tool.onPress();
       return;
     }
     if (tool.route) {
       const parent = navigation.getParent();
-      if (parent) {
-        (parent as any).navigate(tool.route);
+      const nav = (parent || navigation) as any;
+      if (tool.route === 'Parenting') {
+        nav.navigate('Parenting', { section: tool.id });
       } else {
-        (navigation as any).navigate(tool.route);
+        nav.navigate(tool.route);
       }
+    } else {
+      (navigation as any).navigate('Course', { courseId: activeProgramId });
     }
   };
 
@@ -110,7 +170,11 @@ export const QuickToolsSection = () => {
     <View style={styles.container}>
       <View style={styles.titleRow}>
         <Text style={styles.sectionTitle}>
-          {isHindi ? 'माँ व शिशु का दैनिक जुड़ाव' : 'Maa & Baby Daily Connect'}
+          {isGarbhSanskar
+            ? isHindi
+              ? 'माँ व शिशु का दैनिक जुड़ाव'
+              : 'Maa & Baby Daily Connect'
+            : `${activeProgram.title} Tools`}
         </Text>
         <View style={styles.sparkleBadge}>
           <Sparkles size={12} color="#D97706" />
@@ -121,7 +185,7 @@ export const QuickToolsSection = () => {
       </View>
 
       <View style={styles.gridContainer}>
-        {TOOLS.map((tool) => (
+        {displayTools.map((tool) => (
           <TouchableOpacity
             key={tool.id}
             style={[styles.toolCard, { backgroundColor: tool.bgColor }]}

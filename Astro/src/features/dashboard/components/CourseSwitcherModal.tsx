@@ -45,6 +45,26 @@ const COURSES: CourseOption[] = [
     bgLight: '#ECFDF5',
   },
   {
+    id: 'garbhdhaan_sanskar',
+    titleEn: 'Garbhadhaan Sanskar',
+    titleHi: 'गर्भाधान संस्कार',
+    taglineEn: 'Auspicious celestial timing & couple conception yoga',
+    taglineHi: 'शुभ मुहूर्त, ऋतु काल एवं प्राकृतिक गर्भाधान साधना',
+    icon: '🌸',
+    color: '#7C3AED',
+    bgLight: '#FAF5FF',
+  },
+  {
+    id: 'astrology',
+    titleEn: 'Astrology & Kundali',
+    titleHi: 'ज्योतिष एवं कुंडली',
+    taglineEn: 'Couple horoscope matching, Zoom consult & Kundali PDF',
+    taglineHi: 'दंपत्ति कुंडली मिलान, ज़ूम परामर्श एवं कुंडली पीडीएफ',
+    icon: '🪐',
+    color: '#6D28D9',
+    bgLight: '#F5F3FF',
+  },
+  {
     id: 'bal_sanskar',
     titleEn: 'Bal Sanskar',
     titleHi: 'बाल संस्कार',
@@ -55,14 +75,34 @@ const COURSES: CourseOption[] = [
     bgLight: '#FFFBEB',
   },
   {
-    id: 'garbhdhaan_sanskar',
-    titleEn: 'Garbhadhaan Sanskar',
-    titleHi: 'गर्भाधान संस्कार',
-    taglineEn: 'Auspicious celestial timing & couple conception yoga',
-    taglineHi: 'शुभ मुहूर्त, ऋतु काल एवं प्राकृतिक गर्भाधान साधना',
-    icon: '🌸',
-    color: '#7C3AED',
-    bgLight: '#FAF5FF',
+    id: 'post_natal',
+    titleEn: 'Post Natal Care',
+    titleHi: 'प्रसूति पश्चात देखभाल',
+    taglineEn: '42-day Sutika recovery, lactation diet & healing yoga',
+    taglineHi: '४२-दिवसीय सूतिका स्वास्थ्य, दुग्धवर्धक आहार एवं योग',
+    icon: '🤱',
+    color: '#DB2777',
+    bgLight: '#FDF2F8',
+  },
+  {
+    id: 'prodigy',
+    titleEn: 'Prodigy Programme (0-6 Yrs)',
+    titleHi: 'प्रॉडिजी प्रोग्राम (०-६ वर्ष)',
+    taglineEn: 'Age-slab sensory, motor & cognitive brain development',
+    taglineHi: 'आयु-अनुसार संवेदी, मोटर एवं मस्तिष्क विकास गतिविधियां',
+    icon: '🧠',
+    color: '#0284C7',
+    bgLight: '#F0F9FF',
+  },
+  {
+    id: 'parenting',
+    titleEn: 'Conscious Parenting',
+    titleHi: 'सचेत अभिभावकत्व',
+    taglineEn: 'Values, emotional intelligence & weekly expert mentorship',
+    taglineHi: 'संस्कार, भावनात्मक बुद्धिमत्ता एवं विशेषज्ञ मार्गदर्शन',
+    icon: '🏡',
+    color: '#0D9488',
+    bgLight: '#F0FDFA',
   },
 ];
 
@@ -79,6 +119,15 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
   const activeProgramId = useAuthStore(state => state.activeProgramId);
   const setActiveProgramId = useAuthStore(state => state.setActiveProgramId);
   const isProgramSubscribed = useAuthStore(state => state.isProgramSubscribed);
+  const subscribedPrograms = useAuthStore(state => state.subscribedPrograms);
+
+  const sortedCourses = React.useMemo(() => {
+    return [...COURSES].sort((a, b) => {
+      const aSub = isProgramSubscribed(a.id) || (a.id === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan')) ? 1 : 0;
+      const bSub = isProgramSubscribed(b.id) || (b.id === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan')) ? 1 : 0;
+      return bSub - aSub;
+    });
+  }, [subscribedPrograms, isProgramSubscribed]);
 
   React.useEffect(() => {
     if (visible) {
@@ -133,7 +182,7 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
 
           {/* Courses List */}
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-            {COURSES.map((course) => {
+            {sortedCourses.map((course) => {
               const isActive = activeProgramId === course.id || (activeProgramId === 'garbhadhaan' && course.id === 'garbhdhaan_sanskar');
               const isSubscribed = isProgramSubscribed(course.id) || (course.id === 'garbhdhaan_sanskar' && isProgramSubscribed('garbhadhaan'));
 

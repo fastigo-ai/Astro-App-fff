@@ -335,7 +335,7 @@ export default function CoursesListPage() {
                           <Clock className="w-4 h-4 mr-1 text-slate-400" /> Duration:
                         </span>
                         <span className="font-semibold text-slate-800">
-                          {course.durationMonths ? `${course.durationMonths} Months` : 'Dynamic (Month 1-9)'}
+                          {course.duration || (course.durationMonths ? `${course.durationMonths} Months` : 'Dynamic (Month 1-9)')}
                         </span>
                       </div>
 
@@ -350,8 +350,18 @@ export default function CoursesListPage() {
 
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500">Life Stage:</span>
-                        <span className="font-semibold capitalize text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
-                          {course.stage || 'pregnant'}
+                        <span className="font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
+                          {({
+                            planning: 'Before Conception',
+                            conception: 'Conception',
+                            pregnant: 'Pregnant',
+                            all_stages: 'All Stages',
+                            child: 'Child',
+                            post_natal: 'Post-Natal',
+                            child_0_6: 'Child (0–6 Years)',
+                            parents: 'Parents',
+                            parenting: 'Parents / Child',
+                          } as Record<string, string>)[course.stage] || course.category || 'Pregnant'}
                         </span>
                       </div>
                     </div>
@@ -567,8 +577,13 @@ export default function CoursesListPage() {
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-saffron-500"
                   >
                     <option value="pregnant">Pregnant (गर्भवती)</option>
-                    <option value="planning">Preconception / Planning (गर्भाधान)</option>
-                    <option value="parenting">Newborn / Bal Sanskar (शिशु)</option>
+                    <option value="planning">Before Conception / Planning (गर्भाधान से पूर्व)</option>
+                    <option value="conception">Conception (गर्भाधान)</option>
+                    <option value="post_natal">Post-Natal / After Childbirth (प्रसवोत्तर)</option>
+                    <option value="child">Child / Bal Sanskar (बाल संस्कार)</option>
+                    <option value="child_0_6">Child 0–6 Years / Prodigy</option>
+                    <option value="parents">Parents / Parenting</option>
+                    <option value="all_stages">All Stages / Astrology</option>
                   </select>
                 </div>
 

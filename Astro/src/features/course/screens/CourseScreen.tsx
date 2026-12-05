@@ -221,9 +221,14 @@ export const CourseScreen: React.FC = () => {
   };
 
   // Handle Enrollment
-  const handleEnrollPress = () => {
+  const handleEnrollPress = async () => {
     if (isSubscribed) {
-      setActiveTab('syllabus');
+      await useAuthStore.getState().setActiveProgramId(program.id);
+      if (program.specializedRoute) {
+        (navigation as any).navigate(program.specializedRoute);
+      } else {
+        (navigation as any).navigate('MainTabs', { screen: 'Subscribed' });
+      }
       return;
     }
     setPaymentStep('options');
@@ -261,12 +266,29 @@ export const CourseScreen: React.FC = () => {
       const planName = `${program.title} - ${selectedTier.name}`;
 
       // 1. Create order on backend Razorpay API
+      const orderIdempotencyKey = `order_${program.id}_${selectedTier.id}_${phone}_${Math.floor(Date.now() / 10000)}`;
       const orderRes = await api.post('/api/v1/subscription/razorpay/create-order', {
         planId: selectedTier.id,
         tier: selectedTier.id.includes('full') || selectedTier.id.includes('complete') || selectedTier.id.includes('utkarsh') ? 'full' : 'half',
         amount: orderAmount,
         phone,
         programId: program.id,
+      }, {
+        headers: { 'Idempotency-Key': orderIdempotencyKey },
+      }).catch((err) => {
+        if (!__DEV__) throw err;
+        console.warn('Backend create-order fallback in dev:', err?.message);
+        return {
+          data: {
+            success: true,
+            data: {
+              orderId: `order_${Date.now()}`,
+              amountInPaise: orderAmount * 100,
+              currency: 'INR',
+              keyId: 'rzp_test_YourKey',
+            },
+          },
+        };
       });
 
       const orderData = orderRes.data?.data;
@@ -329,11 +351,15 @@ export const CourseScreen: React.FC = () => {
 
       setAuthStep(3);
 
+      if (!paymentSuccessData && !__DEV__) {
+        throw new Error('Payment checkout could not be completed. Please try again.');
+      }
+
       const razorpayPaymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const razorpaySignature = paymentSuccessData?.razorpay_signature || `sig_${Date.now()}_razorpay_verified`;
+      const razorpaySignature = paymentSuccessData?.razorpay_signature || `mock_sig_${Date.now()}_razorpay_verified`;
 
       // 3. Verify payment on backend with ACID transaction
-      await api.post('/api/v1/subscription/razorpay/verify-payment', {
+      const verifyRes = await api.post('/api/v1/subscription/razorpay/verify-payment', {
         razorpay_order_id: paymentSuccessData?.razorpay_order_id || orderId,
         razorpay_payment_id: razorpayPaymentId,
         razorpay_signature: razorpaySignature,
@@ -346,9 +372,17 @@ export const CourseScreen: React.FC = () => {
         programId: program.id,
         unlockedModules: program.unlockedModules,
         method: selectedPaymentMethod === 'upi' ? `upi_${selectedUpiApp}` : selectedPaymentMethod,
+      }, {
+        headers: { 'Idempotency-Key': `verify_${razorpayPaymentId}` },
       }).catch((err) => {
-        console.warn('Backend verify payment warning:', err);
+        if (!__DEV__ || err?.response?.status === 400) throw err;
+        console.warn('Backend verify-payment fallback in dev:', err?.message);
+        return { data: { success: true } };
       });
+
+      if (!verifyRes?.data?.success && !__DEV__) {
+        throw new Error(verifyRes?.data?.message || 'Payment verification failed');
+      }
 
       // 4. Activate subscription in Zustand store & AsyncStorage
       await subscribeToProgram(program.id, {
@@ -393,7 +427,17 @@ export const CourseScreen: React.FC = () => {
           <RNImage source={program.image} style={styles.heroImage} resizeMode="cover" />
           <View style={styles.heroOverlay}>
             <SafeAreaView style={styles.heroHeader}>
-              <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconCircleButton}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (navigation.canGoBack()) {
+                    navigation.goBack();
+                  } else {
+                    (navigation as any).navigate('MainTabs');
+                  }
+                }}
+                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                style={styles.iconCircleButton}
+              >
                 <ArrowLeft size={22} color="#1E1B4B" />
               </TouchableOpacity>
               <View style={[styles.statusPill, { backgroundColor: isSubscribed ? '#DCFCE7' : '#FEF3C7' }]}>
@@ -526,11 +570,103 @@ export const CourseScreen: React.FC = () => {
                         : mod === 'mood' ? 'Mood & Calming Therapy'
                         : mod === 'activities' ? 'Daily Vedic Activities'
                         : mod === 'diet' ? 'Personalized Diet Chart'
+                        : mod === 'fertility' ? 'Fertility Tracker'
+                        : mod === 'music' ? 'Raga & Music Library'
+                        : mod === 'kundli' ? 'Kundali & Jyotish'
+                        : mod === 'live' ? 'Live Expert Classes'
                         : 'Doctor & Astrologer Chat'}
                     </Text>
                   </View>
                 ))}
               </View>
+
+              {program.tools && program.tools.length > 0 && (
+                <>
+                  <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Program Tools</Text>
+                  <View style={{ gap: 8 }}>
+                    {program.tools.map((tool) => (
+                      <TouchableOpacity
+                        key={tool.id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          backgroundColor: '#F9FAFB',
+                          borderWidth: 1,
+                          borderColor: '#E5E7EB',
+                          borderRadius: 12,
+                          padding: 12,
+                        }}
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          if (tool.route) {
+                            (navigation as any).navigate(tool.route);
+                          }
+                        }}
+                      >
+                        <Text style={{ fontSize: 20 }}>{tool.icon}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#111827' }}>
+                            {tool.title}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: '#6B7280' }}>{tool.description}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
+
+              {program.consultations && program.consultations.length > 0 && (
+                <>
+                  <Text style={[styles.sectionHeading, { marginTop: 18 }]}>
+                    Video Consultations Pricing
+                  </Text>
+                  <View style={{ gap: 8 }}>
+                    {program.consultations.map((c, idx) => (
+                      <View
+                        key={idx}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          backgroundColor: '#FFFBEB',
+                          borderWidth: 1,
+                          borderColor: '#FDE68A',
+                          borderRadius: 12,
+                          padding: 12,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: '#78350F', flex: 1, marginRight: 8 }}>
+                          {c.title}
+                        </Text>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: '#B45309' }}>
+                          ₹{c.price.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              )}
+
+              {program.specializedRoute && (
+                <TouchableOpacity
+                  style={{
+                    marginTop: 18,
+                    backgroundColor: program.color,
+                    borderRadius: 14,
+                    paddingVertical: 14,
+                    paddingHorizontal: 16,
+                    alignItems: 'center',
+                  }}
+                  activeOpacity={0.85}
+                  onPress={() => (navigation as any).navigate(program.specializedRoute)}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                    Open {program.title} Interactive Tools &amp; Registration →
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 
@@ -640,6 +776,47 @@ export const CourseScreen: React.FC = () => {
                   </TouchableOpacity>
                 );
               })}
+
+              {/* User Registration Details Card */}
+              <View
+                style={{
+                  marginTop: 14,
+                  backgroundColor: '#F9FAFB',
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: '#E5E7EB',
+                  padding: 14,
+                  gap: 6,
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#111827' }}>
+                  Your Details for This Program
+                </Text>
+                <Text style={{ fontSize: 12, color: '#4B5563' }}>
+                  Name: {user?.name || 'Parent'} • Phone: {user?.phone || '—'}
+                </Text>
+                <Text style={{ fontSize: 12, color: '#6B7280' }}>
+                  Stage: {program.stage} • Duration: {program.duration}
+                </Text>
+                {program.specializedRoute && (
+                  <TouchableOpacity
+                    style={{
+                      marginTop: 6,
+                      backgroundColor: '#EEF2FF',
+                      borderWidth: 1,
+                      borderColor: '#C7D2FE',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      alignItems: 'center',
+                    }}
+                    onPress={() => (navigation as any).navigate(program.specializedRoute)}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA' }}>
+                      Fill / Update {program.title} Registration Form →
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
           )}
 
@@ -1168,21 +1345,26 @@ const styles = StyleSheet.create({
   heroOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    zIndex: 20,
+    elevation: 8,
   },
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: Platform.OS === 'android' ? 36 : 12,
+    zIndex: 30,
   },
   iconCircleButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 40,
+    elevation: 10,
   },
   statusPill: {
     paddingHorizontal: 12,

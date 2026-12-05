@@ -226,34 +226,132 @@ export const krishnaService = {
   },
 
   async registerKundli(userId: string, body: Record<string, any>) {
-    return krishnaRepository.createKundli({
+    const withKundaliPdf = body.withKundaliPdf !== false;
+    const planPrice = withKundaliPdf ? 3100 : 2100;
+    const p1Name = body.partner1?.name || body.motherName;
+    const now = new Date().toISOString();
+    const created = await krishnaRepository.createKundli({
       userId,
-      motherName: body.motherName,
-      fatherName: body.fatherName || 'Father',
-      motherDob: body.motherDob || '1995-01-01',
-      fatherDob: body.fatherDob || '1992-01-01',
-      placeOfBirth: body.placeOfBirth,
+      phone: body.phone || '',
+      userName: body.userName || p1Name,
+      motherName: p1Name,
+      fatherName: body.partner2?.name || body.fatherName || 'Partner',
+      motherDob: body.partner1?.dob || body.motherDob || '1995-01-01',
+      fatherDob: body.partner2?.dob || body.fatherDob || '1992-01-01',
+      motherTob: body.partner1?.tob || body.motherTob || '',
+      fatherTob: body.partner2?.tob || body.fatherTob || '',
+      placeOfBirth: body.partner1?.pob || body.placeOfBirth || '',
+      partner2Pob: body.partner2?.pob || '',
+      withKundaliPdf,
+      planPrice,
+      zoomLink: body.zoomLink || '',
+      assignedAstrologer: 'Acharya Vidyadhar Bhatt',
+      deliverables: [
+        'Horoscope analysis',
+        'Gemstone advice',
+        'Remedies',
+        ...(withKundaliPdf ? ['PDF report (Kundali)'] : []),
+      ],
       gotra: body.gotra || 'Kashyap',
       questions: body.questions || 'Baby health and auspicious birth Nakshatra',
-      status: 'ready',
-      kundliPdfUrl: 'https://krishnacoming.com/reports/sample_garbh_kundli.pdf',
-      astrologerNotes:
-        'Auspicious Jupiter influence on 5th house (Putra Bhava). Recite Santan Gopal Mantra daily at dawn for intellectual and radiant progeny.',
+      status: 'pending',
+      kundliPdfUrl: '',
+      astrologerNotes: '',
+      messages: [
+        {
+          id: `msg_${Date.now()}`,
+          sender: 'user',
+          senderName: p1Name,
+          text: `Requested Astrology Consultation (${withKundaliPdf ? 'With Kundali PDF ₹3,100' : 'Without Kundali PDF ₹2,100'}).${body.questions ? ` Question: ${body.questions}` : ''}`,
+          timestamp: now,
+        },
+      ],
     });
+    const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+    broadcastAstrologyEvent('NEW_CONSULTATION', created);
+    return created;
   },
 
   async getKundliStatus(userId: string) {
     const kundlis = await krishnaRepository.findKundlisByUserId(userId);
-    return (
-      kundlis[kundlis.length - 1] || {
-        status: 'ready',
-        motherName: 'Devi Maa',
-        placeOfBirth: 'Delhi, India',
-        kundliPdfUrl: 'https://krishnacoming.com/reports/sample_garbh_kundli.pdf',
-        astrologerNotes:
-          'Jupiter in auspicious trine. Auspicious days for womb talks: Thursdays & Full Moon. Sacred gemstone suggestion: Yellow Sapphire or pearl.',
+    return kundlis[kundlis.length - 1] || null;
+  },
+
+  async sendKundliChatMessage(
+    userId: string,
+    payload: { text: string; senderName?: string; pdfUrl?: string; pdfName?: string }
+  ) {
+    const { KundliCollection } = await import('../../shared/db/dbStore');
+    const all = KundliCollection.read();
+    const idx = [...all].reverse().findIndex((k) => k.userId === userId);
+    if (idx === -1) {
+      throw new Error('No astrology consultation found for this user');
+    }
+    const actualIdx = all.length - 1 - idx;
+    const record = all[actualIdx];
+    const msg = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      sender: 'user' as const,
+      senderName: payload.senderName || record.motherName || 'Parent',
+      text: payload.text.trim(),
+      pdfUrl: payload.pdfUrl || undefined,
+      pdfName: payload.pdfName || undefined,
+      timestamp: new Date().toISOString(),
+    };
+    record.messages = [...(record.messages || []), msg];
+    record.updatedAt = new Date().toISOString();
+    KundliCollection.write(all);
+    const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+    broadcastAstrologyEvent('CONSULTATION_UPDATED', record);
+    return record;
+  },
+
+  async uploadUserKundali(
+    userId: string,
+    payload: { fileBase64?: string; fileUrl?: string; fileName?: string; senderName?: string }
+  ) {
+    let uploadedUrl = payload.fileUrl || '';
+    const fileName = payload.fileName || 'User_Kundali_Document';
+
+    const { KundliCollection } = await import('../../shared/db/dbStore');
+    const all = KundliCollection.read();
+    const idx = [...all].reverse().findIndex((k) => k.userId === userId);
+    if (idx !== -1) {
+      const actualIdx = all.length - 1 - idx;
+      if (!all[actualIdx].withKundaliPdf) {
+        throw new Error('Kundali upload is only available for the With Kundali PDF (₹3,100) plan.');
       }
-    );
+    }
+
+    if (payload.fileBase64) {
+      const { cloudinary } = await import('../../shared/services/cloudinary.service');
+      const dataUri = payload.fileBase64.startsWith('data:')
+        ? payload.fileBase64
+        : `data:application/octet-stream;base64,${payload.fileBase64}`;
+      const res = await cloudinary.uploader.upload(dataUri, {
+        folder: 'astrobaby/user_kundalis',
+        resource_type: 'auto',
+      });
+      uploadedUrl = res.secure_url;
+    }
+
+    if (!uploadedUrl) {
+      throw new Error('Kundali file or URL is required');
+    }
+
+    if (idx !== -1) {
+      const actualIdx = all.length - 1 - idx;
+      all[actualIdx].userKundaliUrl = uploadedUrl;
+      all[actualIdx].userKundaliName = fileName;
+      KundliCollection.write(all);
+    }
+
+    return this.sendKundliChatMessage(userId, {
+      text: `Uploaded my Kundali (${fileName}) for review.`,
+      senderName: payload.senderName,
+      pdfUrl: uploadedUrl,
+      pdfName: fileName,
+    });
   },
 
   getBalSanskarDetails() {

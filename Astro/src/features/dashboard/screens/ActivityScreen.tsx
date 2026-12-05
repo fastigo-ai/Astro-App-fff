@@ -5,9 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image as RNImage,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
@@ -17,17 +16,16 @@ import {
   Circle,
   Sparkles,
   ChevronLeft,
+  ShieldCheck,
 } from 'lucide-react-native';
 
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
-
-const LOCAL_ACTIVITY_IMAGES: Record<string, any> = {
-  '1': require('../../../assets/programs/garbh_sanskar.jpg'),
-  '2': require('../../../assets/programs/beej_sanskar.jpg'),
-  '3': require('../../../assets/programs/infant_care.jpg'),
-  '4': require('../../../assets/programs/bal_sanskar.jpg'),
-};
+import {
+  getCourseActivitiesForProgram,
+  getCourseMetaForProgram,
+  normalizeProgramKey,
+} from '../data/courseActivities';
 
 const DEFAULT_DAYS = [
   { day: 26, label: 'Mon', status: 'completed' },
@@ -37,199 +35,39 @@ const DEFAULT_DAYS = [
   { day: 30, label: 'Fri', status: 'locked' },
 ];
 
-const DEFAULT_ACTIVITIES = [
-  {
-    id: '1',
-    title: 'Vishnu Sahasranama',
-    subtitle: 'Vishnu Sahasranama',
-    scheduleText: '21 November, Saturday | 12:00 PM',
-    time: '12:00 PM',
-    type: 'Vedic Chanting',
-    duration: '15 mins',
-    completed: true,
-    color: '#831843',
-    iconName: 'PlayCircle',
-    image: require('../../../assets/programs/garbh_sanskar.jpg'),
-  },
-  {
-    id: '2',
-    title: 'Morning Yognidra',
-    subtitle: 'Gentle Pranayama & Meditation',
-    scheduleText: '22 November, Sunday | 07:30 AM',
-    time: '07:30 AM',
-    type: 'Yoga & Relaxation',
-    duration: '20 mins',
-    completed: true,
-    color: '#0284C7',
-    iconName: 'BookOpen',
-    image: require('../../../assets/programs/beej_sanskar.jpg'),
-  },
-  {
-    id: '3',
-    title: 'Garbh Samvaad',
-    subtitle: 'Loving Mother-Baby Bonding',
-    scheduleText: '23 November, Monday | 04:30 PM',
-    time: '04:30 PM',
-    type: 'Bonding Talk',
-    duration: '10 mins',
-    completed: false,
-    color: '#D97706',
-    iconName: 'CheckCircle2',
-    image: require('../../../assets/programs/infant_care.jpg'),
-  },
-  {
-    id: '4',
-    title: 'Evening Ragas',
-    subtitle: '432Hz Soothing Classical Melodies',
-    scheduleText: '24 November, Tuesday | 07:00 PM',
-    time: '07:00 PM',
-    type: 'Music Therapy',
-    duration: '30 mins',
-    completed: false,
-    color: '#7C3AED',
-    iconName: 'Music',
-    image: require('../../../assets/programs/bal_sanskar.jpg'),
-  },
-];
-
-const COURSE_ACTIVITIES: Record<string, any[]> = {
-  beej_sanskar: [
-    {
-      id: 'beej_1',
-      title: 'Beej Shuddhi Vidhi',
-      subtitle: 'Cellular Detox & Shukra/Oocyte Purity',
-      scheduleText: 'Daily Morning | 06:30 AM',
-      time: '06:30 AM',
-      type: 'Ayurvedic Detox',
-      duration: '15 mins',
-      completed: true,
-      color: '#059669',
-      iconName: 'Sparkles',
-      image: require('../../../assets/programs/beej_sanskar.jpg'),
-    },
-    {
-      id: 'beej_2',
-      title: 'Swara & Prana Yoga',
-      subtitle: 'Pelvic Circulation & Hormone Balance',
-      scheduleText: 'Daily Morning | 07:30 AM',
-      time: '07:30 AM',
-      type: 'Fertility Yoga',
-      duration: '20 mins',
-      completed: true,
-      color: '#0284C7',
-      iconName: 'BookOpen',
-      image: require('../../../assets/programs/beej_sanskar.jpg'),
-    },
-    {
-      id: 'beej_3',
-      title: 'Shatavari & Medha Diet',
-      subtitle: 'Sattvic Nourishment for Reproductive Health',
-      scheduleText: 'Daily Afternoon | 01:00 PM',
-      time: '01:00 PM',
-      type: 'Nutrition & Herbs',
-      duration: '10 mins',
-      completed: false,
-      color: '#D97706',
-      iconName: 'CheckCircle2',
-      image: require('../../../assets/programs/beej_sanskar.jpg'),
-    },
-    {
-      id: 'beej_4',
-      title: 'Couple Beej Dhyan',
-      subtitle: 'Sacred Soul Invitation Meditation',
-      scheduleText: 'Daily Evening | 07:30 PM',
-      time: '07:30 PM',
-      type: 'Couple Dhyan',
-      duration: '15 mins',
-      completed: false,
-      color: '#7C3AED',
-      iconName: 'Music',
-      image: require('../../../assets/programs/beej_sanskar.jpg'),
-    },
-  ],
-  bal_sanskar: [
-    {
-      id: 'bal_1',
-      title: 'Suvarna Prashan Drops',
-      subtitle: 'Gold Bhasma & Medhya Herbs for IQ',
-      scheduleText: 'Daily Morning | 07:00 AM',
-      time: '07:00 AM',
-      type: 'Immunity Drops',
-      duration: '5 mins',
-      completed: true,
-      color: '#D97706',
-      iconName: 'Sparkles',
-      image: require('../../../assets/programs/bal_sanskar.jpg'),
-    },
-    {
-      id: 'bal_2',
-      title: 'Shishu Abhyanga (Massage)',
-      subtitle: 'Warm Bala-Ashwagandha Oil Massage',
-      scheduleText: 'Daily Morning | 08:30 AM',
-      time: '08:30 AM',
-      type: 'Baby Massage',
-      duration: '20 mins',
-      completed: true,
-      color: '#059669',
-      iconName: 'BookOpen',
-      image: require('../../../assets/programs/bal_sanskar.jpg'),
-    },
-    {
-      id: 'bal_3',
-      title: 'Visual & Motor Stimulation',
-      subtitle: 'Sensory High-Contrast Cards & Tummy Time',
-      scheduleText: 'Daily Afternoon | 03:00 PM',
-      time: '03:00 PM',
-      type: 'Brain Stimulation',
-      duration: '15 mins',
-      completed: false,
-      color: '#0284C7',
-      iconName: 'CheckCircle2',
-      image: require('../../../assets/programs/bal_sanskar.jpg'),
-    },
-    {
-      id: 'bal_4',
-      title: 'Vedic Lullaby Therapy',
-      subtitle: '432Hz Raag Kalyani for Serene Sleep',
-      scheduleText: 'Daily Evening | 08:00 PM',
-      time: '08:00 PM',
-      type: 'Lullaby Therapy',
-      duration: '25 mins',
-      completed: false,
-      color: '#7C3AED',
-      iconName: 'Music',
-      image: require('../../../assets/programs/bal_sanskar.jpg'),
-    },
-  ],
-  garbh_sanskar: DEFAULT_ACTIVITIES,
-};
-
 export const ActivityScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  const insets = useSafeAreaInsets();
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
+  const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
+  const daysRemaining = useAuthStore((state) => state.daysRemaining);
 
-  const courseActivities =
-    COURSE_ACTIVITIES[activeProgramId] ||
-    (activeProgramId?.includes('beej') || activeProgramId?.includes('garbhdhaan') || activeProgramId?.includes('garbhadhaan')
-      ? COURSE_ACTIVITIES.beej_sanskar
-      : activeProgramId?.includes('bal') || activeProgramId?.includes('infant')
-      ? COURSE_ACTIVITIES.bal_sanskar
-      : DEFAULT_ACTIVITIES);
+  const normalizedProgId = normalizeProgramKey(activeProgramId);
+  const courseMeta = getCourseMetaForProgram(normalizedProgId);
+  const isEnrolled = isProgramSubscribed(normalizedProgId);
+  const activeSub = activeSubscriptions[normalizedProgId] || activeSubscriptions[activeProgramId];
+  const planBadgeText = isEnrolled
+    ? `${activeSub?.planName ? activeSub.planName : 'Active Plan'}${typeof daysRemaining === 'number' && daysRemaining > 0 ? ` • ${daysRemaining}d left` : ''}`
+    : 'Preview Routine';
+
+  const courseActivities = getCourseActivitiesForProgram(normalizedProgId);
 
   const [selectedDay, setSelectedDay] = useState(28);
   const [days, setDays] = useState<any[]>(DEFAULT_DAYS);
   const [activities, setActivities] = useState<any[]>(courseActivities);
   const [streak, setStreak] = useState(5);
-  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     setActivities(courseActivities);
-  }, [activeProgramId]);
+  }, [normalizedProgId]);
 
   useEffect(() => {
     const fetchJourney = async () => {
       try {
-        const response = await api.get('/api/v1/activities/daily');
+        const response = await api.get('/api/v1/activities/daily', {
+          params: { programId: normalizedProgId },
+        });
         if (response.data && response.data.success && response.data.data) {
           if (Array.isArray(response.data.data.days) && response.data.data.days.length > 0) {
             setDays(response.data.data.days);
@@ -244,14 +82,17 @@ export const ActivityScreen = () => {
             const backendActs = response.data.data.activities.map((a: any, idx: number) => ({
               id: a.id || `act_${idx + 1}`,
               title: a.title || 'Daily Activity',
-              type: a.type || 'Wellness',
-              duration: a.duration || '15 mins',
+              time: a.time || '10:00 AM',
+              duration: a.duration || '15m',
               completed: Boolean(a.completed),
-              color: a.color || '#10B981',
-              iconName: a.iconName || 'Sparkles',
+              icon: a.icon || '✨',
+              color: a.color || courseMeta.color,
+              bgColor: a.bgColor || courseMeta.bgLight,
             }));
-            // Keep course-specific activities and append/merge any admin-added custom activities
-            const customExtras = backendActs.filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'));
+            const customExtras = backendActs.filter(
+              (a: any) =>
+                String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_')
+            );
             if (customExtras.length > 0) {
               setActivities((prev) => {
                 const existingIds = new Set(prev.map((p) => p.id));
@@ -265,7 +106,7 @@ export const ActivityScreen = () => {
       }
     };
     fetchJourney();
-  }, [activeProgramId]);
+  }, [normalizedProgId]);
 
   const currentDayInfo = (days || []).find((d) => d && d.day === selectedDay);
   const isLocked = currentDayInfo?.status === 'locked';
@@ -274,77 +115,90 @@ export const ActivityScreen = () => {
   const totalCount = (activities || []).length;
   const progressPercent = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
+  const handleToggleComplete = (activityId: string) => {
+    setActivities((prev) =>
+      prev.map((a) => (a.id === activityId ? { ...a, completed: !a.completed } : a))
+    );
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-        {/* Spiritual Header with Motif & Sacred Quote */}
-        <View style={styles.spiritualHeader}>
-          <SafeAreaView edges={['top']}>
-            <View style={styles.topNavRow}>
-              <TouchableOpacity
-                style={styles.backBtn}
-                onPress={() => {
-                  if (navigation.canGoBack()) {
-                    navigation.goBack();
-                  }
-                }}
-                activeOpacity={0.7}
+        {/* Compact Course-Aware Header */}
+        <View
+          style={[
+            styles.spiritualHeader,
+            {
+              paddingTop: Math.max(insets.top, 12) + 4,
+              backgroundColor: courseMeta.bgLight,
+              borderBottomColor: courseMeta.borderLight,
+            },
+          ]}
+        >
+          <View style={styles.topNavRow}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => {
+                if (navigation.canGoBack()) {
+                  navigation.goBack();
+                }
+              }}
+              activeOpacity={0.7}
+            >
+              <ChevronLeft size={20} color={courseMeta.color} />
+              <Text style={[styles.backBtnText, { color: courseMeta.color }]}>Back</Text>
+            </TouchableOpacity>
+
+            <View style={styles.streakBadge}>
+              <Sparkles size={13} color="#B45309" />
+              <Text style={styles.streakBadgeText}>{streak} Day Streak!</Text>
+            </View>
+          </View>
+
+          <View style={styles.headerCenterBlock}>
+            <Text style={[styles.routineOverline, { color: courseMeta.color }]}>
+              {courseMeta.label.toUpperCase()} ROUTINE
+            </Text>
+            <Text style={styles.headerMainTitle}>Daily Vedic Calendar</Text>
+            <View
+              style={[
+                styles.planStatusBadge,
+                { borderColor: courseMeta.borderLight, backgroundColor: '#FFFFFF' },
+              ]}
+            >
+              <ShieldCheck size={13} color={isEnrolled ? '#059669' : courseMeta.color} />
+              <Text
+                style={[
+                  styles.planStatusText,
+                  { color: isEnrolled ? '#065F46' : courseMeta.color },
+                ]}
               >
-                <ChevronLeft size={22} color="#0F766E" />
-                <Text style={styles.backBtnText}>Back</Text>
-              </TouchableOpacity>
-
-              <View style={styles.streakBadge}>
-                <Sparkles size={14} color="#D97706" />
-                <Text style={styles.streakBadgeText}>{streak} Day Streak!</Text>
-              </View>
-            </View>
-
-            {/* Sacred Motif / Emblem */}
-            <View style={styles.sacredEmblemWrapper}>
-              <View style={styles.sacredEmblemCircle}>
-                <Sparkles size={34} color="#0D9488" />
-              </View>
-            </View>
-
-            {/* Ornate Ribbon Badge */}
-            <View style={styles.ribbonWrapper}>
-              <View style={styles.ribbonBanner}>
-                <Text style={styles.ribbonSmallText}>
-                  {activeProgramId?.includes('beej')
-                    ? 'Beej Sanskar Routine'
-                    : activeProgramId?.includes('bal')
-                    ? 'Bal Sanskar Routine'
-                    : activeProgramId?.includes('garbhdhaan')
-                    ? 'Garbhadhaan Routine'
-                    : 'Garbh Sanskar Routine'}
-                </Text>
-                <Text style={styles.ribbonMonthText}>Daily Vedic Calendar</Text>
-              </View>
-            </View>
-
-            {/* Sincere Request Card */}
-            <View style={styles.sincereCard}>
-              <Text style={styles.sincereText}>
-                People are experiencing miraculous results of &apos;Krishna Coming Garbh Sanskar Process&apos;. Therefore, we request you to follow this activity calendar religiously with sincere and positive state of mind.
+                {planBadgeText}
               </Text>
             </View>
-          </SafeAreaView>
+          </View>
         </View>
 
         {/* Content Container */}
         <View style={styles.contentContainer}>
-          {/* Today's Progress Card */}
+          {/* Shifted Up: Today's Progress Card */}
           <View style={styles.floatingProgressCard}>
             <View style={styles.progressHeader}>
               <Text style={styles.progressTitle}>Today&apos;s Progress</Text>
-              <Text style={styles.progressPercent}>{Math.round(progressPercent)}%</Text>
+              <Text style={[styles.progressPercent, { color: courseMeta.color }]}>
+                {Math.round(progressPercent)}%
+              </Text>
             </View>
             <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+              <View
+                style={[
+                  styles.progressBarFill,
+                  { width: `${progressPercent}%`, backgroundColor: courseMeta.color },
+                ]}
+              />
             </View>
             <Text style={styles.progressSubtext}>
-              {completedCount} of {totalCount} activities completed
+              {completedCount} of {totalCount} scheduled activities completed
             </Text>
           </View>
 
@@ -366,14 +220,14 @@ export const ActivityScreen = () => {
                 let borderColor = '#E2E8F0';
 
                 if (isSelected) {
-                  bgColor = '#1E1B4B';
+                  bgColor = '#0F172A';
                   textColor = '#FFFFFF';
-                  borderColor = '#1E1B4B';
+                  borderColor = '#0F172A';
                 } else if (isToday) {
-                  borderColor = '#EC4899';
-                  textColor = '#1F2937';
+                  borderColor = courseMeta.color;
+                  textColor = '#0F172A';
                 } else if (isItemLocked) {
-                  bgColor = '#F9FAFB';
+                  bgColor = '#F8FAFC';
                 }
 
                 return (
@@ -386,7 +240,7 @@ export const ActivityScreen = () => {
                     <Text
                       style={[
                         styles.dayLabel,
-                        { color: isSelected ? '#E2E8F0' : '#9CA3AF' },
+                        { color: isSelected ? '#CBD5E1' : '#94A3B8' },
                       ]}
                     >
                       {item.label}
@@ -396,10 +250,10 @@ export const ActivityScreen = () => {
                     </Text>
 
                     <View style={styles.statusIconContainer}>
-                      {isCompleted && <CheckCircle2 size={16} color="#10B981" />}
-                      {isItemLocked && <Lock size={14} color="#D1D5DB" />}
+                      {isCompleted && <CheckCircle2 size={15} color="#10B981" />}
+                      {isItemLocked && <Lock size={13} color="#CBD5E1" />}
                       {isToday && !isCompleted && (
-                        <Circle size={14} color={isSelected ? '#FFFFFF' : '#EC4899'} />
+                        <Circle size={13} color={isSelected ? '#FFFFFF' : courseMeta.color} />
                       )}
                     </View>
                   </TouchableOpacity>
@@ -408,7 +262,7 @@ export const ActivityScreen = () => {
             </ScrollView>
           </View>
 
-          {/* Activities List or Locked Message */}
+          {/* Activities Compact Grid (2-3 per row with round circle icons) */}
           {isLocked ? (
             <View style={styles.lockedContainer}>
               <View style={styles.lockedIconCircle}>
@@ -421,69 +275,67 @@ export const ActivityScreen = () => {
             </View>
           ) : (
             <View style={styles.activitiesSection}>
-              {activities.map((activity) => {
-                const activityImage =
-                  activity.image ||
-                  LOCAL_ACTIVITY_IMAGES[activity.id] ||
-                  LOCAL_ACTIVITY_IMAGES['1'];
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeading}>Scheduled Activities</Text>
+                <Text style={styles.sectionHint}>Tap icon to open • Check to complete</Text>
+              </View>
 
-                return (
-                  <View key={activity.id} style={styles.activityCardWrapper}>
-                    {/* Top Scheduled Date Badge Pill overlapping the card border */}
-                    <View style={styles.dateBadgePillWrapper}>
-                      <View style={styles.dateBadgePill}>
-                        <Text style={styles.dateBadgePillText}>
-                          {activity.scheduleText || `Day ${selectedDay} • ${activity.time || '10:00 AM'}`}
-                        </Text>
+              <View style={styles.activitiesGrid}>
+                {activities.map((activity) => (
+                  <TouchableOpacity
+                    key={activity.id}
+                    style={styles.circleActivityItem}
+                    activeOpacity={0.82}
+                    onPress={() => navigation.navigate('ActivityDetail', { id: activity.id })}
+                  >
+                    {/* Pure Round Circle Icon (no outer box) */}
+                    <View style={styles.circleWrapper}>
+                      <View
+                        style={[
+                          styles.roundIconCircle,
+                          {
+                            backgroundColor: activity.completed
+                              ? '#ECFDF5'
+                              : activity.bgColor || courseMeta.bgLight,
+                            borderColor: activity.completed
+                              ? '#10B981'
+                              : courseMeta.borderLight,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.roundIconEmoji}>{activity.icon || '✨'}</Text>
                       </View>
+
+                      {/* Quick Complete Check Badge on Circle Rim */}
+                      <TouchableOpacity
+                        style={styles.gridCheckBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => handleToggleComplete(activity.id)}
+                      >
+                        {activity.completed ? (
+                          <CheckCircle2 size={18} color="#059669" fill="#FFFFFF" />
+                        ) : (
+                          <Circle size={18} color="#94A3B8" fill="#FFFFFF" />
+                        )}
+                      </TouchableOpacity>
                     </View>
 
-                    {/* Main Card */}
-                    <TouchableOpacity
-                      style={styles.activityCard}
-                      activeOpacity={0.88}
-                      onPress={() => navigation.navigate('ActivityDetail', { id: activity.id })}
-                    >
-                      {/* Activity Title */}
-                      <Text style={styles.activityCardTitle}>{activity.title}</Text>
+                    {/* Activity Name */}
+                    <Text style={styles.compactTitle} numberOfLines={2}>
+                      {activity.title}
+                    </Text>
 
-                      {/* Photo Banner */}
-                      <View style={styles.imageContainer}>
-                        <RNImage
-                          source={activityImage}
-                          style={styles.activityBannerImage}
-                          resizeMode="cover"
-                        />
-                        {activity.completed && (
-                          <View style={styles.completedTag}>
-                            <CheckCircle2 size={12} color="#FFFFFF" />
-                            <Text style={styles.completedTagText}>Completed</Text>
-                          </View>
-                        )}
-                      </View>
-
-                      {/* Little bit of text with activity name / subtitle */}
-                      <View style={styles.activityCardFooter}>
-                        <Text style={styles.activityNameText} numberOfLines={1}>
-                          {activity.subtitle || activity.title}
-                        </Text>
-                        <View style={styles.activityMetaRow}>
-                          <Text style={styles.activityMetaText}>
-                            {activity.type} • {activity.duration}
-                          </Text>
-                          <Text style={styles.activityActionPrompt}>
-                            Tap for details →
-                          </Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
+                    {/* Time & Duration */}
+                    <Text style={styles.compactMeta} numberOfLines={1}>
+                      {activity.time || '10:00 AM'} • {activity.duration || '15m'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
               {/* Mark Day Complete Button */}
               <TouchableOpacity
-                style={styles.completeDayButton}
+                style={[styles.completeDayButton, { backgroundColor: courseMeta.color }]}
                 activeOpacity={0.85}
                 onPress={async () => {
                   try {
@@ -514,31 +366,27 @@ export const ActivityScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FAF9F6',
   },
   spiritualHeader: {
-    backgroundColor: '#CCFBF1',
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
   },
   topNavRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
     marginBottom: 8,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   backBtnText: {
-    fontSize: 16,
-    color: '#0F766E',
+    fontSize: 15,
     fontWeight: '700',
     marginLeft: 2,
   },
@@ -546,8 +394,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#FDE68A',
@@ -555,324 +403,235 @@ const styles = StyleSheet.create({
   streakBadgeText: {
     color: '#B45309',
     fontWeight: '800',
-    fontSize: 12,
-    marginLeft: 6,
+    fontSize: 11.5,
+    marginLeft: 5,
   },
-  sacredEmblemWrapper: {
-    alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  sacredEmblemCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#FFFFFF',
+  headerCenterBlock: {
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F766E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingBottom: 2,
   },
-  ribbonWrapper: {
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  ribbonBanner: {
-    backgroundColor: '#831843',
-    paddingVertical: 10,
-    paddingHorizontal: 32,
-    borderRadius: 18,
-    alignItems: 'center',
-    shadowColor: '#831843',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  ribbonSmallText: {
-    color: '#FDE68A',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  ribbonMonthText: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 2,
-    letterSpacing: 0.5,
-  },
-  sincereCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-    shadowColor: '#0F766E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  sincereText: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: '#1F2937',
-    fontWeight: '600',
+  routineOverline: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.7,
     textAlign: 'center',
+  },
+  headerMainTitle: {
+    fontSize: 21,
+    fontWeight: '900',
+    color: '#0F172A',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  planStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 8,
+  },
+  planStatusText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   contentContainer: {
     flex: 1,
-    paddingTop: 16,
+    paddingTop: 14,
   },
   floatingProgressCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 20,
-    padding: 18,
-    borderRadius: 20,
+    marginHorizontal: 16,
+    padding: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 20,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+    marginBottom: 14,
   },
   progressHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   progressTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#1E293B',
+    color: '#0F172A',
   },
   progressPercent: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
-    color: '#BE185D',
   },
   progressBarBg: {
-    height: 8,
+    height: 7,
     backgroundColor: '#F1F5F9',
     borderRadius: 4,
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#BE185D',
     borderRadius: 4,
   },
   progressSubtext: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
   },
   daySelectorContainer: {
-    marginBottom: 24,
+    marginBottom: 16,
   },
   dayScrollContent: {
-    paddingHorizontal: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    gap: 10,
   },
   dayBox: {
-    width: 66,
-    height: 84,
-    borderRadius: 20,
+    width: 62,
+    height: 74,
+    borderRadius: 16,
     borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 4,
-    elevation: 1,
   },
   dayLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   dayNumber: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '900',
   },
   statusIconContainer: {
-    marginTop: 4,
+    marginTop: 3,
   },
   lockedContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 50,
-    marginHorizontal: 20,
+    paddingVertical: 40,
+    marginHorizontal: 16,
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     borderStyle: 'dashed',
   },
   lockedIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   lockedTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: '#334155',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   lockedSubtitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     color: '#94A3B8',
     textAlign: 'center',
     paddingHorizontal: 24,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   activitiesSection: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
-  activityCardWrapper: {
-    marginBottom: 30,
-    position: 'relative',
-    paddingTop: 14,
-  },
-  dateBadgePillWrapper: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  dateBadgePill: {
-    backgroundColor: '#475569',
-    paddingHorizontal: 18,
-    paddingVertical: 6,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  dateBadgePillText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  activityCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#94A3B8',
-    padding: 16,
-    paddingTop: 22,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  activityCardTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#7C2D12',
-    textAlign: 'center',
-    marginBottom: 12,
-    letterSpacing: 0.2,
-  },
-  imageContainer: {
-    width: '100%',
-    height: 180,
-    borderRadius: 14,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#F1F5F9',
-  },
-  activityBannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  completedTag: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: '#10B981',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  completedTagText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  activityCardFooter: {
-    marginTop: 12,
-  },
-  activityNameText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  activityMetaRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    marginBottom: 12,
   },
-  activityMetaText: {
-    fontSize: 12.5,
+  sectionHeading: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  sectionHint: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  activitiesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+    rowGap: 18,
+    marginBottom: 20,
+  },
+  circleActivityItem: {
+    width: '33.33%',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  circleWrapper: {
+    position: 'relative',
+    marginBottom: 8,
+  },
+  gridCheckBtn: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    zIndex: 2,
+    borderRadius: 10,
+  },
+  roundIconCircle: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  roundIconEmoji: {
+    fontSize: 26,
+  },
+  compactTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'center',
+    lineHeight: 16,
+  },
+  compactMeta: {
+    fontSize: 10,
     fontWeight: '600',
     color: '#64748B',
-  },
-  activityActionPrompt: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#BE185D',
+    marginTop: 2,
+    textAlign: 'center',
   },
   completeDayButton: {
     flexDirection: 'row',
-    backgroundColor: '#1E1B4B',
-    paddingVertical: 16,
-    borderRadius: 18,
+    paddingVertical: 15,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
     marginBottom: 16,
-    shadowColor: '#1E1B4B',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 3,
   },
   completeDayButtonText: {
     color: '#FFFFFF',

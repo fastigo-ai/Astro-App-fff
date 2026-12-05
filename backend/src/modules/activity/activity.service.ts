@@ -142,23 +142,31 @@ export const activityService = {
     return DailyActivitiesCollection.upsert({ month: m, day: d }, record);
   },
 
-  getCareNotes(month: number, day: number): IDailyCareNoteRecord {
+  getCareNotes(month: number, day: number, programId = 'garbh_sanskar'): IDailyCareNoteRecord {
     const m = Number(month) || 4;
     const d = Number(day) || 1;
+    const prog = programId || 'garbh_sanskar';
     const all = DailyCareNotesCollection.read();
-    const found = all.find((item) => Number(item.month) === m && Number(item.day) === d);
+    const found =
+      all.find((item) => Number(item.month) === m && Number(item.day) === d && (item.programId || 'garbh_sanskar') === prog) ||
+      all.find((item) => Number(item.month) === m && Number(item.day) === d);
 
     if (found) return found;
 
     return {
-      id: `care_m${m}_d${d}`,
+      id: `care_${prog}_m${m}_d${d}`,
+      programId: prog,
       month: m,
       day: d,
+      status: 'published',
       dos: '• Sleep in left-lateral position for optimal uterine circulation.\n• Stay well hydrated with lukewarm water.\n• Listen to calming classical music.',
       donts: '• Avoid heavy lifting.\n• Avoid spicy and oily deep-fried foods.\n• Avoid stressful media and late nights.',
       fatherDuties: '• Read the daily Garbh Samvad aloud to baby at night.\n• Offer gentle foot massage to relieve fatigue.\n• Ensure plenty of rest and cheerful companionship.',
       medicalAdvice: '• Track daily baby movements.\n• Maintain balanced diet rich in leafy greens and protein.',
       hydrationLiters: 2.8,
+      affirmation: 'My body is calm, strong, and creating a joyful, healthy sanctuary for my baby.',
+      superfoodTip: '5 soaked almonds + 1 tsp A2 cow ghee in lukewarm saffron milk.',
+      warningSigns: '• Sudden severe swelling in face/hands, persistent headache, or noticeably reduced baby movements.',
       updatedAt: new Date().toISOString(),
     };
   },
@@ -166,21 +174,28 @@ export const activityService = {
   async saveCareNotes(body: Partial<IDailyCareNoteRecord> & { month: number; day: number }) {
     const m = Number(body.month);
     const d = Number(body.day);
-    const id = `care_m${m}_d${d}`;
+    const prog = body.programId || 'garbh_sanskar';
+    const id = `care_${prog}_m${m}_d${d}`;
 
     const record: IDailyCareNoteRecord = {
       id,
+      programId: prog,
       month: m,
       day: d,
+      scheduledDate: body.scheduledDate || undefined,
+      status: body.status === 'scheduled' ? 'scheduled' : 'published',
       dos: body.dos || '',
       donts: body.donts || '',
       fatherDuties: body.fatherDuties || '',
       medicalAdvice: body.medicalAdvice || '',
       hydrationLiters: Number(body.hydrationLiters) || 2.5,
+      affirmation: body.affirmation || '',
+      superfoodTip: body.superfoodTip || '',
+      warningSigns: body.warningSigns || '',
       updatedAt: new Date().toISOString(),
     };
 
-    return DailyCareNotesCollection.upsert({ month: m, day: d }, record);
+    return DailyCareNotesCollection.upsert({ month: m, day: d, programId: prog } as any, record);
   },
 };
 

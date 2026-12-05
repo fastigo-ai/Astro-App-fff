@@ -16,6 +16,45 @@ const { width } = Dimensions.get('window');
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ProfileSetup'>;
 
+const INDIA_STATE_CODES: Record<string, string> = {
+  'Andhra Pradesh': 'AP',
+  'Arunachal Pradesh': 'AR',
+  'Assam': 'AS',
+  'Bihar': 'BR',
+  'Chhattisgarh': 'CT',
+  'Goa': 'GA',
+  'Gujarat': 'GJ',
+  'Haryana': 'HR',
+  'Himachal Pradesh': 'HP',
+  'Jharkhand': 'JH',
+  'Karnataka': 'KA',
+  'Kerala': 'KL',
+  'Madhya Pradesh': 'MP',
+  'Maharashtra': 'MH',
+  'Manipur': 'MN',
+  'Meghalaya': 'ML',
+  'Mizoram': 'MZ',
+  'Nagaland': 'NL',
+  'Odisha': 'OR',
+  'Punjab': 'PB',
+  'Rajasthan': 'RJ',
+  'Sikkim': 'SK',
+  'Tamil Nadu': 'TN',
+  'Telangana': 'TG',
+  'Tripura': 'TR',
+  'Uttar Pradesh': 'UP',
+  'Uttarakhand': 'UT',
+  'West Bengal': 'WB',
+  'Andaman and Nicobar Islands': 'AN',
+  'Chandigarh': 'CH',
+  'Dadra and Nagar Haveli and Daman and Diu': 'DH',
+  'Delhi': 'DL',
+  'Jammu and Kashmir': 'JK',
+  'Ladakh': 'LA',
+  'Lakshadweep': 'LD',
+  'Puducherry': 'PY',
+};
+
 export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
   const [name, setName] = useState('');
@@ -25,8 +64,9 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
   const [selectedState, setSelectedState] = useState('');
   const [city, setCity] = useState('');
   const [statesList, setStatesList] = useState<string[]>(STATES_LIST);
-  const [stateCodeMap, setStateCodeMap] = useState<Record<string, string>>({});
+  const [stateCodeMap, setStateCodeMap] = useState<Record<string, string>>(INDIA_STATE_CODES);
   const [citiesList, setCitiesList] = useState<string[]>([]);
+  const [loadingCities, setLoadingCities] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const setHasProfile = useAuthStore(state => state.setHasProfile);
@@ -58,19 +98,25 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
     const fallbackCities = INDIA_STATES_CITIES[val] || [];
     setCitiesList(fallbackCities);
 
-    const stateCode = stateCodeMap[val];
+    const stateCode = stateCodeMap[val] || INDIA_STATE_CODES[val];
     if (stateCode) {
+      setLoadingCities(true);
       try {
         const res = await api.get(`/api/v1/locations/cities/${stateCode}`);
         const items = Array.isArray(res?.data) ? res.data : res?.data?.data;
         if (Array.isArray(items) && items.length > 0) {
-          const cityNames = items.map((c: any) => c.name || c).filter(Boolean);
-          if (cityNames.length > 0) {
-            setCitiesList(cityNames);
+          const apiCityNames = items.map((c: any) => c.name || c).filter(Boolean);
+          const merged = Array.from(new Set([...apiCityNames, ...fallbackCities])).sort((a, b) =>
+            a.localeCompare(b)
+          );
+          if (merged.length > 0) {
+            setCitiesList(merged);
           }
         }
       } catch (e) {
         // keep fallbackCities
+      } finally {
+        setLoadingCities(false);
       }
     }
   };
@@ -255,6 +301,8 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
                 onSelect={setCity}
                 placeholder={selectedState ? t('profileSetup.cityPlaceholder') : t('profileSetup.selectStateFirst')}
                 disabled={!selectedState}
+                allowCustomInput={true}
+                isLoading={loadingCities}
               />
             </View>
 

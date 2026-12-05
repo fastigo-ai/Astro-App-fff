@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,10 @@ import { AppStackParamList } from '~/app/navigation/types';
 import { Calendar, CheckCircle2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '~/store/useAuthStore';
+import {
+  getCourseActivitiesForProgram,
+  getCourseMetaForProgram,
+} from '../data/courseActivities';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
 const { width } = Dimensions.get('window');
@@ -24,141 +28,18 @@ export const KrishnaDailyVedicActivities = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
-  const [completedList] = useState<string[]>(['act_1', 'beej_1', 'bal_1', 'gd_1']);
 
-  // Dynamic Course Activities Catalog with photo and single activity title
-  const ACTIVITIES_MAP: Record<string, Array<{ id: string; detailId?: string; title: string; image: any }>> = {
-    beej_sanskar: [
-      {
-        id: 'beej_1',
-        detailId: 'beej_1',
-        title: isHindi ? 'बीज शुद्धि विधि' : 'Beej Shuddhi Vidhi',
-        image: require('../../../assets/programs/beej_sanskar.jpg'),
-      },
-      {
-        id: 'beej_2',
-        detailId: 'beej_2',
-        title: isHindi ? 'स्वर एवं प्राण योग' : 'Swara & Prana Yoga',
-        image: require('../../../assets/programs/beej_sanskar.jpg'),
-      },
-      {
-        id: 'beej_3',
-        detailId: 'beej_3',
-        title: isHindi ? 'शतावरी एवं मेधा आहार' : 'Shatavari & Medha Diet',
-        image: require('../../../assets/programs/beej_sanskar.jpg'),
-      },
-      {
-        id: 'beej_4',
-        detailId: 'beej_4',
-        title: isHindi ? 'दम्पति बीज ध्यान' : 'Couple Beej Dhyan',
-        image: require('../../../assets/programs/beej_sanskar.jpg'),
-      },
-    ],
-    bal_sanskar: [
-      {
-        id: 'bal_1',
-        detailId: 'bal_1',
-        title: isHindi ? 'सुवर्ण प्राशन' : 'Suvarna Prashan Drops',
-        image: require('../../../assets/programs/bal_sanskar.jpg'),
-      },
-      {
-        id: 'bal_2',
-        detailId: 'bal_2',
-        title: isHindi ? 'शिशु अभ्यंग (मालिश)' : 'Shishu Abhyanga (Massage)',
-        image: require('../../../assets/programs/bal_sanskar.jpg'),
-      },
-      {
-        id: 'bal_3',
-        detailId: 'bal_3',
-        title: isHindi ? 'इंद्रिय व मेधा विकास' : 'Visual & Motor Stimulation',
-        image: require('../../../assets/programs/bal_sanskar.jpg'),
-      },
-      {
-        id: 'bal_4',
-        detailId: 'bal_4',
-        title: isHindi ? 'वैदिक लोरी' : 'Vedic Lullaby Therapy',
-        image: require('../../../assets/programs/bal_sanskar.jpg'),
-      },
-    ],
-    garbhdhaan_sanskar: [
-      {
-        id: 'gd_1',
-        detailId: 'gd_1',
-        title: isHindi ? 'ऋतु काल एवं मुहूर्त' : 'Auspicious Muhurat & Timing',
-        image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
-      },
-      {
-        id: 'gd_2',
-        detailId: 'gd_2',
-        title: isHindi ? 'दम्पति प्राणायाम व आसन' : 'Couple Mindful Asanas',
-        image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
-      },
-      {
-        id: 'gd_3',
-        detailId: 'gd_3',
-        title: isHindi ? 'संतान गोपाल स्तोत्र' : 'Santan Gopal Stotra',
-        image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
-      },
-    ],
-    garbh_sanskar: [
-      {
-        id: 'act_1',
-        detailId: '1',
-        title: isHindi ? 'प्रातः स्मरण एवं श्लोक' : 'Pratah Smaran & Shloka',
-        image: require('../../../assets/programs/garbh_sanskar.jpg'),
-      },
-      {
-        id: 'act_2',
-        detailId: '3',
-        title: isHindi ? 'गर्भ संवाद' : 'Garbh Samvad',
-        image: require('../../../assets/programs/infant_care.jpg'),
-      },
-      {
-        id: 'act_3',
-        detailId: '4',
-        title: isHindi ? 'राग यमन संगीत' : 'Raag Yaman Music',
-        image: require('../../../assets/programs/bal_sanskar.jpg'),
-      },
-    ],
+  const courseMeta = getCourseMetaForProgram(activeProgramId);
+  const featureActivities = getCourseActivitiesForProgram(activeProgramId).map((act) => ({
+    ...act,
+    detailId: act.id,
+    displayTitle: isHindi && act.titleHi ? act.titleHi : act.title,
+  }));
+
+  const headerInfo = {
+    badge: isHindi ? courseMeta.sectionBadgeHi : courseMeta.sectionBadgeEn,
+    title: isHindi ? courseMeta.sectionTitleHi : courseMeta.sectionTitleEn,
   };
-
-  const featureActivities =
-    ACTIVITIES_MAP[activeProgramId] ||
-    (activeProgramId?.includes('beej')
-      ? ACTIVITIES_MAP.beej_sanskar
-      : activeProgramId?.includes('bal')
-      ? ACTIVITIES_MAP.bal_sanskar
-      : activeProgramId?.includes('garbhdhaan') || activeProgramId?.includes('garbhadhaan')
-      ? ACTIVITIES_MAP.garbhdhaan_sanskar
-      : ACTIVITIES_MAP.garbh_sanskar);
-
-  const getHeaderInfo = () => {
-    switch (activeProgramId) {
-      case 'beej_sanskar':
-        return {
-          badge: isHindi ? 'दैनिक बीज शुद्धि दिनचर्या' : 'TODAY’S DETOX ROUTINE',
-          title: isHindi ? 'दैनिक बीज संस्कार क्रियाएं' : 'Daily Sanskar Activities',
-        };
-      case 'bal_sanskar':
-        return {
-          badge: isHindi ? 'दैनिक शिशु संस्कार दिनचर्या' : 'TODAY’S INFANT SANSKAR',
-          title: isHindi ? 'दैनिक बाल संस्कार क्रियाएं' : 'Daily Sanskar Activities',
-        };
-      case 'garbhdhaan_sanskar':
-      case 'garbhadhaan':
-        return {
-          badge: isHindi ? 'दैनिक गर्भाधान साधना' : 'TODAY’S CONCEPTION ROUTINE',
-          title: isHindi ? 'दैनिक गर्भाधान क्रियाएं' : 'Daily Sanskar Activities',
-        };
-      default:
-        return {
-          badge: isHindi ? 'दैनिक संस्कार दिनचर्या' : 'TODAY’S VEDIC ROUTINE',
-          title: isHindi ? 'दैनिक गर्भ संस्कार क्रियाएं' : 'Daily Sanskar Activities',
-        };
-    }
-  };
-
-  const headerInfo = getHeaderInfo();
 
   const navigateToActivitiesScreen = () => {
     try {
@@ -215,7 +96,7 @@ export const KrishnaDailyVedicActivities = () => {
         decelerationRate="fast"
       >
         {featureActivities.map((act) => {
-          const isDone = completedList.includes(act.id);
+          const isDone = act.completed;
 
           return (
             <TouchableOpacity
@@ -241,7 +122,7 @@ export const KrishnaDailyVedicActivities = () => {
               {/* Single text of the activity name */}
               <View style={styles.titleContainer}>
                 <Text style={styles.activityTitleText} numberOfLines={2}>
-                  {act.title}
+                  {act.displayTitle}
                 </Text>
               </View>
             </TouchableOpacity>

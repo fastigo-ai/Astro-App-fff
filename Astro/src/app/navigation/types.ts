@@ -47,7 +47,12 @@ export type AppStackParamList = {
   MoodTherapy: undefined;
   GarbhSamvad: undefined;
   Kundli: undefined;
+  Astrology: undefined;
+  AstrologyChat: undefined;
   BalSanskar: undefined;
+  PostNatal: undefined;
+  Prodigy: undefined;
+  Parenting: { section?: 'all' | 'discipline_tracker' | 'progress_tracker' | 'expert_qa'; courseId?: string } | undefined;
   LiveSessions: undefined;
   ReferEarn: undefined;
   MedicalProfile: undefined;

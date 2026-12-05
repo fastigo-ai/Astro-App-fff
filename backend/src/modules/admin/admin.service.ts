@@ -130,15 +130,17 @@ export const adminService = {
     amount?: number;
   }) {
     const durationMonths = Number(params.durationMonths ?? 6);
+    const durationDays = durationMonths * 30;
+    const canonicalPhone = normalizePhoneNumber(params.phone) || params.phone.trim();
     const programs = adminRepository.getAllPrograms();
     const program = programs.find((p) => p.id === params.programId);
 
     const now = new Date();
-    const expires = new Date(now.getTime() + durationMonths * 30 * 24 * 60 * 60 * 1000);
+    const expires = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     const subRecord = await adminRepository.insertSubscription({
       userId: `usr_admin_${Date.now()}`,
-      phone: params.phone,
+      phone: canonicalPhone,
       programId: params.programId,
       planId: `${params.programId}-admin-grant`,
       tier: 'full',
@@ -146,6 +148,7 @@ export const adminService = {
       amount: Number(params.amount) || 0,
       currency: 'INR',
       durationMonths,
+      durationDays,
       status: 'active',
       unlockedModules: program?.unlockedModules || [
         'kicks',
@@ -161,7 +164,7 @@ export const adminService = {
       grantedByAdmin: true,
     });
 
-    await adminRepository.upsertUserJourney(params.phone, {
+    await adminRepository.upsertUserJourney(canonicalPhone, {
       subscription_status: 'active',
       subscription_tier: 'full',
       last_subscribed_program: params.programId,
@@ -171,16 +174,18 @@ export const adminService = {
   },
 
   async revokeUserSubscription(phone: string) {
+    const targetNorm = normalizePhoneNumber(phone);
     const allSubs = adminRepository.getAllSubscriptions();
     let updatedCount = 0;
     allSubs.forEach((s) => {
-      if (s.phone === phone && s.status === 'active') {
+      const sNorm = normalizePhoneNumber(s.phone);
+      if ((s.phone === phone || (targetNorm && sNorm === targetNorm)) && s.status === 'active') {
         s.status = 'expired';
         updatedCount++;
       }
     });
     adminRepository.replaceAllSubscriptions(allSubs);
-    await adminRepository.upsertUserJourney(phone, { subscription_status: 'expired' });
+    await adminRepository.upsertUserJourney(targetNorm || phone, { subscription_status: 'expired' });
     return updatedCount;
   },
 

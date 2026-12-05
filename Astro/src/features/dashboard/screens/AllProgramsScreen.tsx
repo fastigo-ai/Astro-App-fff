@@ -9,82 +9,82 @@ const COURSES = [
   {
     id: 'beej_sanskar',
     title: 'Beej Sanskar',
-    subtitle: 'Fertility & Conception',
-    description: 'A comprehensive 90-day program with Ayurveda, Yoga, and holistic support to overcome fertility issues naturally.',
-    badge: 'PROGRAM',
-    price: '₹25,000',
-    color: '#EC4899', 
-    image: require('../../../assets/programs/beej_sanskar.jpg'), 
+    subtitle: 'Before Conception • 150 Days',
+    description: 'Preparation programme for couples planning conception: Ayurvedic, Diet, Yoga & Astrologer consults + 10 daily categories.',
+    badge: '150 DAYS',
+    price: '₹31,000',
+    color: '#EC4899',
+    image: require('../../../assets/programs/beej_sanskar.jpg'),
   },
   {
     id: 'garbhdhaan_sanskar',
-    title: 'Garbhdhaan Sanskar',
-    subtitle: 'Pre-Pregnancy Planning',
-    description: 'Auspicious planning with Muhurat Aadharit Tithiya, diet plans, and expert gynecologist guidance.',
-    badge: 'PROGRAM',
+    title: 'Garbhadhan',
+    subtitle: 'Conception • 90 Days',
+    description: 'Auspicious Muhurat dates, Garbhadhan ceremony, live Sankalp, Gynaecologist session & Sahayata Sakhi support.',
+    badge: '90 DAYS',
     price: '₹11,000',
-    color: '#3B82F6', 
-    image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'), 
+    color: '#3B82F6',
+    image: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
   },
   {
     id: 'garbh_sanskar',
     title: 'Garbh Sanskar',
-    subtitle: 'Positive Pregnancy',
-    description: 'Diamond, Gold, and Silver tiers featuring daily prayers, music therapy, and month-by-month doctor support.',
+    subtitle: 'Pregnancy • 9 Months (Elite)',
+    description: 'Plan A Garbhdivyam (Elite ₹25,000), Garbhprabha (Premium) & Garbhankur (Essential) with Vedic rituals & weekly expert classes.',
     badge: 'POPULAR',
-    price: 'From ₹5,000',
-    color: '#65A30D', 
-    image: require('../../../assets/programs/garbh_sanskar.jpg'), 
+    price: '₹25,000 (Elite)',
+    color: '#65A30D',
+    image: require('../../../assets/programs/garbh_sanskar.jpg'),
   },
   {
-    id: 'bal_sanskar',
-    title: 'Bal Sanskar',
-    subtitle: 'Newborn Nurturing',
-    description: 'Traditional ceremonies including Namkaran, Nishkraman, and Annaprashan for your baby’s holistic start.',
-    badge: 'CEREMONY',
-    price: '₹6,000',
-    color: '#06B6D4', 
-    image: require('../../../assets/programs/bal_sanskar.jpg'), 
-  },
-  {
-    id: 'infant_care',
-    title: 'Infant Care',
-    subtitle: 'Parenting Support',
-    description: 'Complete post-delivery care with a personal parenting coach, lactation experts, and custom diet plans.',
-    badge: 'COACHING',
-    price: '₹5,000',
-    color: '#F59E0B', 
-    image: require('../../../assets/programs/infant_care.jpg'), 
-  },
-  {
-    id: 'garbh_kundli',
-    title: 'Garbh Kundli & Jyotish',
-    subtitle: 'Planetary Alignment for Baby',
-    description: 'Personalized womb horoscope, birth Nakshatra guidance, and Vedic astrologer consultations for noble progeny.',
-    badge: 'VEDIC JYOTISH',
-    price: '₹999',
+    id: 'astrology',
+    title: 'Astrology & Kundali',
+    subtitle: 'All Stages • Couple Consultation',
+    description: 'Both partners registration (Name, DOB, TOB, POB), Zoom consultation, Horoscope analysis, Gemstone advice, Remedies & PDF.',
+    badge: 'CONSULTATION',
+    price: '₹2,100 – ₹3,100',
     color: '#8B5CF6',
     image: require('../../../assets/programs/consultations.jpg'),
   },
   {
-    id: 'live_sessions',
-    title: 'Live Doctor Masterclasses',
-    subtitle: 'Weekly Interactive Webinars',
-    description: 'Live Zoom sessions with Ayurvedic Gynecologists, Garbh Sanskar mentors, and Q&A consultations.',
-    badge: 'LIVE WEBINAR',
-    price: 'Included',
-    color: '#EF4444',
+    id: 'bal_sanskar',
+    title: 'Bal Sanskar',
+    subtitle: 'Child • 6 Vedic Rituals',
+    description: 'Naamkaran (Nakshatra & Numerology), Nishkraman, Annaprashan, Chudakarm, Karnavedha, Vidyarambh + Story & Shloka tools.',
+    badge: 'CEREMONY',
+    price: '₹11,000',
+    color: '#06B6D4',
+    image: require('../../../assets/programs/bal_sanskar.jpg'),
+  },
+  {
+    id: 'post_natal',
+    title: 'Post-Natal Care',
+    subtitle: 'After Childbirth • 5 Months',
+    description: 'Mother recovery & baby care with 7 trackers (weight, sleep, feeding, vaccination, diary), Loi massage & Meri Apni Sakhi.',
+    badge: '5 MONTHS',
+    price: '₹11,000',
+    color: '#F59E0B',
     image: require('../../../assets/programs/infant_care.jpg'),
   },
   {
-    id: 'consultations',
-    title: 'A La Carte Consults',
-    subtitle: 'Targeted Guidance',
-    description: 'Book 1-on-1 sessions with verified doctors, specialist astrologers, and expert dietitians instantly.',
-    badge: 'FLEXIBLE',
-    price: 'From ₹2,100',
-    color: '#854D0E', 
-    image: require('../../../assets/programs/consultations.jpg'), 
+    id: 'prodigy',
+    title: 'Prodigy',
+    subtitle: 'Child (0–6 Years) • Age Slabs',
+    description: 'Sensory, Motor, Cognitive, Emotional, Social & Language development videos & guides across 5 age slabs (With/Without Kit).',
+    badge: 'AGE SLABS',
+    price: '₹2,50,000',
+    color: '#0EA5E9',
+    image: require('../../../assets/programs/bal_sanskar.jpg'),
+  },
+  {
+    id: 'parenting',
+    title: 'Parenting',
+    subtitle: 'Parents • 11 Modules & Trackers',
+    description: '11 modules including Santan Values, Discipline Tracker, Mera Sitara weekly progress chart & Child Development Expert Q&A.',
+    badge: '11 MODULES',
+    price: '₹30,000',
+    color: '#DB2777',
+    image: require('../../../assets/programs/bal_sanskar.jpg'),
   },
 ];
 
@@ -129,17 +129,7 @@ export const AllProgramsScreen = () => { // force refresh
                   navigation.goBack();
                   return;
                 }
-                if (item.id === 'garbh_kundli') {
-                  navigation.navigate('Kundli');
-                } else if (item.id === 'bal_sanskar') {
-                  navigation.navigate('BalSanskar');
-                } else if (item.id === 'live_sessions' || item.id === 'consultations') {
-                  navigation.navigate('LiveSessions');
-                } else if (item.id === 'garbhdhaan_sanskar') {
-                  navigation.navigate('Garbhadhaan');
-                } else {
-                  navigation.navigate('Course', { courseId: item.id });
-                }
+                navigation.navigate('Course', { courseId: item.id });
               }}
             >
               <View style={styles.imageContainer}>

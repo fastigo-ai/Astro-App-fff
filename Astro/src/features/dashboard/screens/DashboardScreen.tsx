@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Text } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, ScrollView, View, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { theme } from '~/shared/theme';
 
 import { DashboardHeader } from '../components/DashboardHeader';
@@ -24,7 +25,21 @@ import { useScrollStore } from '~/store/useScrollStore';
 import { useAuthStore } from '~/store/useAuthStore';
 
 export const DashboardScreen = () => {
+  const navigation = useNavigation<any>();
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
+  const daysRemaining = useAuthStore((state) => state.daysRemaining);
+  const isPlanExpired = useAuthStore((state) => state.isPlanExpired);
+  const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
+
+  useEffect(() => {
+    fetchSubscriptionStatus().catch(() => {});
+  }, [fetchSubscriptionStatus]);
+
+  const isAstrology = activeProgramId === 'astrology';
+  const isProdigy = activeProgramId === 'prodigy';
+  const isPostNatal = activeProgramId === 'post_natal';
+  const isParenting = activeProgramId === 'parenting';
   const isPreconception =
     activeProgramId === 'beej_sanskar' ||
     activeProgramId === 'garbhdhaan_sanskar' ||
@@ -42,9 +57,230 @@ export const DashboardScreen = () => {
         scrollEventThrottle={16}
         onScroll={(e) => useScrollStore.getState().setScrollY(e.nativeEvent.contentOffset.y)}
       >
+        {/* Plan Days Remaining / Expiry Halt Banner */}
+        {isPlanExpired ? (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 12,
+              backgroundColor: '#FEF2F2',
+              borderWidth: 1,
+              borderColor: '#FECACA',
+              borderRadius: 14,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+            onPress={() => navigation.navigate('Course', { courseId: activeProgramId })}
+          >
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#991B1B' }}>
+                Subscription Over • Plan Halted
+              </Text>
+              <Text style={{ fontSize: 11, color: '#B91C1C', marginTop: 2 }}>
+                Your plan days have ended. Renew to unlock tools &amp; activities.
+              </Text>
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>Renew →</Text>
+          </TouchableOpacity>
+        ) : subscriptionStatus === 'active' && daysRemaining !== null ? (
+          <View
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 12,
+              backgroundColor: '#ECFDF5',
+              borderWidth: 1,
+              borderColor: '#A7F3D0',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46' }}>
+              ✓ Plan Active • {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
+            </Text>
+          </View>
+        ) : null}
+
         {/* Dynamic Hero Section based on selected course:
-            Preconception (Follicular Phase) vs Infant (Bal Sanskar) vs Pregnant (Baby Growth in Womb) */}
-        {isPreconception ? (
+            Astrology vs Preconception vs Infant/Child vs Pregnant (Baby Growth in Womb) */}
+        {isAstrology ? (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 16,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E0E7FF',
+              borderRadius: 20,
+              padding: 18,
+              gap: 8,
+              shadowColor: '#1E1B4B',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.05,
+              shadowRadius: 12,
+              elevation: 2,
+            }}
+            activeOpacity={0.9}
+            onPress={() => navigation.navigate('Astrology')}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#4338CA', letterSpacing: 0.4 }}>
+              🔮 ASTROLOGY &amp; KUNDALI CONSULTATION
+            </Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
+              Couple Horoscope, Zoom Consult &amp; Remedies
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
+              Submit both partners&apos; Name, DOB, TOB &amp; POB, join your 1-on-1 Zoom consultation, and access Gemstone advice, Remedies &amp; Kundali PDF.
+            </Text>
+            <View
+              style={{
+                marginTop: 6,
+                backgroundColor: '#4338CA',
+                borderRadius: 12,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Open Kundali Form &amp; Zoom Consultation →
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : isProdigy ? (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 16,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E0F2FE',
+              borderRadius: 20,
+              padding: 18,
+              gap: 8,
+              shadowColor: '#0C4A6E',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.05,
+              shadowRadius: 12,
+              elevation: 2,
+            }}
+            activeOpacity={0.9}
+            onPress={() => navigation.navigate('Prodigy')}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0369A1', letterSpacing: 0.4 }}>
+              🧠 PRODIGY PROGRAMME (0–6 YEARS)
+            </Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
+              Age-Slab Neuro &amp; Motor Development
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
+              Explore Sensory, Motor, Cognitive, Emotional, Social &amp; Language activity videos and written guidelines across 0–36m slabs.
+            </Text>
+            <View
+              style={{
+                marginTop: 6,
+                backgroundColor: '#0369A1',
+                borderRadius: 12,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Open Prodigy Slabs, Videos &amp; Guides →
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : isPostNatal ? (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 16,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#FDE68A',
+              borderRadius: 20,
+              padding: 18,
+              gap: 8,
+              shadowColor: '#78350F',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.05,
+              shadowRadius: 12,
+              elevation: 2,
+            }}
+            activeOpacity={0.9}
+            onPress={() => navigation.navigate('PostNatal')}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309', letterSpacing: 0.4 }}>
+              🤱 POST-NATAL CARE (5 MONTHS)
+            </Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
+              7 Trackers, Loi Massage &amp; Sakhi Support
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
+              Log Baby Weight, Sleep, Feeding, Vaccination &amp; Mother&apos;s Diary, plus postpartum yoga, nutrition &amp; Meri Apni Sakhi.
+            </Text>
+            <View
+              style={{
+                marginTop: 6,
+                backgroundColor: '#B45309',
+                borderRadius: 12,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Open Post-Natal Trackers &amp; Activities →
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : isParenting ? (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 16,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#CCFBF1',
+              borderRadius: 20,
+              padding: 18,
+              gap: 8,
+              shadowColor: '#0F766E',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.06,
+              shadowRadius: 12,
+              elevation: 2,
+            }}
+            activeOpacity={0.9}
+            onPress={() => navigation.navigate('Parenting')}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0F766E', letterSpacing: 0.4 }}>
+              🏡 CONSCIOUS PARENTING (11 MODULES)
+            </Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
+              Mera Sitara, Discipline &amp; Santan Values
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
+              Complete weekly bonding activities (+10 Stars), track discipline habits, and ask child development experts.
+            </Text>
+            <View
+              style={{
+                marginTop: 6,
+                backgroundColor: '#0F766E',
+                borderRadius: 12,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                Open Parenting Flow &amp; Trackers →
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : isPreconception ? (
           <PreconceptionCycleTracker />
         ) : isBalSanskar ? (
           <InfantMilestoneTracker />

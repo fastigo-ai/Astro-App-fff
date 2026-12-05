@@ -76,6 +76,7 @@ export const requireRole = (allowedRoles: UserRole | UserRole[]) => {
 };
 
 export const requireAdmin = requireRole(['admin', 'super_admin']);
+export const requireAstrologerOrAdmin = requireRole(['astrologer', 'admin', 'super_admin']);
 export const requireSuperAdmin = requireRole('super_admin');
 
 export const optionalAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {

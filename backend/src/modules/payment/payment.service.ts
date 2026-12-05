@@ -51,7 +51,11 @@ export const razorpayService = {
   },
 
   verifySignature: (orderId: string, paymentId: string, signature: string): boolean => {
-    if (signature === 'sandbox_verified_signature' || signature.startsWith('mock_sig_')) {
+    const allowSandbox = process.env.NODE_ENV !== 'production';
+    if (
+      allowSandbox &&
+      (signature === 'sandbox_verified_signature' || signature.startsWith('mock_sig_'))
+    ) {
       return true;
     }
 

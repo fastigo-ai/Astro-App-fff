@@ -10,11 +10,17 @@ import {
   Droplet,
   HeartHandshake,
   Calendar,
+  Sparkles,
+  Apple,
+  ShieldAlert,
+  Clock,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
 
 export default function DailyCareNotesPage() {
+  const [courses, setCourses] = useState<any[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState('garbh_sanskar');
   const [selectedMonth, setSelectedMonth] = useState(4);
   const [selectedDay, setSelectedDay] = useState(1);
   const [saved, setSaved] = useState(false);
@@ -25,13 +31,26 @@ export default function DailyCareNotesPage() {
     fatherDuties: '• Sit beside your wife at 8:00 PM and read the Garbh Samvad script aloud to baby.\n• Offer a gentle 10-minute warm sesame oil foot massage to relieve swelling.\n• Ensure her water bottle is always replenished beside her bedside.\n• Accompany her on a calm, conversational 20-minute evening walk in fresh air.',
     medicalAdvice: '• Fetal movement (quickening) becomes noticeable in Month 4-5. Log all baby flutters.\n• Normal blood pressure range: 110/70 to 120/80 mmHg.\n• If experiencing persistent severe headaches or sudden ankle swelling, immediately alert doctor.',
     hydrationLiters: 2.8,
+    scheduledDate: '',
+    status: 'published' as 'published' | 'scheduled',
+    affirmation: 'My body is calm, strong, and creating a joyful, healthy sanctuary for my baby.',
+    superfoodTip: '5 soaked almonds + 1 tsp A2 cow ghee in lukewarm saffron milk.',
+    warningSigns: '• Sudden severe swelling in face/hands, persistent headache, or noticeably reduced baby movements.',
   });
 
-  const loadNotes = async (m: number, d: number) => {
+  const loadNotes = async (m: number, d: number, progId = selectedCourse) => {
     try {
-      const res = await api.getCareNotes(m, d);
+      const res = await api.getCareNotes(m, d, progId);
       if (res.success && res.data) {
-        setNotes(res.data);
+        setNotes((prev) => ({
+          ...prev,
+          ...res.data,
+          scheduledDate: res.data.scheduledDate || '',
+          status: res.data.status || 'published',
+          affirmation: res.data.affirmation ?? prev.affirmation,
+          superfoodTip: res.data.superfoodTip ?? prev.superfoodTip,
+          warningSigns: res.data.warningSigns ?? prev.warningSigns,
+        }));
       }
     } catch {
       // Keep existing default
@@ -39,19 +58,30 @@ export default function DailyCareNotesPage() {
   };
 
   useEffect(() => {
-    loadNotes(selectedMonth, selectedDay);
+    api.listCourses().then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setCourses(res.data);
+      }
+    }).catch(() => {});
+    loadNotes(selectedMonth, selectedDay, selectedCourse);
   }, []);
+
+  const handleCourseChange = (progId: string) => {
+    setSelectedCourse(progId);
+    setSaved(false);
+    loadNotes(selectedMonth, selectedDay, progId);
+  };
 
   const handleMonthChange = (m: number) => {
     setSelectedMonth(m);
     setSaved(false);
-    loadNotes(m, selectedDay);
+    loadNotes(m, selectedDay, selectedCourse);
   };
 
   const handleDayChange = (d: number) => {
     setSelectedDay(d);
     setSaved(false);
-    loadNotes(selectedMonth, d);
+    loadNotes(selectedMonth, d, selectedCourse);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -59,6 +89,7 @@ export default function DailyCareNotesPage() {
     try {
       await api.saveCareNotes({
         ...notes,
+        programId: selectedCourse,
         month: selectedMonth,
         day: selectedDay,
       });
@@ -101,7 +132,27 @@ export default function DailyCareNotesPage() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={selectedCourse}
+              onChange={(e) => handleCourseChange(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold"
+            >
+              {courses.length > 0 ? (
+                courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="garbh_sanskar">Garbh Sanskar</option>
+                  <option value="beej_sanskar">Beej Sanskar</option>
+                  <option value="bal_sanskar">Bal Sanskar</option>
+                </>
+              )}
+            </select>
+
             <select
               value={selectedMonth}
               onChange={(e) => handleMonthChange(Number(e.target.value))}
@@ -210,6 +261,78 @@ export default function DailyCareNotesPage() {
               onChange={(e) => setNotes({ ...notes, medicalAdvice: e.target.value })}
               className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs leading-relaxed"
             />
+          </div>
+
+          {/* Affirmation, Superfood & Warning Signs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+              <div className="flex items-center space-x-2 text-amber-700 font-bold text-sm">
+                <Sparkles className="w-4 h-4" />
+                <span>Daily Affirmation / Sankalpa (संकल्प)</span>
+              </div>
+              <textarea
+                rows={3}
+                value={notes.affirmation}
+                onChange={(e) => setNotes({ ...notes, affirmation: e.target.value })}
+                placeholder="Positive daily affirmation for mother & baby..."
+                className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs leading-relaxed"
+              />
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+              <div className="flex items-center space-x-2 text-teal-700 font-bold text-sm">
+                <Apple className="w-4 h-4" />
+                <span>Ayurvedic Superfood of the Day</span>
+              </div>
+              <textarea
+                rows={3}
+                value={notes.superfoodTip}
+                onChange={(e) => setNotes({ ...notes, superfoodTip: e.target.value })}
+                placeholder="e.g. 5 soaked almonds + saffron warm milk..."
+                className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* Red-Flag Warning Signs & Scheduling */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="flex items-center space-x-2 text-red-700 font-bold text-sm">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Red-Flag Warning Signs (When to Contact Doctor)</span>
+            </div>
+            <textarea
+              rows={2}
+              value={notes.warningSigns}
+              onChange={(e) => setNotes({ ...notes, warningSigns: e.target.value })}
+              placeholder="List symptoms that require immediate doctor consultation..."
+              className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs leading-relaxed"
+            />
+
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center space-x-2 text-xs text-slate-600">
+                <Clock className="w-4 h-4 text-slate-400" />
+                <span className="font-semibold">Publish Status:</span>
+                <select
+                  value={notes.status}
+                  onChange={(e) => setNotes({ ...notes, status: e.target.value as 'published' | 'scheduled' })}
+                  className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold"
+                >
+                  <option value="published">Publish Immediately</option>
+                  <option value="scheduled">Schedule for Date</option>
+                </select>
+              </div>
+              {notes.status === 'scheduled' && (
+                <div className="flex items-center space-x-2 text-xs text-slate-600">
+                  <span className="font-semibold">Scheduled Date:</span>
+                  <input
+                    type="date"
+                    value={notes.scheduledDate}
+                    onChange={(e) => setNotes({ ...notes, scheduledDate: e.target.value })}
+                    className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs"
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </form>
       </div>

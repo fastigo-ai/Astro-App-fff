@@ -27,7 +27,12 @@ import { KickCounterScreen } from '~/features/interactions/screens/KickCounterSc
 import { MoodTherapyScreen } from '~/features/interactions/screens/MoodTherapyScreen';
 import { GarbhSamvadScreen } from '~/features/interactions/screens/GarbhSamvadScreen';
 import { KundliScreen } from '~/features/course/screens/KundliScreen';
+import { AstrologyScreen } from '~/features/course/screens/AstrologyScreen';
+import { AstrologyChatScreen } from '~/features/course/screens/AstrologyChatScreen';
 import { BalSanskarScreen } from '~/features/course/screens/BalSanskarScreen';
+import { PostNatalScreen } from '~/features/course/screens/PostNatalScreen';
+import { ProdigyScreen } from '~/features/course/screens/ProdigyScreen';
+import { ParentingScreen } from '~/features/course/screens/ParentingScreen';
 import { LiveSessionsScreen } from '~/features/course/screens/LiveSessionsScreen';
 import { ReferEarnScreen } from '~/features/profile/screens/ReferEarnScreen';
 import { MedicalProfileScreen } from '~/features/profile/screens/MedicalProfileScreen';
@@ -210,6 +215,11 @@ export const AppStack = () => {
         name="FertilityTracker" 
         component={FertilityTrackerScreen} 
       />
+      <Stack.Screen name="Astrology" component={AstrologyScreen} />
+      <Stack.Screen name="AstrologyChat" component={AstrologyChatScreen} />
+      <Stack.Screen name="PostNatal" component={PostNatalScreen} />
+      <Stack.Screen name="Prodigy" component={ProdigyScreen} />
+      <Stack.Screen name="Parenting" component={ParentingScreen} />
     </Stack.Navigator>
   );
 };

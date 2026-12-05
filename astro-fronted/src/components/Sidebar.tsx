@@ -47,6 +47,11 @@ const NAV_ITEMS = [
     icon: Video,
   },
   {
+    label: 'Astrology Consults',
+    href: '/dashboard/astrology',
+    icon: Sparkles,
+  },
+  {
     label: 'Recorded Videos & LMS',
     href: '/dashboard/recorded',
     icon: PlayCircle,

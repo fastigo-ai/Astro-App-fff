@@ -85,6 +85,31 @@ export const subscriptionController = {
     }
   },
 
+  savePostNatalProfile: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const { motherName, deliveryDate, deliveryType } = req.body;
+      if (!motherName || !deliveryDate || !deliveryType) {
+        return res.status(400).json({
+          success: false,
+          message: 'motherName, deliveryDate, and deliveryType are required',
+        });
+      }
+      const data = await subscriptionService.savePostNatalProfile(phone, {
+        motherName,
+        deliveryDate,
+        deliveryType,
+      });
+      return res.status(200).json({
+        success: true,
+        message: 'Post-natal profile saved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   subscribe: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = req.user;

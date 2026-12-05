@@ -362,12 +362,15 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       setIsSubscribing(true);
 
       // 1. Create Razorpay order from backend
+      const orderIdempotencyKey = `order_${activeTabTier}_${selectedPlanVariant}_${user?.phone || 'guest'}_${Math.floor(Date.now() / 10000)}`;
       const res = await api.post('/api/v1/subscription/razorpay/create-order', {
         planId: `${activeTabTier}_plan_${selectedPlanVariant}`,
         tier: activeTabTier,
         amount: finalPayablePrice,
         month: currentMonth,
         phone: user?.phone || '',
+      }, {
+        headers: { 'Idempotency-Key': orderIdempotencyKey },
       }).catch(err => {
         console.warn('Backend order creation warning, using sandbox fallback order:', err);
         return {
@@ -491,11 +494,16 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         }).catch(() => {});
       }
 
+      if (!paymentSuccessData && !__DEV__) {
+        throw new Error('Payment checkout could not be completed. Please try again.');
+      }
+
       const paymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const signature = paymentSuccessData?.razorpay_signature || 'sandbox_verified_signature';
+      const inferredProgramId = activePlan.id?.includes('garbhadhaan') ? 'garbhdhaan_sanskar' : 'garbh_sanskar';
 
       // Verify payment with backend (triggers atomic ACID transaction across payments + subscriptions)
-      await api.post('/api/v1/subscription/razorpay/verify-payment', {
+      const verifyRes = await api.post('/api/v1/subscription/razorpay/verify-payment', {
         razorpay_order_id: paymentSuccessData?.razorpay_order_id || orderId,
         razorpay_payment_id: paymentId,
         razorpay_signature: signature,
@@ -505,24 +513,31 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         amount: activePlan.calculatedPrice,
         durationMonths: activePlan.durationMonths,
         month: currentMonth,
+        phone,
+        programId: inferredProgramId,
         method: selectedPaymentMethod,
-      }).catch(err => {
-        console.warn('Backend verify payment non-blocking warning:', err);
+      }, {
+        headers: { 'Idempotency-Key': `verify_${paymentId}` },
       });
 
-      // Update local state to active
+      if (!verifyRes.data?.success) {
+        throw new Error(verifyRes.data?.message || 'Payment verification failed');
+      }
+
+      // Update local state & sync full program entitlements from backend
       await setSubscriptionStatus('active');
+      await useAuthStore.getState().fetchSubscriptionStatus();
       setSubscribedPlan(activePlan);
 
       // Close checkout modal & show sacred celebration welcome popup
       setShowRazorpayModal(false);
       setShowSuccessModal(true);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Razorpay confirmation error:', error);
-      await setSubscriptionStatus('active');
-      setSubscribedPlan(activePlan);
-      setShowRazorpayModal(false);
-      setShowSuccessModal(true);
+      Alert.alert(
+        'Payment Verification Failed',
+        error?.response?.data?.message || error?.message || 'Unable to verify payment. Please try again.'
+      );
     } finally {
       setIsProcessingRazorpay(false);
     }

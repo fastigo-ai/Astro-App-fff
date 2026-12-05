@@ -10,6 +10,8 @@ router.post('/installments/create', optionalAuthMiddleware, krishnaController.cr
 
 router.post('/kundli/register', optionalAuthMiddleware, krishnaController.registerKundli);
 router.get('/kundli/status', optionalAuthMiddleware, krishnaController.getKundliStatus);
+router.post('/kundli/chat', optionalAuthMiddleware, krishnaController.sendKundliChat);
+router.post('/kundli/upload', optionalAuthMiddleware, krishnaController.uploadUserKundali);
 
 router.get('/bal-sanskar/details', krishnaController.getBalSanskarDetails);
 router.get('/preconceive/details', krishnaController.getPreconceiveDetails);

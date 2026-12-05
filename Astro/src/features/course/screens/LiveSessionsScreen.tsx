@@ -200,19 +200,30 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
 
   useEffect(() => {
     fetchRemoteClasses();
-  }, []);
+  }, [activeProgramId]);
 
   const fetchRemoteClasses = async () => {
     try {
-      const res = await api.get('/api/v1/krishna/live/sessions');
+      let res = await api.get('/api/v1/krishna/live/sessions', {
+        params: activeProgramId ? { programId: activeProgramId } : undefined,
+      });
+      // Fallback to all sessions if course-specific list is empty
+      if (
+        activeProgramId &&
+        res.data?.success &&
+        !res.data.upcoming?.length &&
+        !res.data.recorded?.length
+      ) {
+        res = await api.get('/api/v1/krishna/live/sessions');
+      }
       if (res.data?.success && res.data.upcoming?.length) {
         setLiveClasses(res.data.upcoming.map((u: any, idx: number) => ({
           id: u.id,
           title: u.title,
           courseName: u.categoryLabel ? u.categoryLabel.split(' ')[0] : 'Brain',
-          dayTime: u.dateTime || 'Saturday • 11:00 AM IST',
-          doctorName: u.doctorName || 'Senior Ayurvedic Gynecologist',
-          zoomLink: u.zoomLink || 'https://zoom.us',
+          dayTime: u.dateTime ? new Date(u.dateTime).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Saturday • 11:00 AM IST',
+          doctorName: u.doctorName || u.instructor || 'Senior Ayurvedic Gynecologist',
+          zoomLink: u.zoomLink || u.joinUrl || 'https://zoom.us',
           imageUrl: u.thumbnail || u.imageUrl || DEFAULT_LIVE_IMAGES[idx % DEFAULT_LIVE_IMAGES.length],
         })));
       }
@@ -221,8 +232,8 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
           id: r.id,
           title: r.title,
           courseName: r.categoryLabel ? uCleanCategory(r.categoryLabel) : 'Garbh Sanskar',
-          duration: r.duration || '40 mins',
-          doctorName: r.doctorName || 'Doctor Faculty',
+          duration: r.duration || (r.durationMinutes ? `${r.durationMinutes} mins` : '40 mins'),
+          doctorName: r.doctorName || r.instructor || 'Doctor Faculty',
           videoUrl: r.videoUrl || 'https://www.youtube.com',
           imageUrl: r.thumbnail || r.imageUrl || DEFAULT_REC_IMAGES[idx % DEFAULT_REC_IMAGES.length],
         })));

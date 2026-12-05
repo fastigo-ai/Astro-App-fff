@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getMongoDb, isMongoConnected } from './mongo.service';
 
 const DATA_DIR = path.join(__dirname, '../../../data');
 
@@ -7,6 +8,9 @@ const DATA_DIR = path.join(__dirname, '../../../data');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+
+const registeredCollections: JsonCollection<any>[] = [];
+const pendingMongoSyncs = new Map<string, Promise<void>>();
 
 export class JsonCollection<T extends { id?: string; _id?: string }> {
   public filePath: string;
@@ -18,6 +22,7 @@ export class JsonCollection<T extends { id?: string; _id?: string }> {
     if (!fs.existsSync(this.filePath)) {
       fs.writeFileSync(this.filePath, JSON.stringify([]), 'utf-8');
     }
+    registeredCollections.push(this);
   }
 
   public read(): T[] {
@@ -31,12 +36,43 @@ export class JsonCollection<T extends { id?: string; _id?: string }> {
     }
   }
 
-  public write(data: T[]): void {
+  public writeLocalOnly(data: T[]): void {
     try {
       fs.writeFileSync(this.filePath, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
       console.error(`Error writing collection ${this.filePath}:`, e);
     }
+  }
+
+  private queueMongoSync(data: T[]): void {
+    if (!isMongoConnected()) return;
+    const prev = pendingMongoSyncs.get(this.name) || Promise.resolve();
+    const snapshot = data.map((doc: any) => ({ ...doc }));
+
+    const next = prev
+      .then(async () => {
+        const db = getMongoDb();
+        if (!db) return;
+        const col = db.collection(this.name);
+        await col.deleteMany({});
+        if (snapshot.length > 0) {
+          const docs = snapshot.map((item: any, idx: number) => ({
+            ...item,
+            _id: item._id || item.id || `${this.name}_${Date.now()}_${idx}`,
+          }));
+          await col.insertMany(docs as any[]);
+        }
+      })
+      .catch((err) => {
+        console.error(`[MongoDB] Sync error for collection "${this.name}":`, err?.message || err);
+      });
+
+    pendingMongoSyncs.set(this.name, next);
+  }
+
+  public write(data: T[]): void {
+    this.writeLocalOnly(data);
+    this.queueMongoSync(data);
   }
 
   async insert(item: T): Promise<T> {
@@ -199,7 +235,7 @@ export interface IUserJourney {
   _id?: string;
   userId?: string;
   phone?: string;
-  role?: 'user' | 'admin' | 'super_admin';
+  role?: 'user' | 'astrologer' | 'admin' | 'super_admin';
   name?: string;
   dob?: string;
   birth_month?: string | number;
@@ -249,6 +285,7 @@ export interface ISubscriptionRecord {
   amount: number;
   currency: string;
   durationMonths: number;
+  durationDays?: number;
   calculatedForMonth?: number;
   paymentMode?: 'full' | 'emi';
   totalInstallments?: number;
@@ -396,14 +433,26 @@ export interface IProgramSchemeRecord {
   overview: string;
   whoIsItFor: string;
   duration: string;
+  durationDays?: number;
   durationMonths?: number;
+  tools?: {
+    id: string;
+    title: string;
+    icon: string;
+    description: string;
+    route?: string;
+  }[];
+  consultations?: {
+    title: string;
+    price: number;
+  }[];
   pricing?: {
     currentPrice: number;
     originalPrice: number;
     discountPercent?: number;
   };
   imageUrl?: string;
-  stage?: 'planning' | 'pregnant' | 'parenting';
+  stage?: 'planning' | 'conception' | 'pregnant' | 'post_natal' | 'child' | 'child_0_6' | 'parents' | 'all_stages' | 'parenting' | string;
   cardHighlights?: string[];
   experienceConfig?: ICourseExperienceConfig;
   unlockedModules: string[];
@@ -575,21 +624,47 @@ export interface IBroadcastNotification {
   sentAt: string;
 }
 
+export interface IKundliChatMessage {
+  id: string;
+  sender: 'user' | 'astrologer';
+  senderName: string;
+  text: string;
+  pdfUrl?: string;
+  pdfName?: string;
+  zoomLink?: string;
+  timestamp: string;
+}
+
 export interface IKundliRecord {
   _id?: string;
   id?: string;
   userId: string;
+  phone?: string;
+  userName?: string;
   motherName: string;
   fatherName: string;
   motherDob: string;
   fatherDob: string;
+  motherTob?: string;
+  fatherTob?: string;
   placeOfBirth: string;
+  partner2Pob?: string;
+  withKundaliPdf?: boolean;
+  planPrice?: number;
+  zoomLink?: string;
+  deliverables?: string[];
+  assignedAstrologer?: string;
+  acceptedAt?: string;
+  messages?: IKundliChatMessage[];
   conceptionDate?: string;
   expectedDeliveryDate?: string;
   gotra?: string;
   questions?: string;
-  status: 'pending' | 'in_review' | 'ready';
+  status: 'pending' | 'accepted' | 'declined' | 'in_review' | 'ready';
   kundliPdfUrl?: string;
+  userKundaliUrl?: string;
+  userKundaliName?: string;
+  declinedBy?: string[];
   astrologerNotes?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -789,13 +864,19 @@ export interface IDailyActivityRecord {
 export interface IDailyCareNoteRecord {
   _id?: string;
   id: string;
+  programId?: string;
   month: number;
   day: number;
+  scheduledDate?: string;
+  status?: 'published' | 'scheduled';
   dos: string;
   donts: string;
   fatherDuties: string;
   medicalAdvice: string;
   hydrationLiters: number;
+  affirmation?: string;
+  superfoodTip?: string;
+  warningSigns?: string;
   updatedAt?: string;
 }
 
@@ -1240,6 +1321,572 @@ export const seedDefaultPrograms = () => {
       },
     ];
     ProgramSchemesCollection.write(defaultPrograms);
+  }
+
+  // Ensure all 8 official programs from the App Program Plan exist in ProgramSchemesCollection (for Admin Panel & Mobile API)
+  const officialPrograms: IProgramSchemeRecord[] = [
+    {
+      id: 'beej_sanskar',
+      title: 'Beej Sanskar',
+      hindiTitle: 'बीज संस्कार',
+      subtitle: 'Before Conception Couple Preparation (150 Days)',
+      category: 'Before conception',
+      cardHighlights: ['150 Days • ₹31,000', 'Fertility Tracker & Recipes', 'Ayurveda, Diet, Yoga & Astro'],
+      badge: '150 DAYS',
+      color: '#EC4899',
+      rating: 4.9,
+      reviewsCount: 1680,
+      enrolledCount: '4,200+ Couples',
+      overview: 'Preparation programme for couples planning conception: Ayurvedic, Diet, Yoga & Astrologer consultations (₹2,100 each) + 150-day daily programme.',
+      whoIsItFor: 'Couples planning conception (150 days).',
+      stage: 'planning',
+      duration: '150 Days',
+      durationDays: 150,
+      durationMonths: 5,
+      tools: [
+        { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Track ovulation & fertile window', route: 'FertilityTracker' },
+        { id: 'recipes', title: 'Fertility Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'DadiNuskha' },
+        { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'Activity' },
+        { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'Activity' },
+        { id: 'music', title: 'Raga & Soothing Music', icon: '🎵', description: 'Classical ragas & instrumental melodies', route: 'GarbhSanskarAudio' },
+      ],
+      consultations: [
+        { title: 'Ayurvedic Doctor (Call/Video + Prescription + Follow-up)', price: 2100 },
+        { title: 'Diet and Nutrition (Fertility Diet Chart)', price: 2100 },
+        { title: 'Lifestyle and Yoga (Kumbhaka & Yoga Nidra Call)', price: 2100 },
+        { title: 'Astrologer (Couple DOB/POB/TOB Telephonic/Video)', price: 2100 },
+      ],
+      unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'kundli'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'beej-sanskar-150',
+          name: 'Beej Sanskar Complete (150 Days)',
+          tagline: 'Full 150-Day Couple Conception Preparation',
+          badge: 'COMPLETE PROGRAMME',
+          duration: '150 Days',
+          durationMonths: 5,
+          originalPrice: 35000,
+          calculatedPrice: 31000,
+          discountPercent: 11,
+          monthlyRate: '₹6,200/mo',
+          highlightText: 'Tools + 4 Video Consultations + 10 Daily Programme Categories',
+          features: [
+            'Tools: Fertility tracker, Recipes, Daily progress report, Conception-helping poses, Music',
+            'Consultations: Ayurvedic Doctor (₹2,100), Diet & Nutrition (₹2,100), Lifestyle & Yoga (₹2,100), Astrologer (₹2,100)',
+            'Daily Programme: Yoga, Diet, Meditation, Music, Hymn Recitation, Brainopedia, Astrology, Spiritual, Pampering, Couple',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: 'Consultations & Daily Programme (150 Days)',
+          description: 'Ayurvedic, Diet, Lifestyle/Yoga & Couple Astrology consultations + 10 daily categories.',
+          items: [
+            'Ayurvedic, Diet, Yoga & Astrologer Video Consultations (₹2,100 each)',
+            'Yoga, Diet, Meditation, Music, Stotra, Brainopedia, Astrology, Spiritual, Pampering, Couple',
+          ],
+        },
+      ],
+      deliverables: ['150-Day Fertility Roadmap', 'Prescription & Diet Chart', 'Couple Remedies'],
+      faculty: [{ name: 'Dr. Harish Vyas (BAMS)', role: 'Ayurvedic Fertility Specialist', exp: '15+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'garbhdhaan_sanskar',
+      title: 'Garbhadhan',
+      hindiTitle: 'गर्भाधान संस्कार',
+      subtitle: 'Conception & Muhurat Planning (90 Days)',
+      category: 'Conception',
+      cardHighlights: ['90 Days • ₹11,000', 'Muhurat & Live Sankalp', 'Sahayata Sakhi & Gynaec'],
+      badge: '90 DAYS',
+      color: '#3B82F6',
+      rating: 4.9,
+      reviewsCount: 1420,
+      enrolledCount: '3,800+ Couples',
+      overview: '90-day sacred conception programme with auspicious Muhurat windows, Vedic mantras, Garbhadhan ceremony, live Sankalp, Gynaecologist live session & Sahayata Sakhi.',
+      whoIsItFor: 'Couples actively planning conception.',
+      stage: 'conception',
+      duration: '90 Days',
+      durationDays: 90,
+      durationMonths: 3,
+      tools: [
+        { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Cycle & Muhurat window alignment', route: 'FertilityTracker' },
+        { id: 'recipes', title: 'Conception Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'DadiNuskha' },
+        { id: 'music', title: 'Special Garbhadhan Music', icon: '🎵', description: 'Sacred ragas & evening prayer audio', route: 'GarbhSanskarAudio' },
+      ],
+      unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'live'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'garbhadhan-90',
+          name: 'Garbhadhan Complete (90 Days)',
+          tagline: '90-Day Sacred Conception & Muhurat Plan',
+          badge: 'OFFICIAL PLAN',
+          duration: '90 Days',
+          durationMonths: 3,
+          originalPrice: 13500,
+          calculatedPrice: 11000,
+          discountPercent: 19,
+          monthlyRate: '₹3,667/mo',
+          highlightText: 'Muhurat Tithis + Live Sankalp + Gynaecologist + Sahayata Sakhi',
+          features: [
+            'Tools: Fertility tracker, Recipes, Music',
+            'Activities: Muhurat windows, Vedic mantras, Garbhadhan ceremony, Meditation, Evening prayer',
+            'Live Sankalp, Yoga, Satsang, Diet expert, Gynaecologist (live), Sahayata Sakhi, Astro support',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: 'Muhurat, Rituals & Expert Support',
+          description: 'All 15 Garbhadhan activities across 90 days.',
+          items: [
+            'Muhurat dates, Garbhadhan ceremony, Live Sankalp, Vedic mantras, Special music',
+            'Yoga, Meditation, Satsang, Diet expert, Gynaecologist live, Sahayata Sakhi, Astro support',
+          ],
+        },
+      ],
+      deliverables: ['Muhurat Calendar', 'Live Sankalp Guidance', 'Sahayata Sakhi Support'],
+      faculty: [{ name: 'Dr. Meenakshi Sharma', role: 'Gynaecologist & Fertility Mentor', exp: '16+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'garbh_sanskar',
+      title: 'Garbh Sanskar',
+      hindiTitle: 'गर्भ संस्कार',
+      subtitle: 'Holistic Pregnancy Journey (9 Months)',
+      category: 'Pregnancy',
+      cardHighlights: ['9 Months • ₹25,000 Elite', 'Garbhdivyam / Prabha / Ankur', 'Vedic Rituals & Doctor Corner'],
+      badge: 'MOST POPULAR',
+      color: '#65A30D',
+      rating: 4.9,
+      reviewsCount: 3840,
+      enrolledCount: '12,500+ Moms',
+      overview: 'Holistic pregnancy programme with Plan A Garbhdivyam (Elite, 9m, ₹25,000), Garbhprabha (Premium), and Garbhankur (Essential).',
+      whoIsItFor: 'Pregnant mothers across all trimesters (Months 1–9).',
+      stage: 'pregnant',
+      duration: '9 Months',
+      durationDays: 270,
+      durationMonths: 9,
+      tools: [
+        { id: 'kicks', title: 'Baby Kick Counter', icon: '👣', description: 'Track daily fetal movements', route: 'KickCounter' },
+        { id: 'bump', title: 'Baby Bump Journal', icon: '🤰', description: 'Weekly bump photo milestones', route: 'BabyBump' },
+        { id: 'samvad', title: 'Garbh Samvad', icon: '💛', description: 'Womb conversations & audio diary', route: 'GarbhSamvad' },
+        { id: 'mood', title: 'Mood & Raga Therapy', icon: '🎵', description: 'Ragas & stress relief meditation', route: 'MoodTherapy' },
+        { id: 'safety', title: 'Pregnancy Safety & Diet', icon: '🥗', description: 'Nutrition, water & safety checks', route: 'PregnancySafety' },
+      ],
+      unlockedModules: ['kicks', 'bump', 'samvad', 'mood', 'activities', 'diet', 'doctor_chat', 'live'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'garbhdivyam-elite',
+          name: 'Plan A – GARBHDIVYAM (Divine Pregnancy)',
+          tagline: 'Elite Package • 9 Months Complete Care',
+          badge: 'ELITE • RECOMMENDED',
+          duration: '9 Months',
+          durationMonths: 9,
+          originalPrice: 30000,
+          calculatedPrice: 25000,
+          discountPercent: 17,
+          monthlyRate: '₹2,778/mo',
+          highlightText: 'All 18 daily activities + Vedic rituals + Doctor Corner + Brainopedia',
+          features: [
+            'Vedic Rituals: Sankalp Pujan, Pumsavan Sanskar, Simanton Sanskar',
+            'Garbh Samwad, Prayer, Garbh Sangeet (Ragas), Yoga & Pranayama, Stories, Puzzles',
+            'Diet & nutrition, Garbh Satsang, Vedic mantras, Garbh Kalyan Prarthana',
+            'Doctor Corner, Astro routine, Library, Brainopedia & Weekly expert classes',
+          ],
+        },
+        {
+          id: 'garbhprabha-premium',
+          name: 'GARBHPRABHA (Radiance of Pregnancy)',
+          tagline: 'Premium Package • Rituals, Havan & Yoga',
+          badge: 'PREMIUM',
+          duration: '6 Months',
+          durationMonths: 6,
+          originalPrice: 18000,
+          calculatedPrice: 15000,
+          discountPercent: 17,
+          monthlyRate: '₹2,500/mo',
+          highlightText: 'Suprajaa Santanotpatti Havan + Ishta Mantra + Yoga & Q&A',
+          features: [
+            'Sankalp Pujan, Pumsavan Sanskar, Simanton Sanskar & Suprajaa Santanotpatti Havan',
+            'Meditation, Personal deity mantra (Ishta Mantra), Q&A session & Yoga session',
+          ],
+        },
+        {
+          id: 'garbhankur-essential',
+          name: 'GARBHANKUR (Sprout of Pregnancy)',
+          tagline: 'Essential Package • Core Vedic Sanskars',
+          badge: 'ESSENTIAL',
+          duration: '3 Months',
+          durationMonths: 3,
+          originalPrice: 10000,
+          calculatedPrice: 8000,
+          discountPercent: 20,
+          monthlyRate: '₹2,667/mo',
+          highlightText: 'Sankalp, Pumsavan, Simanton, Ishta Mantra & Special Session',
+          features: [
+            'Sankalp Puja, Pumsavan Sanskar, Simanton Sanskar',
+            'Personal deity mantra (Ishta Mantra) & Special session',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: 'Plan A: GARBHDIVYAM Daily Activities',
+          description: 'Complete 9-month pregnancy curriculum.',
+          items: [
+            'Sankalp, Pumsavan & Simanton Sanskar, Garbh Samwad, Garbh Sangeet, Yoga & Pranayama',
+            'Doctor Corner, Astro routine, Library, Brainopedia & Weekly expert classes',
+          ],
+        },
+      ],
+      deliverables: ['9-Month Daily Calendar', 'Vedic Samskaras', 'Weekly Expert Classes'],
+      faculty: [{ name: 'Prof. Vipin Joshi', role: 'Vedic Garbh Sanskar Guru', exp: '25+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'astrology',
+      title: 'Astrology & Kundali',
+      hindiTitle: 'ज्योतिष एवं कुंडली परामर्श',
+      subtitle: 'All Stages • Couple Horoscope & Zoom Consultation',
+      category: 'All stages',
+      cardHighlights: ['₹2,100 – ₹3,100', 'Both Partners Birth Form', 'Zoom + Kundali PDF'],
+      badge: 'CONSULTATION',
+      color: '#8B5CF6',
+      rating: 4.9,
+      reviewsCount: 2150,
+      enrolledCount: '8,400+ Families',
+      overview: 'Astrology consultation for both partners (Name, TOB, DOB, POB) with Zoom consultation, Horoscope analysis, Gemstone advice, Remedies, and optional Kundali PDF.',
+      whoIsItFor: 'Couples and parents across all stages.',
+      stage: 'all_stages',
+      duration: 'Consultation',
+      durationDays: 30,
+      durationMonths: 1,
+      tools: [
+        { id: 'kundli_form', title: 'Both Partners Birth Form', icon: '📝', description: 'Name, DOB, TOB & POB for couple', route: 'Astrology' },
+        { id: 'zoom_consult', title: 'Zoom Consultation', icon: '🎥', description: 'Live video consultation link', route: 'Astrology' },
+        { id: 'kundli_pdf', title: 'Kundali PDF Report', icon: '📄', description: 'Downloadable birth chart & remedies', route: 'Astrology' },
+      ],
+      unlockedModules: ['kundli', 'live'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'astrology-with-kundali',
+          name: 'With Kundali (Birth Chart) PDF',
+          tagline: 'Horoscope Analysis + Zoom Consult + Remedies + PDF',
+          badge: 'POPULAR',
+          duration: 'Consultation + PDF',
+          durationMonths: 1,
+          originalPrice: 3600,
+          calculatedPrice: 3100,
+          discountPercent: 14,
+          monthlyRate: 'One-time',
+          highlightText: 'Both partners registration + Zoom + Kundali PDF',
+          features: ['Horoscope analysis', 'Gemstone advice', 'Remedies', 'Kundali PDF report', 'Zoom link'],
+        },
+        {
+          id: 'astrology-without-kundali',
+          name: 'Without Kundali PDF',
+          tagline: 'Zoom Consultation + Horoscope & Remedies',
+          badge: 'STANDARD',
+          duration: 'Consultation',
+          durationMonths: 1,
+          originalPrice: 2500,
+          calculatedPrice: 2100,
+          discountPercent: 16,
+          monthlyRate: 'One-time',
+          highlightText: 'Both partners registration + Zoom consultation',
+          features: ['Horoscope analysis', 'Gemstone advice', 'Remedies', 'Zoom link'],
+        },
+      ],
+      modules: [
+        {
+          title: 'Registration & Deliverables',
+          description: 'Both partners DOB/TOB/POB + Zoom consultation.',
+          items: ['Both partners Name, TOB, DOB, POB', 'Zoom link consultation', 'Horoscope, Gemstone, Remedies, PDF'],
+        },
+      ],
+      deliverables: ['Horoscope analysis', 'Gemstone advice', 'Remedies', 'PDF report'],
+      faculty: [{ name: 'Acharya Vidyadhar Bhatt', role: 'Senior Vedic Astrologer', exp: '28+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'bal_sanskar',
+      title: 'Bal Sanskar',
+      hindiTitle: 'बाल संस्कार',
+      subtitle: 'Child • 6 Vedic Rituals, Stories & IQ Activities',
+      category: 'Child',
+      cardHighlights: ['₹11,000 • 6 Rituals', 'Naamkaran (Nakshatra)', 'Story, Shloka & IQ Tools'],
+      badge: 'CEREMONY',
+      color: '#06B6D4',
+      rating: 4.9,
+      reviewsCount: 1850,
+      enrolledCount: '6,200+ Families',
+      overview: 'Childhood Vedic rituals (Naamkaran by Nakshatra & Numerology, Nishkraman, Annaprashan, Chudakarm, Karnavedha, Vidyarambh) + Story library, Shloka audio, Vedic knowledge, IQ activities & Audio.',
+      whoIsItFor: 'Parents of newborns and growing children.',
+      stage: 'child',
+      duration: '12 Months',
+      durationDays: 365,
+      durationMonths: 12,
+      tools: [
+        { id: 'story_library', title: 'Story Library', icon: '📖', description: 'Moral & Puranic stories for kids', route: 'GarbhSanskarLibrary' },
+        { id: 'shloka_audio', title: 'Shloka Audio', icon: '🕉️', description: 'Chanting & memory audio tracks', route: 'GarbhSanskarAudio' },
+        { id: 'vedic_knowledge', title: 'Vedic Knowledge', icon: '🪔', description: 'Samskara vidhi & cultural wisdom', route: 'BalSanskar' },
+        { id: 'iq_activities', title: 'IQ Activities', icon: '🧠', description: 'Brain-boosting puzzles & games', route: 'BalSanskar' },
+        { id: 'audio', title: 'Child Audio Library', icon: '🎧', description: 'Lullabies & soothing rhymes', route: 'GarbhSanskarAudio' },
+      ],
+      unlockedModules: ['activities', 'music', 'doctor_chat'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'bal-sanskar-full',
+          name: 'Bal Sanskar Complete Programme',
+          tagline: '6 Vedic Rituals + 5 Learning Tools',
+          badge: 'OFFICIAL PLAN',
+          duration: '12 Months',
+          durationMonths: 12,
+          originalPrice: 14000,
+          calculatedPrice: 11000,
+          discountPercent: 21,
+          monthlyRate: '₹917/mo',
+          highlightText: 'Naamkaran (Nakshatra & Numerology) + 5 Ceremonies + 5 Tools',
+          features: [
+            'Tools: Story library, Shloka audio, Vedic knowledge, IQ activities, Audio',
+            'Rituals: Naamkaran, Nishkraman, Annaprashan, Chudakarm, Karnavedha, Vidyarambh',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: 'Vedic Rituals & Tools',
+          description: '6 sacred childhood ceremonies + 5 tools.',
+          items: ['Naamkaran (Nakshatra & Numerology)', 'Nishkraman, Annaprashan, Chudakarm, Karnavedha, Vidyarambh'],
+        },
+      ],
+      deliverables: ['Nakshatra Naming Guide', 'All 6 Ritual Vidhis', 'Story & Shloka Audio'],
+      faculty: [{ name: 'Acharya Raghav Shastri', role: 'Vedic Samskara Expert', exp: '20+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'post_natal',
+      title: 'Post-Natal Care',
+      hindiTitle: 'प्रसवोत्तर देखभाल',
+      subtitle: 'After Childbirth • 5 Months Recovery & Baby Care',
+      category: 'After childbirth',
+      cardHighlights: ['5 Months • ₹11,000', '7 Baby & Mom Trackers', 'Loi Massage & Sakhi Support'],
+      badge: '5 MONTHS',
+      color: '#F59E0B',
+      rating: 4.9,
+      reviewsCount: 1940,
+      enrolledCount: '5,100+ Mothers',
+      overview: '5-month post-natal recovery & baby care programme with registration (Mother name, Delivery date, Normal/C-section), 7 trackers, Loi massage, lactation, hygiene, self-care & Meri Apni Sakhi.',
+      whoIsItFor: 'New mothers after childbirth.',
+      stage: 'post_natal',
+      duration: '5 Months',
+      durationDays: 150,
+      durationMonths: 5,
+      tools: [
+        { id: 'baby_weight', title: 'Baby Weight Tracker', icon: '⚖️', description: 'Track weekly infant weight growth', route: 'PostNatal' },
+        { id: 'baby_sleep', title: 'Baby Sleep-Time Tracker', icon: '😴', description: 'Log naps & night sleep patterns', route: 'PostNatal' },
+        { id: 'moment_capture', title: 'Moment Capture', icon: '📸', description: 'Save baby’s precious firsts', route: 'PostNatal' },
+        { id: 'feeding_tracker', title: 'Feeding Tracker', icon: '🍼', description: 'Breastfeeding side & timer log', route: 'PostNatal' },
+        { id: 'vaccination', title: 'Vaccination Tracker', icon: '💉', description: 'Immunization schedule reminders', route: 'PostNatal' },
+        { id: 'recovery_tracker', title: 'Recovery Tracker', icon: '💗', description: 'Postpartum healing & energy log', route: 'PostNatal' },
+        { id: 'mothers_diary', title: "Mother's Diary", icon: '📓', description: 'Private notes pad for mom', route: 'PostNatal' },
+      ],
+      unlockedModules: ['activities', 'diet', 'doctor_chat', 'mood'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'post-natal-5m',
+          name: 'Post-Natal Care (5 Months)',
+          tagline: 'Mother Recovery + Baby Care + 7 Trackers',
+          badge: '5 MONTHS PLAN',
+          duration: '5 Months',
+          durationMonths: 5,
+          originalPrice: 14000,
+          calculatedPrice: 11000,
+          discountPercent: 21,
+          monthlyRate: '₹2,200/mo',
+          highlightText: '7 Tools + Normal Delivery Care + Meri Apni Sakhi',
+          features: [
+            'Tools: Baby weight, Sleep-time, Moment capture, Feeding, Vaccination, Recovery & Mother diary',
+            'Activities: Nutrition, Yoga, Baby Care (Massage/Loi, Feeding, Diapering, Hygiene, Sleep), Self-Care & Sakhi',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: '7 Trackers & Post-Natal Activities',
+          description: 'Holistic mother & newborn recovery.',
+          items: [
+            'Nutrition, Yoga, Massage (Loi), Feeding, Diapering (Langot), Baby Hygiene, Sleep & Health Care',
+            'Mother Self-Care, Relaxing Zone, Family Time, Spiritual Support & Meri Apni Sakhi',
+          ],
+        },
+      ],
+      deliverables: ['5-Month Recovery Plan', '7 Post-Natal Trackers', 'Meri Apni Sakhi Counselling'],
+      faculty: [{ name: 'Dr. Kavita Rao', role: 'Postpartum & Lactation Specialist', exp: '15+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'prodigy',
+      title: 'Prodigy',
+      hindiTitle: 'प्रॉडिजी',
+      subtitle: 'Child (0–6 Years) • Age Slabs & Development Videos',
+      category: 'Child (0-6 years)',
+      cardHighlights: ['₹2,50,000 • With/Without Kit', '5 Age Slabs (0–36m)', '6 Brain & Motor Domains'],
+      badge: 'AGE SLABS',
+      color: '#0EA5E9',
+      rating: 4.9,
+      reviewsCount: 920,
+      enrolledCount: '1,400+ Parents',
+      overview: 'Early child development across 5 age slabs (0–6m, 6–12m, 12–18m, 18–24m, 24–36m) with With Kit / Without Kit options covering Sensory, Motor, Cognitive, Emotional, Social & Language development.',
+      whoIsItFor: 'Parents of children aged 0–6 years.',
+      stage: 'child_0_6',
+      duration: '0–6 Years (Age Slabs)',
+      durationDays: 365,
+      durationMonths: 12,
+      tools: [
+        { id: 'slab_selector', title: 'Age Slab Selector', icon: '📅', description: '0–6m, 6–12m, 12–18m, 18–24m, 24–36m', route: 'Prodigy' },
+        { id: 'kit_option', title: 'Prodigy Kit Option', icon: '🎁', description: 'Choose With Kit or Without Kit', route: 'Prodigy' },
+        { id: 'dev_videos', title: 'Development Videos & Guides', icon: '🎬', description: '6 core brain & motor domains', route: 'Prodigy' },
+      ],
+      unlockedModules: ['activities', 'doctor_chat', 'live'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'prodigy-with-kit',
+          name: 'Prodigy Programme (With Kit)',
+          tagline: 'All 6 Development Areas + Physical Kit + Experts',
+          badge: 'WITH KIT',
+          duration: 'Full Age Slabs',
+          durationMonths: 12,
+          originalPrice: 250000,
+          calculatedPrice: 250000,
+          discountPercent: 0,
+          monthlyRate: 'Complete Plan',
+          highlightText: '5 Age Slabs + Activity Videos + Written Guidelines + Kit',
+          features: ['Sensory, Motor, Cognitive, Emotional, Social & Language videos + written guidelines', 'Physical Kit + Expert access'],
+        },
+        {
+          id: 'prodigy-without-kit',
+          name: 'Prodigy Programme (Without Kit)',
+          tagline: 'Digital Videos + Written Guidelines + Experts',
+          badge: 'WITHOUT KIT',
+          duration: 'Full Age Slabs',
+          durationMonths: 12,
+          originalPrice: 250000,
+          calculatedPrice: 250000,
+          discountPercent: 0,
+          monthlyRate: 'Digital Plan',
+          highlightText: '5 Age Slabs + Activity Videos + Written Guidelines',
+          features: ['Sensory, Motor, Cognitive, Emotional, Social & Language videos + written guidelines', 'Expert access'],
+        },
+      ],
+      modules: [
+        {
+          title: '6 Development Domains + Expert Support',
+          description: 'Activities video & written guideline per domain across 5 age slabs.',
+          items: ['Sensory, Motor, Cognitive, Emotional, Social & Language development', 'Expert support'],
+        },
+      ],
+      deliverables: ['Age-Slab Video Library', 'Written Guidelines', 'Expert Support'],
+      faculty: [{ name: 'Dr. Seema Sharma', role: 'Child Development Specialist', exp: '17+ Yrs' }],
+      faqs: [],
+    },
+    {
+      id: 'parenting',
+      title: 'Parenting',
+      hindiTitle: 'पेरेंटिंग कार्यक्रम',
+      subtitle: 'Parents • 11 Modules, Discipline & Mera Sitara Tracker',
+      category: 'Parents',
+      cardHighlights: ['₹30,000 • 11 Modules', 'Discipline & Progress Chart', 'Santan Values & Expert Q&A'],
+      badge: '11 MODULES',
+      color: '#DB2777',
+      rating: 4.9,
+      reviewsCount: 2310,
+      enrolledCount: '7,600+ Parents',
+      overview: '11-module Parenting programme (0–3 yrs & growing kids) with Child Development, Positive Parenting, Behaviour Management, Santan Values (Astro Parenting), Discipline Tracker & Mera Sitara Progress Tracker.',
+      whoIsItFor: 'Parents nurturing happy, confident, value-rooted children.',
+      stage: 'parents',
+      duration: '12 Weeks',
+      durationDays: 84,
+      durationMonths: 3,
+      tools: [
+        { id: 'discipline_tracker', title: 'Discipline Tracker', icon: '📋', description: 'Track daily routines & screen-time habits', route: 'Parenting' },
+        { id: 'progress_tracker', title: 'Mera Sitara & Progress Tracker', icon: '⭐', description: 'Earn +10 stars, milestones & weekly chart', route: 'Parenting' },
+        { id: 'expert_qa', title: 'Expert Support Q&A', icon: '👩‍⚕️', description: 'Ask child development specialists', route: 'Parenting' },
+      ],
+      unlockedModules: ['activities', 'doctor_chat', 'live'],
+      status: 'active',
+      tiers: [
+        {
+          id: 'parenting-full',
+          name: 'Parenting Complete Programme',
+          tagline: '11 Modules + Discipline & Mera Sitara Trackers',
+          badge: 'OFFICIAL PLAN',
+          duration: '12 Weeks + Ongoing',
+          durationMonths: 12,
+          originalPrice: 36000,
+          calculatedPrice: 30000,
+          discountPercent: 17,
+          monthlyRate: '₹2,500/mo',
+          highlightText: 'All 11 Modules + Santan Values + Discipline & Progress Trackers',
+          features: [
+            '11 Modules: Child Development, Child Care, Positive Parenting, Communication, Behaviour, Emotional, Health, Play, Confidence, Santan Values, Expert Support',
+            'Tools: Discipline tracker & Colourful Progress tracker (Mera Sitara Stars)',
+          ],
+        },
+      ],
+      modules: [
+        {
+          title: '11 Parenting & Santan Values Modules',
+          description: '8-step weekly flow with star milestones and expert Q&A.',
+          items: [
+            'Understanding Child Development, Child Care, Positive Parenting, Communication, Managing Behaviour',
+            'Emotional Development, Health/Hygiene, Learning Through Play, Building Confidence, Santan Values, Expert Support',
+          ],
+        },
+      ],
+      deliverables: ['11 Parenting Modules', 'Discipline Tracker', 'Mera Sitara Progress Chart'],
+      faculty: [{ name: 'Dr. Seema Sharma', role: 'Child Development Specialist', exp: '17+ Yrs' }],
+      faqs: [],
+    },
+  ];
+
+  const legacyDuplicateIds = new Set(['infant_care', 'consultations']);
+  const currentPrograms = ProgramSchemesCollection.read().filter(
+    (p) => !legacyDuplicateIds.has(p.id)
+  );
+  let syncedOfficial =
+    currentPrograms.length !== ProgramSchemesCollection.read().length;
+  for (const official of officialPrograms) {
+    const idx = currentPrograms.findIndex((p) => p.id === official.id);
+    if (idx === -1) {
+      currentPrograms.push(official);
+      syncedOfficial = true;
+    } else if (
+      !currentPrograms[idx].stage ||
+      currentPrograms[idx].stage !== official.stage ||
+      !currentPrograms[idx].tools ||
+      currentPrograms[idx].tools.length === 0 ||
+      !currentPrograms[idx].tiers ||
+      currentPrograms[idx].tiers[0]?.id !== official.tiers[0]?.id
+    ) {
+      currentPrograms[idx] = {
+        ...currentPrograms[idx],
+        ...official,
+        experienceConfig: currentPrograms[idx].experienceConfig,
+      };
+      syncedOfficial = true;
+    }
+  }
+  if (syncedOfficial) {
+    ProgramSchemesCollection.write(currentPrograms);
   }
 
   // Ensure experienceConfig is populated for all existing programs
@@ -2177,6 +2824,10 @@ export async function executeAcidTransaction<T>(
     for (const [filePath, content] of snapshots.entries()) {
       try {
         fs.writeFileSync(filePath, content, 'utf-8');
+        const col = collections.find((c) => c.filePath === filePath);
+        if (col) {
+          col.write(JSON.parse(content || '[]'));
+        }
       } catch (rollbackErr) {
         console.error(`Fatal: Failed to rollback file ${filePath}:`, rollbackErr);
       }
@@ -2185,4 +2836,52 @@ export async function executeAcidTransaction<T>(
   } finally {
     release!();
   }
+}
+
+/**
+ * Hydrate all registered collections from MongoDB on startup.
+ * If a MongoDB collection is empty and local seed data exists, seed MongoDB once.
+ */
+export async function hydrateAllCollectionsFromMongo(): Promise<void> {
+  const db = getMongoDb();
+  if (!db) return;
+
+  let hydratedCount = 0;
+  let seededCount = 0;
+
+  for (const col of registeredCollections) {
+    try {
+      const mongoCol = db.collection(col.name);
+      const docs = await mongoCol.find({}).toArray();
+
+      if (docs.length > 0) {
+        const normalized = docs.map((d: any) => ({
+          ...d,
+          _id: d._id ? String(d._id) : undefined,
+        }));
+        col.writeLocalOnly(normalized);
+        hydratedCount++;
+      } else {
+        const localDocs = col.read();
+        if (localDocs.length > 0) {
+          const docsToSeed = localDocs.map((item: any, idx: number) => ({
+            ...item,
+            _id: item._id || item.id || `${col.name}_seed_${idx}`,
+          }));
+          await mongoCol.insertMany(docsToSeed as any[]);
+          seededCount++;
+        }
+      }
+    } catch (err: any) {
+      console.error(`[MongoDB] Failed hydrating collection "${col.name}":`, err?.message || err);
+    }
+  }
+
+  console.log(
+    `[MongoDB] ✅ Sync ready (${hydratedCount} collections hydrated from MongoDB, ${seededCount} seeded)`
+  );
+}
+
+export async function flushMongoWrites(): Promise<void> {
+  await Promise.all(Array.from(pendingMongoSyncs.values()));
 }

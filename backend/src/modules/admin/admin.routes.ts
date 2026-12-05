@@ -4,12 +4,27 @@ import { supportController } from '../support/support.controller';
 import { classesController } from '../classes/classes.controller';
 import { coursesController } from '../courses/courses.controller';
 import { activityController } from '../activity/activity.controller';
-import { authMiddleware, requireAdmin, requireSuperAdmin } from '../../shared/middlewares/authMiddleware';
+import {
+  authMiddleware,
+  requireAdmin,
+  requireAstrologerOrAdmin,
+  requireSuperAdmin,
+} from '../../shared/middlewares/authMiddleware';
 import { uploadBabyMiddleware } from '../../shared/middlewares/babyUploadMiddleware';
+import multer from 'multer';
 
 const router = Router();
+const pdfUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
-// Protect ALL admin routes with authMiddleware and requireAdmin by default
+// Astrology Consultations (Accessible to Astrologer, Admin & Super Admin)
+router.get('/astrology/consultations', authMiddleware, requireAstrologerOrAdmin, adminController.listAstrologyConsultations);
+router.put('/astrology/consultations/:id/accept', authMiddleware, requireAstrologerOrAdmin, adminController.acceptAstrologyConsultation);
+router.put('/astrology/consultations/:id/decline', authMiddleware, requireAstrologerOrAdmin, adminController.declineAstrologyConsultation);
+router.put('/astrology/consultations/:id/zoom', authMiddleware, requireAstrologerOrAdmin, adminController.updateAstrologyZoom);
+router.post('/astrology/consultations/:id/pdf', authMiddleware, requireAstrologerOrAdmin, pdfUpload.single('pdf'), adminController.uploadAstrologyPdf);
+router.post('/astrology/consultations/:id/chat', authMiddleware, requireAstrologerOrAdmin, adminController.replyAstrologyChat);
+
+// Protect ALL remaining admin routes with authMiddleware and requireAdmin by default
 router.use(authMiddleware, requireAdmin);
 
 // Super-admin exclusive: 3-Tier Role Management (Assign / Promote / Demote)

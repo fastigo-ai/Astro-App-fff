@@ -423,6 +423,214 @@ const DEFAULT_COURSE_EXPERIENCES: Record<string, ICourseExperience> = {
       'Personalized Remedies & Yantras',
     ],
   },
+  astrology: {
+    title: 'Astrology & Kundali',
+    hindiTitle: 'ज्योतिष एवं कुंडली परामर्श',
+    taglinePill: 'सभी चरणों के लिए वैदिक ज्योतिष व कुंडली विश्लेषण',
+    themeColor: '#8B5CF6',
+    timelineMode: 'consultations',
+    timelineLabel: 'Consultation',
+    mentor: {
+      showBanner: true,
+      classTitle: '1-on-1 Couple Horoscope & Kundali',
+      mentorName: 'Acharya Vidyadhar Bhatt',
+      subtitle: 'Vedic Astrologer (With/Without Kundali PDF)',
+      avatarKey: 'mentor_prof',
+    },
+    activityCard: {
+      title: 'Astrology & Kundali',
+      titleBig: 'Couple Jyotish',
+      sub: '₹2,100 – ₹3,100',
+      imageKey: 'consultations',
+    },
+    importanceCard: {
+      titleSmall: 'Importance of',
+      titleBig: 'COUPLE KUNDALI',
+      sub: 'for Remedies & Harmony',
+      imageKey: 'baby_cute',
+    },
+    featureReelTitle: 'Astrology Consultation Deliverables',
+    reelItems: [
+      { id: 1, title: '1. Both Partners Registration', subtitle: 'Submit Name, Date of Birth, Time of Birth & Place of Birth of both partners.', duration: 'Registration Form', imageKey: 'consultations' },
+      { id: 2, title: '2. Live Zoom Consultation', subtitle: 'Direct 1-on-1 Zoom consultation with our senior Vedic Astrologer.', duration: 'Zoom Session', imageKey: 'mentor_prof' },
+      { id: 3, title: '3. Horoscope Analysis', subtitle: 'Detailed planetary alignment & 5th house Putra Bhava evaluation.', duration: 'Analysis', imageKey: 'garbhdhaan_sanskar' },
+      { id: 4, title: '4. Gemstone Advice & Remedies', subtitle: 'Personalized gemstone suggestions, mantras & Vedic remedies.', duration: 'Remedies', imageKey: 'garbh_sanskar' },
+      { id: 5, title: '5. Kundali PDF Report (₹3,100)', subtitle: 'Complete downloadable birth chart PDF report (or ₹2,100 without PDF).', duration: 'PDF Report', imageKey: 'bal_sanskar' },
+    ],
+    audioLibTitle: 'Navagraha & Vedic Remedies Audio',
+    audioLibSubtitle: 'Graha Shanti Stotras, Navagraha Beej Mantras & Peace Chants 🎵',
+    toolsTitle: 'Astrology Tools & Deliverables',
+    toolPills: ['📝 Both Partners Birth Form', '🎥 Zoom Consultation Link', '📄 Kundali PDF (₹3,100)'],
+    widgets: {
+      showThoughtOfDay: true,
+      showLiveSessions: true,
+      showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
+    },
+    featuresSummaryList: [
+      'With Kundali PDF (₹3,100) or Without Kundali PDF (₹2,100)',
+      'Both Partners Birth Details (Name, DOB, TOB, POB)',
+      'Zoom Link Option for 1-on-1 Consultation',
+      'Horoscope Analysis, Gemstone Advice & Remedies',
+    ],
+  },
+  post_natal: {
+    title: 'Post-Natal Care',
+    hindiTitle: 'प्रसवोत्तर देखभाल',
+    taglinePill: 'प्रसव के बाद ५ माह तक माँ और शिशु की संपूर्ण देखभाल',
+    themeColor: '#D97706',
+    timelineMode: 'infant_months',
+    timelineLabel: 'Post-Natal Month',
+    mentor: {
+      showBanner: true,
+      classTitle: '5-Month Postpartum & Baby Care',
+      mentorName: 'Dr. Kavita Rao',
+      subtitle: 'Lactation & Postpartum Specialist',
+      avatarKey: 'mentor_prof',
+    },
+    activityCard: {
+      title: 'Post-Natal Care',
+      titleBig: '5 Months Plan',
+      sub: 'Mother & Newborn',
+      imageKey: 'infant_care',
+    },
+    importanceCard: {
+      titleSmall: 'Importance of',
+      titleBig: 'POST-NATAL CARE',
+      sub: 'Strength, Lactation & Bonding',
+      imageKey: 'baby_cute',
+    },
+    featureReelTitle: 'Post-Natal Activities & Care',
+    reelItems: [
+      { id: 1, title: '1. Postpartum Nutrition & Yoga', subtitle: 'Postpartum strength, lactation nutrition, gentle poses & Pranayama.', duration: '5 Months', imageKey: 'infant_care' },
+      { id: 2, title: '2. Baby Care: Massage (Loi) & Feeding', subtitle: 'Infant massage, Loi, breastfeeding positions, burping & hiccups.', duration: 'Daily Care', imageKey: 'bal_sanskar' },
+      { id: 3, title: '3. Diapering, Hygiene & Sleep', subtitle: 'Langot & diaper guide, bath, oral/nose care, swaddling & lullabies.', duration: 'Hygiene & Sleep', imageKey: 'garbh_sanskar' },
+      { id: 4, title: '4. Mother Self-Care & Relaxing Zone', subtitle: 'Skin care, rest, Yoga Nidra, meditation, hobbies & family time.', duration: 'Self-Care', imageKey: 'mentor_prof' },
+      { id: 5, title: '5. Meri Apni Sakhi & Spiritual Care', subtitle: 'Ishta Mantra, Sandhya Prarthana, expert & peer Sakhi counselling.', duration: 'Counselling', imageKey: 'consultations' },
+    ],
+    audioLibTitle: 'Lullabies & Postpartum Healing Audio',
+    audioLibSubtitle: 'Soothing Lullabies, Yoga Nidra & Ishta Mantra Chanting 🎵',
+    toolsTitle: '7 Post-Natal Tracking Tools',
+    toolPills: ['⚖️ Baby Weight', '😴 Sleep Tracker', '📸 Moment Capture', '🍼 Feeding', '💉 Vaccination', '💗 Recovery', '📓 Mother Diary'],
+    widgets: {
+      showThoughtOfDay: true,
+      showLiveSessions: true,
+      showBrainupedia: false,
+      showAudioLibrary: true,
+      showTools: true,
+    },
+    featuresSummaryList: [
+      'Registration by Mother Name, Delivery Date & Normal / C-Section',
+      '7 Trackers: Weight, Sleep, Moment, Feeding, Vaccination, Recovery & Diary',
+      'Normal Delivery Activities: Nutrition, Yoga, Loi Massage, Feeding & Hygiene',
+      'Meri Apni Sakhi Peer Support & Expert Counselling (₹11,000 / 5 Months)',
+    ],
+  },
+  prodigy: {
+    title: 'Prodigy',
+    hindiTitle: 'प्रॉडिजी (बाल विकास)',
+    taglinePill: 'आयु स्लैब (0–36 माह) के अनुसार शिशु का सर्वांगीण विकास',
+    themeColor: '#0284C7',
+    timelineMode: 'infant_months',
+    timelineLabel: 'Age Slab',
+    mentor: {
+      showBanner: true,
+      classTitle: 'Early Neuro & Motor Development',
+      mentorName: 'Dr. Seema Sharma',
+      subtitle: 'Child Development Specialist',
+      avatarKey: 'mentor_prof',
+    },
+    activityCard: {
+      title: 'Prodigy',
+      titleBig: '6 Brain Domains',
+      sub: '0–6 Years (With/Without Kit)',
+      imageKey: 'bal_sanskar',
+    },
+    importanceCard: {
+      titleSmall: 'Importance of',
+      titleBig: 'EARLY NEURO CARE',
+      sub: 'in 0–6 Years Growth',
+      imageKey: 'baby_cute',
+    },
+    featureReelTitle: 'Prodigy 6 Development Areas',
+    reelItems: [
+      { id: 1, title: '1. Sensory Development', subtitle: 'Activities video & written guideline for visual, auditory & touch stimulation.', duration: 'Video + Guide', imageKey: 'bal_sanskar' },
+      { id: 2, title: '2. Motor Development', subtitle: 'Gross & fine motor strengthening exercises by age slab.', duration: 'Video + Guide', imageKey: 'infant_care' },
+      { id: 3, title: '3. Cognitive Development', subtitle: 'Memory, logic, curiosity & object permanence play.', duration: 'Video + Guide', imageKey: 'garbh_sanskar' },
+      { id: 4, title: '4. Emotional & Social Development', subtitle: 'Attachment, responsive bonding, smiling & turn-taking play.', duration: 'Video + Guide', imageKey: 'mentor_prof' },
+      { id: 5, title: '5. Language Development & Experts', subtitle: 'Phonetics, storytelling, vocabulary + direct expert support.', duration: 'Video + Guide', imageKey: 'consultations' },
+    ],
+    audioLibTitle: 'Child Brain & Language Audio',
+    audioLibSubtitle: 'Rhythmic Phonetics, Vedic Sounds & Cognitive Rhymes 🎵',
+    toolsTitle: 'Prodigy Age Slabs & Options',
+    toolPills: ['📅 0–6m to 24–36m Slabs', '🎁 With Kit / Without Kit', '🎬 Videos & Written Guides'],
+    widgets: {
+      showThoughtOfDay: true,
+      showLiveSessions: true,
+      showBrainupedia: true,
+      showAudioLibrary: true,
+      showTools: true,
+    },
+    featuresSummaryList: [
+      'Select Age Slab: 0–6m, 6–12m, 12–18m, 18–24m, 24–36m',
+      'Options: With Kit or Without Kit (₹2,50,000)',
+      '6 Domains: Sensory, Motor, Cognitive, Emotional, Social & Language',
+      'Activity Videos, Written Guidelines & Expert Support',
+    ],
+  },
+  parenting: {
+    title: 'Parenting',
+    hindiTitle: 'सजग पेरेंटिंग कार्यक्रम',
+    taglinePill: 'ज्योतिष • आयुर्वेद • योग • पेरेंटिंग — 11 मॉड्यूल',
+    themeColor: '#DB2777',
+    timelineMode: 'infant_months',
+    timelineLabel: 'Parenting Week',
+    mentor: {
+      showBanner: true,
+      classTitle: '11-Module Conscious Parenting',
+      mentorName: 'Dr. Seema Sharma',
+      subtitle: 'Child Development & Parenting Expert',
+      avatarKey: 'mentor_prof',
+    },
+    activityCard: {
+      title: 'Parenting',
+      titleBig: '11 Modules',
+      sub: 'Mera Sitara & Discipline',
+      imageKey: 'bal_sanskar',
+    },
+    importanceCard: {
+      titleSmall: 'Importance of',
+      titleBig: 'SANTAN VALUES',
+      sub: '& Conscious Parenting',
+      imageKey: 'baby_cute',
+    },
+    featureReelTitle: 'Parenting Modules & Weekly Flow',
+    reelItems: [
+      { id: 1, title: '1. Child Development & Care', subtitle: 'Age-wise milestones, positive parenting & responsive attachment.', duration: 'Modules 1–3', imageKey: 'bal_sanskar' },
+      { id: 2, title: '2. Communication & Behaviour', subtitle: 'Muskaan Samvad, active listening, tantrums, anger & screen time.', duration: 'Modules 4–5', imageKey: 'infant_care' },
+      { id: 3, title: '3. Emotional & Health/Hygiene', subtitle: 'Managing emotions, healthy food, sleep, hygiene & safety.', duration: 'Modules 6–7', imageKey: 'garbh_sanskar' },
+      { id: 4, title: '4. Learning Through Play & Confidence', subtitle: 'Sensory/cognitive play, independence & self-esteem building.', duration: 'Modules 8–9', imageKey: 'mentor_prof' },
+      { id: 5, title: '5. Santan Values & Expert Support', subtitle: 'Daily moral tasks, astro parenting, +10 Stars & Expert Q&A.', duration: 'Modules 10–11', imageKey: 'consultations' },
+    ],
+    audioLibTitle: 'Parenting Stories & Santan Values Audio',
+    audioLibSubtitle: 'Moral Stories, Bedtime Rhymes & Positive Parenting Reflections 🎵',
+    toolsTitle: 'Parenting Tools & Trackers',
+    toolPills: ['📋 Discipline Tracker', '⭐ Mera Sitara Progress Chart', '👩‍⚕️ Expert Q&A'],
+    widgets: {
+      showThoughtOfDay: true,
+      showLiveSessions: true,
+      showBrainupedia: true,
+      showAudioLibrary: true,
+      showTools: true,
+    },
+    featuresSummaryList: [
+      'Child Age-Group Flow: 0–6m, 6–12m & 1–3 Years (₹30,000)',
+      'All 11 Modules including Santan Values (Astro Parenting)',
+      'Weekly Activities (+10 Stars) & Colourful Progress Chart',
+      'Discipline Tracker & Direct Expert Q&A Support',
+    ],
+  },
 };
 
 const resolveExperience = (
@@ -436,6 +644,14 @@ const resolveExperience = (
       ? 'beej_sanskar'
       : normId.includes('dhaan') || normId.includes('dhan') || normId.includes('conception')
       ? 'garbhdhaan_sanskar'
+      : normId.includes('astro') || normId.includes('kundli')
+      ? 'astrology'
+      : normId.includes('post_natal') || normId.includes('postnatal')
+      ? 'post_natal'
+      : normId.includes('prodigy')
+      ? 'prodigy'
+      : normId.includes('parenting')
+      ? 'parenting'
       : normId.includes('bal') || normId.includes('baal')
       ? 'bal_sanskar'
       : normId.includes('infant')
@@ -853,6 +1069,14 @@ export const CoursePreviewScreen = () => {
       ? 'beej_sanskar'
       : currentCourseId.includes('dhaan') || currentCourseId.includes('dhan') || currentCourseId.includes('conception')
       ? 'garbhdhaan_sanskar'
+      : currentCourseId.includes('astro') || currentCourseId.includes('kundli')
+      ? 'astrology'
+      : currentCourseId.includes('post_natal') || currentCourseId.includes('postnatal')
+      ? 'post_natal'
+      : currentCourseId.includes('prodigy')
+      ? 'prodigy'
+      : currentCourseId.includes('parenting')
+      ? 'parenting'
       : currentCourseId.includes('bal') || currentCourseId.includes('baal')
       ? 'bal_sanskar'
       : currentCourseId.includes('infant')

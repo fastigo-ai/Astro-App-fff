@@ -15,10 +15,12 @@ import { api } from '@/lib/api';
 
 export default function RecordedMasterclassesPage() {
   const [recordedList, setRecordedList] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
 
   const [formData, setFormData] = useState({
+    programId: 'garbh_sanskar',
     title: '',
     description: '',
     videoUrl: '',
@@ -32,9 +34,15 @@ export default function RecordedMasterclassesPage() {
   const loadRecorded = async () => {
     try {
       setLoading(true);
-      const res = await api.listRecorded();
-      if (res.success && res.data) {
-        setRecordedList(res.data);
+      const [recRes, crsRes] = await Promise.all([
+        api.listRecorded(),
+        api.listCourses().catch(() => ({ success: false, data: [] })),
+      ]);
+      if (recRes.success && recRes.data) {
+        setRecordedList(recRes.data);
+      }
+      if (crsRes.success && Array.isArray(crsRes.data)) {
+        setCourses(crsRes.data);
       }
     } catch (err: any) {
       console.error(err);
@@ -162,6 +170,29 @@ export default function RecordedMasterclassesPage() {
               <h3 className="text-lg font-bold text-slate-900">Upload Course Video Lesson</h3>
 
               <form onSubmit={handleUpload} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Course / Program *</label>
+                  <select
+                    value={formData.programId}
+                    onChange={(e) => setFormData({ ...formData, programId: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
+                  >
+                    {courses.length > 0 ? (
+                      courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="garbh_sanskar">Garbh Sanskar</option>
+                        <option value="beej_sanskar">Beej Sanskar</option>
+                        <option value="bal_sanskar">Bal Sanskar</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Lesson Title *</label>
                   <input

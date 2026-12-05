@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 
 export default function LiveZoomPage() {
   const [classes, setClasses] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -26,14 +27,16 @@ export default function LiveZoomPage() {
 
   // New Class Form State
   const [formData, setFormData] = useState({
+    programId: 'garbh_sanskar',
     title: '',
     subtitle: '',
     description: '',
     mentorName: 'Dr. Radhika Sen',
     mentorRole: 'Senior Ayurvedic Gynecologist',
+    trimester: 'All Trimesters',
     startTime: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
     durationMinutes: 60,
-    meetingUrl: 'https://zoom.us/j/9366128220?pwd=AstroBabyVedic',
+    meetingUrl: '',
     category: 'Gynaecology Q&A',
     maxAttendees: 200,
   });
@@ -41,9 +44,15 @@ export default function LiveZoomPage() {
   const loadClasses = async () => {
     try {
       setLoading(true);
-      const res = await api.listClasses();
-      if (res.success && res.data) {
-        setClasses(res.data);
+      const [clsRes, crsRes] = await Promise.all([
+        api.listClasses(),
+        api.listCourses().catch(() => ({ success: false, data: [] })),
+      ]);
+      if (clsRes.success && clsRes.data) {
+        setClasses(clsRes.data);
+      }
+      if (crsRes.success && Array.isArray(crsRes.data)) {
+        setCourses(crsRes.data);
       }
     } catch (err: any) {
       setError(err.message || 'Failed to fetch live classes');
@@ -164,9 +173,9 @@ export default function LiveZoomPage() {
                     </div>
 
                     <div className="flex items-center space-x-3">
-                      {cls.meetingUrl && !isCompleted && (
+                      {(cls.meetingUrl || cls.zoomLink || cls.joinUrl) && !isCompleted && (
                         <a
-                          href={cls.meetingUrl}
+                          href={cls.meetingUrl || cls.zoomLink || cls.joinUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 flex items-center"
@@ -204,7 +213,30 @@ export default function LiveZoomPage() {
             <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <h3 className="text-lg font-bold text-slate-900">Schedule Live Zoom Class</h3>
 
-              <form onSubmit={handleCreate} className="space-y-4">
+              <form onSubmit={handleCreate} className="space-y-3 max-h-[75vh] overflow-y-auto pr-1">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Course / Program *</label>
+                  <select
+                    value={formData.programId}
+                    onChange={(e) => setFormData({ ...formData, programId: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
+                  >
+                    {courses.length > 0 ? (
+                      courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="garbh_sanskar">Garbh Sanskar</option>
+                        <option value="beej_sanskar">Beej Sanskar</option>
+                        <option value="bal_sanskar">Bal Sanskar</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Session Title *</label>
                   <input
@@ -213,6 +245,17 @@ export default function LiveZoomPage() {
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="e.g. Weekly Live Q&A with Senior Gynecologist"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Description / Topics Covered</label>
+                  <textarea
+                    rows={2}
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder="What will parents learn in this live session?"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
                   />
                 </div>
