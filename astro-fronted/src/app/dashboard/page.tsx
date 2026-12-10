@@ -12,6 +12,10 @@ import {
   ArrowRight,
   Calendar,
   Sparkles,
+  IndianRupee,
+  RefreshCw,
+  AlertCircle,
+  Footprints,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import StatsCard from '@/components/StatsCard';
@@ -23,20 +27,22 @@ export default function DashboardOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadStats() {
-      try {
-        setLoading(true);
-        const res = await api.getStats();
-        if (res.success && res.data) {
-          setStats(res.data);
-        }
-      } catch (err: any) {
-        setError(err.message || 'Failed to fetch dashboard metrics');
-      } finally {
-        setLoading(false);
+  const loadStats = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await api.getStats();
+      if (res.success && res.data) {
+        setStats(res.data);
       }
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch dashboard metrics');
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadStats();
   }, []);
 
@@ -64,6 +70,21 @@ export default function DashboardOverviewPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-8">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between text-xs">
+            <div className="flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              onClick={loadStats}
+              className="px-3 py-1.5 rounded-xl font-bold bg-rose-600 text-white hover:bg-rose-700 transition"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Welcome Vedic Banner */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 border border-slate-800 p-8 text-white shadow-xl">
           <div className="relative z-10 max-w-2xl">
@@ -81,35 +102,82 @@ export default function DashboardOverviewPage() {
         </div>
 
         {/* Operational Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <StatsCard
-            title="Registered Mothers"
-            value={loading ? '...' : stats.totalUsers || '0'}
-            change="Active Parent Profiles"
-            icon={Users}
-            colorScheme="blue"
-          />
-          <StatsCard
-            title="Active Subscriptions"
-            value={loading ? '...' : stats.activeSubscriptions || '0'}
-            change="Premium Subscribers"
-            icon={BookOpen}
-            colorScheme="emerald"
-          />
-          <StatsCard
-            title="Upcoming Live Zoom Sessions"
-            value={loading ? '...' : stats.upcomingClasses || '0'}
-            change="Doctor & Guru Webinars"
-            icon={Video}
-            colorScheme="purple"
-          />
-          <StatsCard
-            title="Recorded Masterclasses"
-            value={loading ? '...' : stats.totalRecordedClasses || '0'}
-            change="Video & Audio Archives"
-            icon={PlayCircle}
-            colorScheme="saffron"
-          />
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+              Live Operational Metrics
+            </h3>
+            <button
+              onClick={loadStats}
+              disabled={loading}
+              className="inline-flex items-center space-x-1.5 text-xs font-semibold text-slate-600 hover:text-purple-700 transition"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-purple-600' : ''}`} />
+              <span>Refresh Metrics</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <StatsCard
+              title="Registered Mothers"
+              value={loading ? '...' : Number(stats.totalUsers ?? 0).toLocaleString('en-IN')}
+              change="Unique Parent Profiles"
+              icon={Users}
+              colorScheme="blue"
+            />
+            <StatsCard
+              title="Active Subscriptions"
+              value={loading ? '...' : Number(stats.activeSubscriptions ?? 0).toLocaleString('en-IN')}
+              change="Unique Active Enrollments"
+              icon={BookOpen}
+              colorScheme="emerald"
+            />
+            <StatsCard
+              title="Upcoming Live Zoom Sessions"
+              value={loading ? '...' : Number(stats.upcomingClasses ?? 0).toLocaleString('en-IN')}
+              change="Doctor & Guru Webinars"
+              icon={Video}
+              colorScheme="purple"
+            />
+            <StatsCard
+              title="Recorded Masterclasses"
+              value={loading ? '...' : Number(stats.totalRecordedClasses ?? 0).toLocaleString('en-IN')}
+              change="Video & Audio Archives"
+              icon={PlayCircle}
+              colorScheme="saffron"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <StatsCard
+              title="Total Revenue"
+              value={loading ? '...' : `₹${Number(stats.totalRevenue ?? 0).toLocaleString('en-IN')}`}
+              change="Captured Payments"
+              icon={IndianRupee}
+              colorScheme="emerald"
+            />
+            <StatsCard
+              title="Active Programs"
+              value={loading ? '...' : Number(stats.totalPrograms ?? 0).toLocaleString('en-IN')}
+              change={`${Number(stats.totalLessons ?? 0)} Published Lessons`}
+              icon={BookOpen}
+              colorScheme="saffron"
+            />
+            <StatsCard
+              title="Open Support Tickets"
+              value={loading ? '...' : Number(stats.openSupportTickets ?? 0).toLocaleString('en-IN')}
+              change={`${Number(stats.totalSupportTickets ?? 0)} Total Tickets`}
+              icon={LifeBuoy}
+              colorScheme="purple"
+            />
+            <StatsCard
+              title="Fetal Kicks Logged"
+              value={loading ? '...' : Number(stats.totalKicksLogged ?? 0).toLocaleString('en-IN')}
+              change={`${Number(stats.totalMoodLogs ?? 0)} Mood Check-ins`}
+              icon={Footprints}
+              colorScheme="blue"
+            />
+          </div>
         </div>
 
         {/* Quick Management Shortcuts */}

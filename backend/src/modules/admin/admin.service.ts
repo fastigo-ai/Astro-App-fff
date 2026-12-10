@@ -4,38 +4,62 @@ import { normalizePhoneNumber, parseDobInfo } from '../../shared/utils/dateUtils
 
 export const adminService = {
   getStats() {
-    const users = adminRepository.getAllUsers();
-    const subscriptions = adminRepository.getAllSubscriptions();
-    const payments = adminRepository.getAllPayments();
-    const programs = adminRepository.getAllPrograms();
-    const kicks = adminRepository.getAllKicks();
-    const moods = adminRepository.getAllMoods();
-    const coupons = adminRepository.getAllCoupons();
-    const classes = adminRepository.getAllClasses();
-    const recorded = adminRepository.getAllRecordedClasses();
-    const lessons = adminRepository.getAllCourseLessons();
-    const registrations = adminRepository.getAllClassRegistrations();
-    const dispatches = adminRepository.getAllDispatches();
-    const tickets = adminRepository.getAllSupportTickets();
+    const users = adminRepository.getAllUsers().filter((u: any) => !u.is_deleted);
+    const subscriptions = adminRepository.getAllSubscriptions().filter((s: any) => !s.is_deleted);
+    const payments = adminRepository.getAllPayments().filter((p: any) => !p.is_deleted);
+    const programs = adminRepository.getAllPrograms().filter((p: any) => !p.is_deleted);
+    const kicks = adminRepository.getAllKicks().filter((k: any) => !k.is_deleted);
+    const moods = adminRepository.getAllMoods().filter((m: any) => !m.is_deleted);
+    const coupons = adminRepository.getAllCoupons().filter((c: any) => !c.is_deleted);
+    const classes = adminRepository.getAllClasses().filter((c: any) => !c.is_deleted);
+    const recorded = adminRepository.getAllRecordedClasses().filter((r: any) => !r.is_deleted);
+    const lessons = adminRepository.getAllCourseLessons().filter((l: any) => !l.is_deleted);
+    const registrations = adminRepository.getAllClassRegistrations().filter((r: any) => !r.is_deleted);
+    const dispatches = adminRepository.getAllDispatches().filter((d: any) => !d.is_deleted);
+    const tickets = adminRepository.getAllSupportTickets().filter((t: any) => !t.is_deleted);
 
-    const activeSubs = subscriptions.filter((s) => s.status === 'active');
-    const totalRevenue = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-    const openTickets = tickets.filter((t) => t.status === 'open');
+    // Deduplicate users by normalized phone (matching getUsers())
+    const uniqueUserKeys = new Set(
+      users.map((u: any) => normalizePhoneNumber(u.phone) || u.userId || u._id || 'unknown')
+    );
+
+    // Count unique active (phone, programId) enrollments that have not expired
+    const nowMs = Date.now();
+    const activeSubs = subscriptions.filter((s: any) => {
+      if (s.status !== 'active') return false;
+      if (s.expiresAt) {
+        const expMs = new Date(s.expiresAt).getTime();
+        if (!Number.isNaN(expMs) && expMs < nowMs) return false;
+      }
+      return true;
+    });
+    const uniqueActiveEnrollments = new Set(
+      activeSubs.map((s: any) => {
+        const phoneKey = normalizePhoneNumber(s.phone) || s.userId || s._id || 'unknown';
+        const progKey = s.programId === 'garbhadhaan' ? 'garbhdhaan_sanskar' : s.programId || 'garbh_sanskar';
+        return `${phoneKey}:${progKey}`;
+      })
+    );
+
+    const totalRevenue = payments
+      .filter((p: any) => !p.status || ['captured', 'paid', 'success'].includes(String(p.status).toLowerCase()))
+      .reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+    const openTickets = tickets.filter((t: any) => t.status === 'open' || t.status === 'in_progress');
 
     return {
-      totalUsers: users.length,
-      activeSubscriptions: activeSubs.length,
+      totalUsers: uniqueUserKeys.size,
+      activeSubscriptions: uniqueActiveEnrollments.size,
       totalRevenue,
-      totalPrograms: programs.filter((p) => p.status !== 'archived').length,
-      totalLessons: lessons.filter((l) => l.status !== 'draft').length,
-      totalCoupons: coupons.filter((c) => c.status === 'active').length,
+      totalPrograms: programs.filter((p: any) => p.status !== 'archived').length,
+      totalLessons: lessons.filter((l: any) => l.status !== 'draft').length,
+      totalCoupons: coupons.filter((c: any) => c.status === 'active').length,
       upcomingClasses: classes.filter(
-        (c) => c.status === 'upcoming' || c.status === 'live' || c.status === 'live_today'
+        (c: any) => c.status === 'upcoming' || c.status === 'live' || c.status === 'live_today'
       ).length,
-      totalRecordedClasses: recorded.filter((r) => r.status === 'published').length,
-      totalClassRegistrations: registrations.filter((r) => r.status !== 'cancelled').length,
-      activeDispatches: dispatches.filter((d) => d.status !== 'delivered').length,
-      totalKicksLogged: kicks.reduce((sum, k) => sum + (k.totalKicks || 0), 0),
+      totalRecordedClasses: recorded.filter((r: any) => r.status === 'published').length,
+      totalClassRegistrations: registrations.filter((r: any) => r.status !== 'cancelled').length,
+      activeDispatches: dispatches.filter((d: any) => d.status !== 'delivered').length,
+      totalKicksLogged: kicks.reduce((sum: number, k: any) => sum + (k.totalKicks || 0), 0),
       totalMoodLogs: moods.length,
       totalSupportTickets: tickets.length,
       openSupportTickets: openTickets.length,
@@ -43,9 +67,9 @@ export const adminService = {
   },
 
   getUsers() {
-    const rawUsers = adminRepository.getAllUsers();
-    const subscriptions = adminRepository.getAllSubscriptions();
-    const payments = adminRepository.getAllPayments();
+    const rawUsers = adminRepository.getAllUsers().filter((u: any) => !u.is_deleted);
+    const subscriptions = adminRepository.getAllSubscriptions().filter((s: any) => !s.is_deleted);
+    const payments = adminRepository.getAllPayments().filter((p: any) => !p.is_deleted);
 
     // Deduplicate and merge users by normalized phone number
     const userMap = new Map<string, any>();

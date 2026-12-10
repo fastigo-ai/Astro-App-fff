@@ -410,12 +410,12 @@ export default function DailyActivitiesPage() {
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
             Select Gestational Month:
           </p>
-          <div className="flex items-center space-x-2 overflow-x-auto pb-2">
+          <div className="flex flex-wrap items-center gap-2">
             {VEDIC_MONTH_MILESTONES.map((m) => (
               <button
                 key={m.month}
                 onClick={() => setSelectedMonth(m.month)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
                   selectedMonth === m.month
                     ? 'bg-saffron-600 text-white shadow-md shadow-saffron-900/20'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'

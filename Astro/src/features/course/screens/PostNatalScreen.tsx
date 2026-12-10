@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -85,6 +86,34 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
   const [activeTool, setActiveTool] = useState(POST_NATAL_TOOLS[0]);
   const [toolInput, setToolInput] = useState('');
   const [toolLogs, setToolLogs] = useState<Record<string, string[]>>({});
+  const LOGS_STORAGE_KEY = `@astrobaby_postnatal_logs_${user?.phone || 'guest'}`;
+
+  useEffect(() => {
+    AsyncStorage.getItem(LOGS_STORAGE_KEY)
+      .then((val) => {
+        if (val) setToolLogs(JSON.parse(val));
+      })
+      .catch(() => {});
+
+    api
+      .get('/api/v1/activities/post-natal/trackers', {
+        params: user?.phone ? { phone: user.phone } : undefined,
+      })
+      .then((res) => {
+        const d = res.data?.data;
+        if (!d) return;
+        if (d.motherName) setMotherName(d.motherName);
+        if (d.deliveryDate) setDeliveryDate(d.deliveryDate);
+        if (d.deliveryType === 'normal' || d.deliveryType === 'c_section') {
+          setDeliveryType(d.deliveryType);
+        }
+        if (d.toolLogs && typeof d.toolLogs === 'object') {
+          setToolLogs(d.toolLogs);
+          AsyncStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(d.toolLogs)).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [LOGS_STORAGE_KEY, user?.phone]);
 
   const handleSaveProfile = async () => {
     if (!motherName.trim() || !deliveryDate.trim()) {
@@ -93,12 +122,14 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
     }
     try {
       setSavingProfile(true);
-      await api.post('/api/v1/subscription/post-natal-profile', {
+      const payload = {
         phone: user?.phone,
         motherName: motherName.trim(),
         deliveryDate: deliveryDate.trim(),
         deliveryType,
-      });
+      };
+      await api.post('/api/v1/subscription/post-natal-profile', payload);
+      api.post('/api/v1/activities/post-natal/trackers', payload).catch(() => {});
       Alert.alert('Saved', 'Post-natal care profile saved successfully.');
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not save profile.');
@@ -109,10 +140,22 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleLogTool = () => {
     if (!toolInput.trim()) return;
-    setToolLogs((prev) => ({
-      ...prev,
-      [activeTool.id]: [toolInput.trim(), ...(prev[activeTool.id] || [])].slice(0, 5),
-    }));
+    const timestamp = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    const entry = `${timestamp}: ${toolInput.trim()}`;
+    setToolLogs((prev) => {
+      const next = {
+        ...prev,
+        [activeTool.id]: [entry, ...(prev[activeTool.id] || [])].slice(0, 15),
+      };
+      AsyncStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      api
+        .post('/api/v1/activities/post-natal/trackers', {
+          phone: user?.phone,
+          toolLogs: next,
+        })
+        .catch(() => {});
+      return next;
+    });
     setToolInput('');
   };
 
@@ -284,6 +327,22 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
             ))}
           </View>
         ))}
+
+        {/* Quick Connect: Meri Apni Sakhi & Live Expert Sessions */}
+        <View style={styles.row}>
+          <TouchableOpacity
+            style={[styles.typeBtn, { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' }]}
+            onPress={() => navigation.navigate('SupportChat')}
+          >
+            <Text style={[styles.typeText, { color: '#B45309' }]}>💛 Meri Apni Sakhi</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.typeBtn, { borderColor: '#0284C7', backgroundColor: '#F0F9FF' }]}
+            onPress={() => navigation.navigate('LiveSessions')}
+          >
+            <Text style={[styles.typeText, { color: '#0369A1' }]}>🎥 Live Expert Sessions</Text>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.ctaBtn}

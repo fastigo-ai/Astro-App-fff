@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { theme } from '~/shared/theme';
 
 import { DashboardHeader } from '../components/DashboardHeader';
+import { HomeProfileCard } from '../components/HomeProfileCard';
 import { BabyDailyGrowthTracker } from '../components/BabyDailyGrowthTracker';
 import { PreconceptionCycleTracker } from '../components/PreconceptionCycleTracker';
 import { InfantMilestoneTracker } from '../components/InfantMilestoneTracker';
@@ -59,6 +60,9 @@ export const DashboardScreen = () => {
         scrollEventThrottle={16}
         onScroll={(e) => useScrollStore.getState().setScrollY(e.nativeEvent.contentOffset.y)}
       >
+        {/* User Registration Profile Summary on Homepage */}
+        <HomeProfileCard />
+
         {/* Plan Days Remaining / Expiry Halt Banner */}
         {isPlanExpired ? (
           <TouchableOpacity

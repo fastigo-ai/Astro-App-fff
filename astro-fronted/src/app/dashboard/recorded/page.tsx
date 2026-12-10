@@ -9,15 +9,36 @@ import {
   Clock,
   User,
   Sparkles,
+  Search,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
+
+function formatVideoDuration(item: any): string {
+  const mins = item.durationMinutes ?? (item.durationSeconds ? Math.round(Number(item.durationSeconds) / 60) : null);
+  if (mins && Number(mins) > 0) return `${mins}m`;
+  if (item.duration) return String(item.duration);
+  return '45m';
+}
+
+function formatViews(item: any): string {
+  const raw = item.viewsCount ?? item.views ?? 0;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/view/i.test(trimmed)) return trimmed.replace(/\b1\s+views\b/i, '1 view');
+    return trimmed === '1' ? '1 view' : `${trimmed} views`;
+  }
+  const num = Number(raw) || 0;
+  return `${num} ${num === 1 ? 'view' : 'views'}`;
+}
 
 export default function RecordedMasterclassesPage() {
   const [recordedList, setRecordedList] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterProgram, setFilterProgram] = useState('all');
 
   const [formData, setFormData] = useState({
     programId: 'garbh_sanskar',
@@ -92,17 +113,57 @@ export default function RecordedMasterclassesPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {/* Search & Course Filter */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search recorded videos by title, mentor, or category..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+          <select
+            value={filterProgram}
+            onChange={(e) => setFilterProgram(e.target.value)}
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="all">All Courses ({recordedList.length})</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>{c.title}</option>
+            ))}
+          </select>
+        </div>
+
         {loading ? (
           <div className="text-center py-12 text-slate-400 text-sm">Loading video archive...</div>
-        ) : recordedList.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
-            <PlayCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h4 className="font-bold text-slate-700">No recorded masterclasses</h4>
-            <p className="text-xs text-slate-400 mt-1">Upload daily video lessons or publish live Zoom recordings.</p>
-          </div>
-        ) : (
+        ) : (() => {
+          const filtered = recordedList.filter((item) => {
+            const q = searchQuery.trim().toLowerCase();
+            const matchesSearch =
+              !q ||
+              String(item.title || '').toLowerCase().includes(q) ||
+              String(item.mentorName || '').toLowerCase().includes(q) ||
+              String(item.category || '').toLowerCase().includes(q);
+            const matchesProg = filterProgram === 'all' || item.programId === filterProgram;
+            return matchesSearch && matchesProg;
+          });
+
+          if (filtered.length === 0) {
+            return (
+              <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
+                <PlayCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <h4 className="font-bold text-slate-700">No recorded masterclasses match</h4>
+                <p className="text-xs text-slate-400 mt-1">Try clearing your filter or upload a new video lesson.</p>
+              </div>
+            );
+          }
+
+          return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {recordedList.map((item) => (
+            {filtered.map((item) => (
               <div
                 key={item.id}
                 className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition"
@@ -120,7 +181,7 @@ export default function RecordedMasterclassesPage() {
                       </div>
                     </div>
                     <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/70 text-white text-[11px] font-mono">
-                      {item.durationMinutes}m
+                      {formatVideoDuration(item)}
                     </div>
                   </div>
 
@@ -133,9 +194,11 @@ export default function RecordedMasterclassesPage() {
 
                     <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                       <span className="flex items-center">
-                        <User className="w-3.5 h-3.5 mr-1" /> {item.mentorName}
+                        <User className="w-3.5 h-3.5 mr-1" /> {item.mentorName || 'Astrobaby Mentor'}
                       </span>
-                      <span className="font-medium text-slate-700">Views: {item.viewsCount || 0}</span>
+                      <span className="font-medium text-slate-700">
+                        {formatViews(item)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -161,7 +224,8 @@ export default function RecordedMasterclassesPage() {
               </div>
             ))}
           </div>
-        )}
+          );
+        })()}
 
         {/* Upload Video Modal */}
         {showUploadModal && (

@@ -625,6 +625,97 @@ export const activityService = {
     return merged;
   },
 
+  getJourneySection<T extends Record<string, any>>(phone: string, field: string, defaults: T): T {
+    const norm = normalizePhoneNumber(phone) || phone;
+    const journey = UserJourneysCollection.read().find(
+      (j) => j.phone === phone || (norm && normalizePhoneNumber(j.phone) === norm)
+    ) as any;
+    const saved = journey?.[field];
+    return saved ? { ...defaults, ...saved } : defaults;
+  },
+
+  async saveJourneySection<T extends Record<string, any>>(
+    phone: string,
+    field: string,
+    defaults: T,
+    patch: Record<string, any>
+  ): Promise<T & { updatedAt: string }> {
+    const norm = normalizePhoneNumber(phone) || phone;
+    const current = this.getJourneySection(norm, field, defaults);
+    const merged = {
+      ...current,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    await UserJourneysCollection.upsert({ phone: norm }, { [field]: merged } as any);
+    return merged;
+  },
+
+  getPostNatalTrackers(phone: string) {
+    return this.getJourneySection(phone, 'postNatalTrackers', {
+      motherName: '',
+      deliveryDate: '',
+      deliveryType: 'normal',
+      toolLogs: {} as Record<string, string[]>,
+    });
+  },
+
+  savePostNatalTrackers(phone: string, patch: Record<string, any>) {
+    return this.saveJourneySection(
+      phone,
+      'postNatalTrackers',
+      {
+        motherName: '',
+        deliveryDate: '',
+        deliveryType: 'normal',
+        toolLogs: {} as Record<string, string[]>,
+      },
+      patch
+    );
+  },
+
+  getProdigyProgress(phone: string) {
+    return this.getJourneySection(phone, 'prodigyProgress', {
+      selectedSlab: '0–6 months',
+      kitOption: 'with_kit',
+      completedKeys: [] as string[],
+    });
+  },
+
+  saveProdigyProgress(phone: string, patch: Record<string, any>) {
+    return this.saveJourneySection(
+      phone,
+      'prodigyProgress',
+      {
+        selectedSlab: '0–6 months',
+        kitOption: 'with_kit',
+        completedKeys: [] as string[],
+      },
+      patch
+    );
+  },
+
+  getBalSanskarProgress(phone: string) {
+    return this.getJourneySection(phone, 'balSanskarProgress', {
+      completedRituals: [] as string[],
+      completedIqIds: [] as string[],
+      naamkaranMode: 'nakshatra',
+    });
+  },
+
+  saveBalSanskarProgress(phone: string, patch: Record<string, any>) {
+    return this.saveJourneySection(
+      phone,
+      'balSanskarProgress',
+      {
+        completedRituals: [] as string[],
+        completedIqIds: [] as string[],
+        naamkaranMode: 'nakshatra',
+      },
+      patch
+    );
+  },
+
   getDailySchedule(month: number, day: number): IDailyActivityRecord {
     const m = Number(month) || 4;
     const d = Number(day) || 1;

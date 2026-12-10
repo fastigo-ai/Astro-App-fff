@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  Modal,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
 import { useAuthStore } from '~/store/useAuthStore';
-import { ArrowLeft, PlayCircle, FileText, Package, Sparkles } from 'lucide-react-native';
+import { api } from '~/shared/api';
+import { ArrowLeft, PlayCircle, FileText, Package, Sparkles, X, CheckCircle2, MessageCircle } from 'lucide-react-native';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Prodigy'>;
 
@@ -75,9 +77,58 @@ const DEVELOPMENT_AREAS = [
 ];
 
 export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
+  const userPhone = useAuthStore((s) => s.user?.phone || s.phoneNumber);
   const isSubscribed = useAuthStore.getState().isProgramSubscribed('prodigy');
   const [selectedSlab, setSelectedSlab] = useState(AGE_SLABS[0]);
   const [kitOption, setKitOption] = useState<'with_kit' | 'without_kit'>('with_kit');
+  const [activeModal, setActiveModal] = useState<{
+    area: (typeof DEVELOPMENT_AREAS)[number];
+    mode: 'video' | 'guideline';
+  } | null>(null);
+  const [completedKeys, setCompletedKeys] = useState<string[]>([]);
+
+  const syncProdigy = (patch: Record<string, any>) => {
+    api
+      .post('/api/v1/activities/prodigy/progress', {
+        phone: userPhone,
+        ...patch,
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    AsyncStorage.getItem('@astrobaby_prodigy_done')
+      .then((val) => {
+        if (val) setCompletedKeys(JSON.parse(val));
+      })
+      .catch(() => {});
+
+    api
+      .get('/api/v1/activities/prodigy/progress', {
+        params: userPhone ? { phone: userPhone } : undefined,
+      })
+      .then((res) => {
+        const d = res.data?.data;
+        if (!d) return;
+        if (d.selectedSlab && AGE_SLABS.includes(d.selectedSlab)) setSelectedSlab(d.selectedSlab);
+        if (d.kitOption === 'with_kit' || d.kitOption === 'without_kit') setKitOption(d.kitOption);
+        if (Array.isArray(d.completedKeys)) {
+          setCompletedKeys(d.completedKeys);
+          AsyncStorage.setItem('@astrobaby_prodigy_done', JSON.stringify(d.completedKeys)).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [userPhone]);
+
+  const toggleCompleted = (areaId: string) => {
+    const key = `${selectedSlab}:${areaId}`;
+    setCompletedKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      AsyncStorage.setItem('@astrobaby_prodigy_done', JSON.stringify(next)).catch(() => {});
+      syncProdigy({ completedKeys: next, selectedSlab, kitOption });
+      return next;
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -101,7 +152,10 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.row}>
           <TouchableOpacity
             style={[styles.kitCard, kitOption === 'with_kit' && styles.kitCardActive]}
-            onPress={() => setKitOption('with_kit')}
+            onPress={() => {
+              setKitOption('with_kit');
+              syncProdigy({ kitOption: 'with_kit' });
+            }}
           >
             <Package size={18} color={kitOption === 'with_kit' ? '#0284C7' : '#6B7280'} />
             <Text style={[styles.kitText, kitOption === 'with_kit' && styles.kitTextActive]}>
@@ -110,7 +164,10 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.kitCard, kitOption === 'without_kit' && styles.kitCardActive]}
-            onPress={() => setKitOption('without_kit')}
+            onPress={() => {
+              setKitOption('without_kit');
+              syncProdigy({ kitOption: 'without_kit' });
+            }}
           >
             <FileText size={18} color={kitOption === 'without_kit' ? '#0284C7' : '#6B7280'} />
             <Text style={[styles.kitText, kitOption === 'without_kit' && styles.kitTextActive]}>
@@ -128,7 +185,10 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
               <TouchableOpacity
                 key={slab}
                 style={[styles.slabChip, active && styles.slabChipActive]}
-                onPress={() => setSelectedSlab(slab)}
+                onPress={() => {
+                  setSelectedSlab(slab);
+                  syncProdigy({ selectedSlab: slab });
+                }}
               >
                 <Text style={[styles.slabText, active && styles.slabTextActive]}>{slab}</Text>
               </TouchableOpacity>
@@ -140,46 +200,54 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
         <Text style={styles.sectionTitle}>
           3. Daily Activities ({selectedSlab})
         </Text>
-        {DEVELOPMENT_AREAS.map((area) => (
-          <View key={area.id} style={styles.areaCard}>
+        {DEVELOPMENT_AREAS.map((area) => {
+          const isDone = completedKeys.includes(`${selectedSlab}:${area.id}`);
+          return (
+          <View key={area.id} style={[styles.areaCard, isDone && { borderColor: '#86EFAC', backgroundColor: '#F0FDF4' }]}>
             <View style={styles.areaTop}>
               <Text style={styles.areaIcon}>{area.icon}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={styles.areaTitle}>{area.title}</Text>
                 <Text style={styles.areaGuideline}>{area.guideline}</Text>
               </View>
+              <TouchableOpacity onPress={() => toggleCompleted(area.id)}>
+                <CheckCircle2 size={20} color={isDone ? '#16A34A' : '#CBD5E1'} />
+              </TouchableOpacity>
             </View>
             <View style={styles.areaActions}>
               <TouchableOpacity
                 style={[styles.actionPill, { backgroundColor: `${area.color}15` }]}
-                onPress={() =>
-                  Alert.alert(
-                    `${area.title} Video`,
-                    `[${selectedSlab}] ${area.videoTitle} — Unlock Prodigy to stream full HD guided videos.`
-                  )
-                }
+                onPress={() => setActiveModal({ area, mode: 'video' })}
               >
                 <PlayCircle size={15} color={area.color} />
                 <Text style={[styles.actionPillText, { color: area.color }]}>Activities Video</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.guidelinePill}
-                onPress={() => Alert.alert(`${area.title} Guideline`, area.guideline)}
+                onPress={() => setActiveModal({ area, mode: 'guideline' })}
               >
                 <FileText size={14} color="#374151" />
                 <Text style={styles.guidelinePillText}>Written Guideline</Text>
               </TouchableOpacity>
             </View>
           </View>
-        ))}
+          );
+        })}
 
         {/* Expert Support */}
-        <View style={styles.expertCard}>
-          <Text style={styles.expertTitle}>👩‍⚕️ Expert Support Included</Text>
+        <TouchableOpacity
+          style={styles.expertCard}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('SupportChat')}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={styles.expertTitle}>👩‍⚕️ Expert Support Included</Text>
+            <MessageCircle size={18} color="#0E7490" />
+          </View>
           <Text style={styles.expertBody}>
-            Direct access to child development specialists for milestone reviews across all slabs.
+            Direct access to child development specialists for milestone reviews across all slabs. Tap to ask an expert →
           </Text>
-        </View>
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.ctaBtn}
@@ -201,6 +269,67 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      {/* Interactive Video & Written Guideline Modal */}
+      <Modal
+        visible={!!activeModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>
+                  {activeModal?.area.icon} {activeModal?.area.title}
+                </Text>
+                <Text style={styles.modalSub}>
+                  Slab: {selectedSlab} • {kitOption === 'with_kit' ? 'With Kit' : 'Without Kit'}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setActiveModal(null)}>
+                <X size={22} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            {activeModal?.mode === 'video' ? (
+              <View style={styles.videoPreviewBox}>
+                <PlayCircle size={40} color={activeModal.area.color} />
+                <Text style={styles.videoPreviewTitle}>{activeModal.area.videoTitle}</Text>
+                <Text style={styles.videoPreviewSub}>
+                  {isSubscribed
+                    ? 'HD Guided Session Ready • 12 mins daily routine'
+                    : 'Enroll in Prodigy Programme to stream full HD guided activity videos.'}
+                </Text>
+              </View>
+            ) : null}
+
+            <Text style={styles.guideHeading}>Written Activity Guideline ({selectedSlab})</Text>
+            <Text style={styles.guideBody}>{activeModal?.area.guideline}</Text>
+            <Text style={styles.guideStep}>1. Prepare a calm, well-lit play mat for 10–15 minutes.</Text>
+            <Text style={styles.guideStep}>
+              2. {kitOption === 'with_kit' ? 'Use the Prodigy tactile/visual kit card for this slab.' : 'Use safe household objects with high contrast & gentle sound.'}
+            </Text>
+            <Text style={styles.guideStep}>3. Observe your child’s eye contact and smile response.</Text>
+
+            <TouchableOpacity
+              style={styles.modalDoneBtn}
+              onPress={() => {
+                if (activeModal) {
+                  const key = `${selectedSlab}:${activeModal.area.id}`;
+                  if (!completedKeys.includes(key)) {
+                    toggleCompleted(activeModal.area.id);
+                  }
+                }
+                setActiveModal(null);
+              }}
+            >
+              <Text style={styles.modalDoneBtnText}>Mark Activity Complete ✓</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -320,4 +449,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ctaBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 18,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 12,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
+  modalSub: { fontSize: 12, color: '#0284C7', fontWeight: '600', marginTop: 2 },
+  videoPreviewBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    gap: 6,
+  },
+  videoPreviewTitle: { fontSize: 14, fontWeight: '800', color: '#0C4A6E', textAlign: 'center' },
+  videoPreviewSub: { fontSize: 12, color: '#475569', textAlign: 'center' },
+  guideHeading: { fontSize: 14, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
+  guideBody: { fontSize: 13, color: '#334155', lineHeight: 19, marginBottom: 8 },
+  guideStep: { fontSize: 12.5, color: '#475569', lineHeight: 19, marginBottom: 3 },
+  modalDoneBtn: {
+    marginTop: 14,
+    backgroundColor: '#0284C7',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalDoneBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13.5 },
 });

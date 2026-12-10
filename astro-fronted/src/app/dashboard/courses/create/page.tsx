@@ -198,7 +198,7 @@ export default function CreateCoursePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 whitespace-nowrap">
                   Card Bullet #1 *
                 </label>
                 <input
@@ -211,7 +211,7 @@ export default function CreateCoursePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 whitespace-nowrap">
                   Card Bullet #2 *
                 </label>
                 <input
@@ -224,7 +224,7 @@ export default function CreateCoursePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 whitespace-nowrap">
                   Card Bullet #3 (Optional)
                 </label>
                 <input

@@ -53,7 +53,7 @@ export interface ProgramDetail {
   hindiOverview: string;
   whoIsItFor: string;
   duration: string;
-  specializedRoute?: 'Astrology' | 'PostNatal' | 'Prodigy' | 'Parenting';
+  specializedRoute?: 'Astrology' | 'PostNatal' | 'Prodigy' | 'Parenting' | 'BalSanskar';
   tiers: ProgramTier[];
   unlockedModules: string[];
   tools?: ProgramTool[];
@@ -514,6 +514,7 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
     reviewsCount: 1850,
     enrolledCount: '6,200+ Families',
     image: require('../../../assets/programs/bal_sanskar.jpg'),
+    specializedRoute: 'BalSanskar',
     overview:
       'Preserves sacred childhood Vedic rituals from Naamkaran (based on Vedic Nakshatra and numerology) to Vidyarambh, paired with story libraries, shloka audio, Vedic knowledge, and IQ activities.',
     hindiOverview:

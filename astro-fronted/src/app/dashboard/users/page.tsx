@@ -407,13 +407,13 @@ export default function UsersManagementPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">User / Mother</th>
-                  <th className="px-6 py-4">Birth Month & DOB</th>
-                  <th className="px-6 py-4">Stage & Program Month</th>
-                  <th className="px-6 py-4">Location & Health</th>
-                  <th className="px-6 py-4">Role</th>
-                  <th className="px-6 py-4">Subscription</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-3.5 py-3.5">User / Mother</th>
+                  <th className="px-3.5 py-3.5">Birth Month & DOB</th>
+                  <th className="px-3.5 py-3.5">Stage & Program Month</th>
+                  <th className="px-3.5 py-3.5">Location & Health</th>
+                  <th className="px-3.5 py-3.5">Role</th>
+                  <th className="px-3.5 py-3.5">Subscription</th>
+                  <th className="px-3.5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -440,7 +440,7 @@ export default function UsersManagementPage() {
                     return (
                       <tr key={user.phone || user._id} className="hover:bg-slate-50/80 transition">
                         {/* User / Mother Name */}
-                        <td className="px-6 py-4">
+                        <td className="px-3.5 py-3.5">
                           <div className="flex items-center space-x-3">
                             {user.avatar ? (
                               <img
@@ -466,7 +466,7 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Birth Month & DOB */}
-                        <td className="px-6 py-4">
+                        <td className="px-3.5 py-3.5">
                           {birthMonthDisplay ? (
                             <div>
                               <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200/80">
@@ -496,9 +496,9 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Stage & Program Month */}
-                        <td className="px-6 py-4">
+                        <td className="px-3.5 py-3.5">
                           <span
-                            className={`capitalize font-bold text-[11px] px-2.5 py-1 rounded-lg border ${
+                            className={`inline-block whitespace-nowrap capitalize font-bold text-[11px] px-2.5 py-1 rounded-lg border ${
                               user.stage === 'planning'
                                 ? 'bg-blue-50 text-blue-700 border-blue-200'
                                 : user.stage === 'bal_sanskar' || user.stage === 'delivered' || user.selected_module?.includes('bal')
@@ -539,7 +539,7 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Location & Health */}
-                        <td className="px-6 py-4 text-slate-600">
+                        <td className="px-3.5 py-3.5 text-slate-600">
                           <div className="flex items-center space-x-1 font-medium text-slate-700">
                             <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
                             <span>{user.city ? `${user.city}, ${user.state || 'India'}` : 'Location unset'}</span>
@@ -554,7 +554,7 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Role */}
-                        <td className="px-6 py-4">
+                        <td className="px-3.5 py-3.5">
                           <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                               role === 'super_admin'
@@ -569,17 +569,23 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Subscription */}
-                        <td className="px-6 py-4">
+                        <td className="px-3.5 py-3.5">
                           {hasActive ? (
                             <div className="space-y-1">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">
                                 <CheckCircle className="w-3 h-3 mr-1" /> Active ({user.subscribedPrograms?.length || 1})
                               </span>
                               {user.activeSubscriptions && user.activeSubscriptions.length > 0 ? (
                                 <div className="space-y-0.5 mt-0.5">
-                                  {user.activeSubscriptions.map((sub: any, sIdx: number) => (
+                                  {Array.from(
+                                    new Set(
+                                      user.activeSubscriptions.map(
+                                        (sub: any) => sub.planName || sub.programId
+                                      )
+                                    )
+                                  ).map((label: any, sIdx: number) => (
                                     <div key={sIdx} className="text-[10px] text-slate-700 font-semibold truncate max-w-[150px]">
-                                      • {sub.planName || sub.programId}
+                                      • {label}
                                     </div>
                                   ))}
                                 </div>
@@ -597,7 +603,8 @@ export default function UsersManagementPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
+                        <td className="px-3.5 py-3.5 text-right">
+                          <div className="flex flex-wrap justify-end gap-1.5 min-w-[170px]">
                           {/* View Full Profile Modal */}
                           <button
                             onClick={() => setSelectedUserDetails(user)}
@@ -636,6 +643,7 @@ export default function UsersManagementPage() {
                               Revoke
                             </button>
                           )}
+                          </div>
                         </td>
                       </tr>
                     );

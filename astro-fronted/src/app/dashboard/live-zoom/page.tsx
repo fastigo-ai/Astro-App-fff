@@ -12,9 +12,36 @@ import {
   Trash2,
   CheckCircle,
   AlertCircle,
+  Search,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
+
+function formatClassDate(cls: any): string {
+  const raw = cls.startTime || cls.scheduledAt || cls.date || cls.createdAt;
+  if (!raw) return 'Date TBD';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return String(raw);
+  return parsed.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatHost(cls: any): string {
+  const name = cls.mentorName || cls.instructor || cls.doctorName || cls.hostName || 'Astrobaby Mentor';
+  const role = cls.mentorRole || cls.role || '';
+  return role ? `${name} (${role})` : name;
+}
+
+function formatDuration(cls: any): string {
+  const mins = cls.durationMinutes || cls.duration;
+  if (!mins) return '60 mins';
+  return typeof mins === 'number' ? `${mins} mins` : String(mins);
+}
 
 export default function LiveZoomPage() {
   const [classes, setClasses] = useState<any[]>([]);
@@ -24,6 +51,8 @@ export default function LiveZoomPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [publishModalClass, setPublishModalClass] = useState<any | null>(null);
   const [recordingUrl, setRecordingUrl] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterProgram, setFilterProgram] = useState('all');
 
   // New Class Form State
   const [formData, setFormData] = useState({
@@ -122,26 +151,64 @@ export default function LiveZoomPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {/* Search & Filter Bar */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Zoom sessions by title, mentor, or category..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-500"
+            />
+          </div>
+          <select
+            value={filterProgram}
+            onChange={(e) => setFilterProgram(e.target.value)}
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="all">All Courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>{c.title}</option>
+            ))}
+          </select>
+        </div>
+
         {/* Classes Table */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          {(() => {
+            const filtered = classes.filter((cls) => {
+              const q = searchQuery.trim().toLowerCase();
+              const matchesSearch =
+                !q ||
+                String(cls.title || '').toLowerCase().includes(q) ||
+                String(cls.mentorName || '').toLowerCase().includes(q) ||
+                String(cls.category || '').toLowerCase().includes(q);
+              const matchesProg = filterProgram === 'all' || cls.programId === filterProgram;
+              return matchesSearch && matchesProg;
+            });
+
+            return (
+              <>
           <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
             <h4 className="font-bold text-slate-800 text-sm">Scheduled & Completed Live Sessions</h4>
-            <span className="text-xs text-slate-500">{classes.length} Total Sessions</span>
+            <span className="text-xs text-slate-500">Showing {filtered.length} of {classes.length} Sessions</span>
           </div>
 
           {loading ? (
             <div className="text-center py-12 text-slate-400 text-sm">Loading Zoom schedules...</div>
-          ) : classes.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <div className="text-center py-12 text-slate-400 text-sm">
-              No live Zoom sessions found. Click "Schedule New Zoom Session" to create one.
+              No live Zoom sessions match your filter.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {classes.map((cls) => {
+              {filtered.map((cls) => {
                 const isCompleted = cls.status === 'completed';
                 return (
-                  <div key={cls.id} className="p-6 flex items-center justify-between hover:bg-slate-50 transition">
-                    <div className="space-y-1">
+                  <div key={cls.id} className="p-6 flex items-center justify-between gap-4 hover:bg-slate-50 transition">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center space-x-2">
                         <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800">
                           {cls.category || 'Live Webinar'}
@@ -155,19 +222,19 @@ export default function LiveZoomPage() {
                         </span>
                       </div>
 
-                      <h5 className="font-bold text-base text-slate-900">{cls.title}</h5>
-                      <p className="text-xs text-slate-500 flex items-center space-x-4">
+                      <h5 className="font-bold text-base text-slate-900 truncate">{cls.title}</h5>
+                      <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
                         <span className="flex items-center">
                           <User className="w-3.5 h-3.5 mr-1 text-slate-400" />
-                          {cls.mentorName} ({cls.mentorRole})
+                          {formatHost(cls)}
                         </span>
                         <span className="flex items-center">
                           <Calendar className="w-3.5 h-3.5 mr-1 text-slate-400" />
-                          {new Date(cls.startTime).toLocaleString()}
+                          {formatClassDate(cls)}
                         </span>
                         <span className="flex items-center">
                           <Clock className="w-3.5 h-3.5 mr-1 text-slate-400" />
-                          {cls.durationMinutes} mins
+                          {formatDuration(cls)}
                         </span>
                       </p>
                     </div>
@@ -205,6 +272,9 @@ export default function LiveZoomPage() {
               })}
             </div>
           )}
+              </>
+            );
+          })()}
         </div>
 
         {/* Create Modal */}

@@ -247,8 +247,8 @@ export default function DailyCareNotesPage() {
                 <input
                   type="number"
                   step="0.1"
-                  value={notes.hydrationLiters}
-                  onChange={(e) => setNotes({ ...notes, hydrationLiters: Number(e.target.value) })}
+                  value={Number((Number(notes.hydrationLiters) || 0).toFixed(1))}
+                  onChange={(e) => setNotes({ ...notes, hydrationLiters: Math.round(Number(e.target.value) * 10) / 10 })}
                   className="w-16 px-2 py-1 bg-slate-100 border border-slate-300 rounded text-center text-xs font-bold"
                 />
                 <span>Liters</span>

@@ -128,6 +128,66 @@ export const activityController = {
     }
   },
 
+  getPostNatalTrackers: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = activityService.getPostNatalTrackers(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  savePostNatalTrackers: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const data = await activityService.savePostNatalTrackers(phone, req.body);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getProdigyProgress: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = activityService.getProdigyProgress(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveProdigyProgress: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const data = await activityService.saveProdigyProgress(phone, req.body);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getBalSanskarProgress: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = activityService.getBalSanskarProgress(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveBalSanskarProgress: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const data = await activityService.saveBalSanskarProgress(phone, req.body);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   getCareNotes: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const month = Number(req.query.month) || 4;
