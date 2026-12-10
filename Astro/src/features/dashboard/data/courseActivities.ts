@@ -155,8 +155,8 @@ export const COURSE_ACTIVITIES: Record<string, CourseActivityItem[]> = {
     { id: 'pr_5', title: 'Parent Observation', titleHi: 'अभिभावक अवलोकन', time: '08:00 PM', duration: '5m', completed: false, icon: '📋', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/infant_care.jpg') },
   ],
   parenting: [
-    { id: 'par_1', title: 'Muskaan Samvad', titleHi: 'मुस्कान संवाद', time: '08:30 AM', duration: '5m', completed: true, icon: '😊', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/bal_sanskar.jpg') },
-    { id: 'par_2', title: 'Screen-Free Meal', titleHi: 'स्क्रीन-मुक्त भोजन', time: '01:00 PM', duration: '20m', completed: true, icon: '🍽️', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/infant_care.jpg') },
+    { id: 'par_1', title: 'Muskaan Samvad', titleHi: 'मुस्कान संवाद', time: '08:30 AM', duration: '5m', completed: false, icon: '😊', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/bal_sanskar.jpg') },
+    { id: 'par_2', title: 'Screen-Free Meal', titleHi: 'स्क्रीन-मुक्त भोजन', time: '01:00 PM', duration: '20m', completed: false, icon: '🍽️', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/infant_care.jpg') },
     { id: 'par_3', title: 'Active Listening', titleHi: 'सक्रिय श्रवण एवं संवाद', time: '05:00 PM', duration: '15m', completed: false, icon: '👂', color: '#0369A1', bgColor: '#F0F9FF', image: require('../../../assets/programs/bal_sanskar.jpg') },
     { id: 'par_4', title: 'Santan Values Story', titleHi: 'संतान संस्कार कथा', time: '08:00 PM', duration: '15m', completed: false, icon: '📖', color: '#B45309', bgColor: '#FFFBEB', image: require('../../../assets/programs/garbh_sanskar.jpg') },
     { id: 'par_5', title: 'Calm Bedtime', titleHi: 'शांत निद्रा दिनचर्या', time: '09:00 PM', duration: '15m', completed: false, icon: '🌙', color: '#4338CA', bgColor: '#EEF2FF', image: require('../../../assets/programs/infant_care.jpg') },

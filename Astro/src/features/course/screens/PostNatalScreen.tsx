@@ -154,21 +154,38 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
           {showDatePicker && (
-            <DateTimePicker
-              value={pickerDate}
-              mode="date"
-              display="default"
-              maximumDate={new Date()}
-              onChange={(_e, selected) => {
-                if (Platform.OS === 'android') setShowDatePicker(false);
-                if (selected) {
-                  setPickerDate(selected);
-                  const dd = String(selected.getDate()).padStart(2, '0');
-                  const mm = String(selected.getMonth() + 1).padStart(2, '0');
-                  setDeliveryDate(`${dd}/${mm}/${selected.getFullYear()}`);
-                }
-              }}
-            />
+            <View>
+              <DateTimePicker
+                value={pickerDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                maximumDate={new Date()}
+                onChange={(_e, selected) => {
+                  if (Platform.OS === 'android') setShowDatePicker(false);
+                  if (selected) {
+                    setPickerDate(selected);
+                    const dd = String(selected.getDate()).padStart(2, '0');
+                    const mm = String(selected.getMonth() + 1).padStart(2, '0');
+                    setDeliveryDate(`${dd}/${mm}/${selected.getFullYear()}`);
+                  }
+                }}
+              />
+              {Platform.OS === 'ios' && (
+                <TouchableOpacity
+                  onPress={() => setShowDatePicker(false)}
+                  style={{
+                    alignSelf: 'flex-end',
+                    backgroundColor: '#B45309',
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    marginBottom: 8,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Done</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
           <Text style={styles.fieldLabel}>Delivery Type</Text>
           <View style={styles.row}>

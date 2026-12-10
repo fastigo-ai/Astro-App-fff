@@ -643,22 +643,22 @@ const resolveExperience = (
     normId.includes('beej')
       ? 'beej_sanskar'
       : normId.includes('dhaan') || normId.includes('dhan') || normId.includes('conception')
-      ? 'garbhdhaan_sanskar'
-      : normId.includes('astro') || normId.includes('kundli')
-      ? 'astrology'
-      : normId.includes('post_natal') || normId.includes('postnatal')
-      ? 'post_natal'
-      : normId.includes('prodigy')
-      ? 'prodigy'
-      : normId.includes('parenting')
-      ? 'parenting'
-      : normId.includes('bal') || normId.includes('baal')
-      ? 'bal_sanskar'
-      : normId.includes('infant')
-      ? 'infant_care'
-      : normId.includes('bhavi') || normId.includes('consult')
-      ? 'consultations'
-      : 'garbh_sanskar';
+        ? 'garbhdhaan_sanskar'
+        : normId.includes('astro') || normId.includes('kundli')
+          ? 'astrology'
+          : normId.includes('post_natal') || normId.includes('postnatal')
+            ? 'post_natal'
+            : normId.includes('prodigy')
+              ? 'prodigy'
+              : normId.includes('parenting')
+                ? 'parenting'
+                : normId.includes('bal') || normId.includes('baal')
+                  ? 'bal_sanskar'
+                  : normId.includes('infant')
+                    ? 'infant_care'
+                    : normId.includes('bhavi') || normId.includes('consult')
+                      ? 'consultations'
+                      : 'garbh_sanskar';
 
   const base = DEFAULT_COURSE_EXPERIENCES[matchedKey] || DEFAULT_COURSE_EXPERIENCES.garbh_sanskar;
   const cfg = serverCourse?.experienceConfig || {};
@@ -1068,22 +1068,22 @@ export const CoursePreviewScreen = () => {
     currentCourseId.includes('beej')
       ? 'beej_sanskar'
       : currentCourseId.includes('dhaan') || currentCourseId.includes('dhan') || currentCourseId.includes('conception')
-      ? 'garbhdhaan_sanskar'
-      : currentCourseId.includes('astro') || currentCourseId.includes('kundli')
-      ? 'astrology'
-      : currentCourseId.includes('post_natal') || currentCourseId.includes('postnatal')
-      ? 'post_natal'
-      : currentCourseId.includes('prodigy')
-      ? 'prodigy'
-      : currentCourseId.includes('parenting')
-      ? 'parenting'
-      : currentCourseId.includes('bal') || currentCourseId.includes('baal')
-      ? 'bal_sanskar'
-      : currentCourseId.includes('infant')
-      ? 'infant_care'
-      : currentCourseId.includes('bhavi') || currentCourseId.includes('consult')
-      ? 'consultations'
-      : 'garbh_sanskar';
+        ? 'garbhdhaan_sanskar'
+        : currentCourseId.includes('astro') || currentCourseId.includes('kundli')
+          ? 'astrology'
+          : currentCourseId.includes('post_natal') || currentCourseId.includes('postnatal')
+            ? 'post_natal'
+            : currentCourseId.includes('prodigy')
+              ? 'prodigy'
+              : currentCourseId.includes('parenting')
+                ? 'parenting'
+                : currentCourseId.includes('bal') || currentCourseId.includes('baal')
+                  ? 'bal_sanskar'
+                  : currentCourseId.includes('infant')
+                    ? 'infant_care'
+                    : currentCourseId.includes('bhavi') || currentCourseId.includes('consult')
+                      ? 'consultations'
+                      : 'garbh_sanskar';
 
   const isGarbhSanskar =
     canonicalCourseId === 'garbh_sanskar' ||
@@ -1091,28 +1091,28 @@ export const CoursePreviewScreen = () => {
     experience.timelineMode === 'pregnancy_months';
 
   const brainupediaSubText = canonicalCourseId === 'bal_sanskar'
-    ? (isHindi 
-        ? 'एस्ट्रो बेबी शिशु के संज्ञानात्मक विकास और संवेदी उत्तेजना हेतु ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
-        : 'Astro Baby brings you exciting Brain Games, Sensory Quizzes & Cognitive Sessions for Infants & Toddlers. 🧠')
-    : canonicalCourseId === 'infant_care'
     ? (isHindi
+      ? 'एस्ट्रो बेबी शिशु के संज्ञानात्मक विकास और संवेदी उत्तेजना हेतु ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
+      : 'Astro Baby brings you exciting Brain Games, Sensory Quizzes & Cognitive Sessions for Infants & Toddlers. 🧠')
+    : canonicalCourseId === 'infant_care'
+      ? (isHindi
         ? 'शिशु देखभाल, स्तनपान मार्गदर्शन और प्रसूता स्वास्थ्य हेतु विशेष सेशन्स व क्विज़। 🧠'
         : 'Astro Baby brings you expert baby care guidance, postpartum healing & pediatric wellness sessions. 🧠')
-    : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
-    ? (isHindi
-        ? 'गर्भधारण पूर्व डिटॉक्स, आहार व वैदिक दिनचर्या के लिए उपयोगी क्विज़ और सेशन्स। 🧠'
-        : 'Astro Baby brings you mindful pre-conception quizzes, wellness tips & fertile vitality exercises. 🧠')
-    : (isHindi
-        ? 'एस्ट्रो बेबी गर्भवती माताओं और शिशु के मस्तिष्क विकास के लिए ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
-        : 'Astro Baby brings you exciting Brain Games, Quizzes & Puzzle Sessions for Pregnant Mothers. 🧠');
+      : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
+        ? (isHindi
+          ? 'गर्भधारण पूर्व डिटॉक्स, आहार व वैदिक दिनचर्या के लिए उपयोगी क्विज़ और सेशन्स। 🧠'
+          : 'Astro Baby brings you mindful pre-conception quizzes, wellness tips & fertile vitality exercises. 🧠')
+        : (isHindi
+          ? 'एस्ट्रो बेबी गर्भवती माताओं और शिशु के मस्तिष्क विकास के लिए ब्रेन गेम्स और पहेलियाँ प्रस्तुत करता है। 🧠'
+          : 'Astro Baby brings you exciting Brain Games, Quizzes & Puzzle Sessions for Pregnant Mothers. 🧠');
 
   const brainupediaPopupSubText = canonicalCourseId === 'bal_sanskar'
     ? 'Astro Baby brings you curated sensory cards, motor skill milestones, lullaby therapies & early cognitive puzzles to stimulate your child\'s physical and mental development from 0-2 years.'
     : canonicalCourseId === 'infant_care'
-    ? 'Astro Baby brings you curated newborn feeding guidance, lactation coaching, soothing lullabies & postpartum healing routines for mother and child.'
-    : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
-    ? 'Astro Baby brings you couple wellness rituals, cellular detox guidance, auspicious timing and holistic vitality routines.'
-    : 'Astro Baby brings you curated Brain Games, Logic Quizzes, Music Therapy & Puzzle Sessions for Pregnant Mothers to activate baby\'s left and right brain lobes.';
+      ? 'Astro Baby brings you curated newborn feeding guidance, lactation coaching, soothing lullabies & postpartum healing routines for mother and child.'
+      : canonicalCourseId === 'beej_sanskar' || canonicalCourseId === 'garbhdhaan_sanskar'
+        ? 'Astro Baby brings you couple wellness rituals, cellular detox guidance, auspicious timing and holistic vitality routines.'
+        : 'Astro Baby brings you curated Brain Games, Logic Quizzes, Music Therapy & Puzzle Sessions for Pregnant Mothers to activate baby\'s left and right brain lobes.';
 
   const activateDemo = useAuthStore(state => state.activateDemo);
   const setJourneyData = useAuthStore(state => state.setJourneyData);
@@ -1322,8 +1322,8 @@ export const CoursePreviewScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       {/* Top Header Bar */}
       <View style={styles.topHeader}>
-        <TouchableOpacity 
-          style={styles.backBtn} 
+        <TouchableOpacity
+          style={styles.backBtn}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -1338,57 +1338,71 @@ export const CoursePreviewScreen = () => {
 
         <View style={styles.titleCenter}>
           <Text style={styles.headerTitle}>{experience.title}</Text>
-          <View style={styles.subPill}>
-            <Text style={styles.subPillText}>{experience.taglinePill}</Text>
-          </View>
         </View>
 
         {/* Header Pricing Button */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.headerPlansBtn}
           onPress={() => handleOpenPricing(selectedMonth)}
           activeOpacity={0.8}
         >
-          <Wallet size={12} color="#854D0E" style={{ marginRight: 4 }} />
+          <Wallet size={13} color="#78350F" style={{ marginRight: 4 }} />
           <Text style={styles.headerPlansBtnText}>Plans</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent} 
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Refined Bilingual Age-Slab / Course Context Strip */}
+        {!!experience.taglinePill && (
+          <View style={styles.guidanceStripCard}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.guidanceStagePill}>
+                  <Text style={styles.guidanceStagePillText}>{experience.title}</Text>
+                </View>
+                <Text style={styles.guidanceOverline}>Curriculum</Text>
+              </View>
+              <Text style={styles.guidanceBodyText}>{experience.taglinePill}</Text>
+            </View>
+            <Sparkles size={18} color="#8B1538" />
+          </View>
+        )}
+
         {/* Mentor / Guide Free Class Banner */}
         {experience.mentor?.showBanner !== false && (
           <View style={styles.mentorBannerCard}>
-            <View style={styles.mentorFreeBadge}>
-              <Text style={styles.mentorFreeBadgeText}>FREE</Text>
-            </View>
-
             <View style={styles.mentorRow}>
               <View style={styles.mentorTextCol}>
-                <Text style={styles.classSub}>
-                  {(experience.mentor?.subtitle && !experience.mentor?.subtitle.startsWith('—')) 
-                    ? experience.mentor.subtitle 
-                    : `${experience.title} Masterclass`}
-                </Text>
+                <View style={styles.mentorTopBadgeRow}>
+                  <View style={styles.mentorFreeBadge}>
+                    <Text style={styles.mentorFreeBadgeText}>FREE</Text>
+                  </View>
+                  <Text style={styles.classSub} numberOfLines={1}>
+                    {(experience.mentor?.subtitle && !experience.mentor?.subtitle.startsWith('—'))
+                      ? experience.mentor.subtitle
+                      : `${experience.title} Masterclass`}
+                  </Text>
+                </View>
                 <Text style={styles.classMain}>{experience.mentor?.classTitle || experience.title}</Text>
-                <Text style={styles.classBy}>— By {experience.mentor?.mentorName || 'Senior Faculty'} —</Text>
+                <Text style={styles.classBy}>By {experience.mentor?.mentorName || 'Senior Faculty'}</Text>
 
                 <View style={styles.mentorActionRow}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.viewDetailsBtn}
                     onPress={() => setShowUpgradeModal(true)}
                     activeOpacity={0.85}
                   >
                     <Text style={styles.viewDetailsText}>View Details</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={[styles.mentorPlansBtn, { borderColor: experience.themeColor || '#9F1239' }]}
+                  <TouchableOpacity
+                    style={[styles.mentorPlansBtn, { borderColor: '#00629E' }]}
                     onPress={() => handleOpenPricing(selectedMonth)}
                     activeOpacity={0.85}
                   >
-                    <Text style={[styles.mentorPlansBtnText, { color: experience.themeColor || '#9F1239' }]}>
+                    <Text style={[styles.mentorPlansBtnText, { color: '#00629E' }]}>
                       {isHindi ? 'प्लान्स ↗' : 'Pricing Plans ↗'}
                     </Text>
                   </TouchableOpacity>
@@ -1409,14 +1423,14 @@ export const CoursePreviewScreen = () => {
         {/* Dynamic Running Month Selector Pill - ONLY for Garbh Sanskar */}
         {experience.timelineMode === 'pregnancy_months' && (
           <View style={styles.monthPillWrapper}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.monthSelectorPill}
               onPress={handleMonthPillPress}
               activeOpacity={0.85}
             >
               <Text style={styles.monthSelectorPillText}>
-                {selectedMonth === 2 
-                  ? `${experience.timelineLabel} 2 (Free Demo)` 
+                {selectedMonth === 2
+                  ? `${experience.timelineLabel} 2 (Free Demo)`
                   : `${experience.timelineLabel} ${selectedMonth}`}
               </Text>
               <View style={styles.monthArrowBox}>
@@ -1429,15 +1443,15 @@ export const CoursePreviewScreen = () => {
         {/* 2 Quick Action Cards (Side-by-side: Month Activities & Importance of Month) */}
         <View style={styles.twoActionCardsRow}>
           {/* Pink Card: Activities */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.quickCard, styles.quickCardPink]}
             activeOpacity={0.88}
             onPress={() => {
               setPreviewContent({
                 id: 1,
                 title: isHindi ? `${experience.title} दैनिक क्रियाएं` : `${experience.timelineLabel} ${selectedMonth} ${experience.title} Activities`,
-                subtitle: isHindi 
-                  ? `${experience.timelineLabel} ${selectedMonth} की विशेष क्रियाएं एवं सकारात्मक ध्यान` 
+                subtitle: isHindi
+                  ? `${experience.timelineLabel} ${selectedMonth} की विशेष क्रियाएं एवं सकारात्मक ध्यान`
                   : `${experience.timelineLabel} ${selectedMonth} Daily Positive Mindset, Sensory Stimulation & Samvad`,
                 duration: '15 Mins / Day',
               });
@@ -1457,7 +1471,7 @@ export const CoursePreviewScreen = () => {
           </TouchableOpacity>
 
           {/* Sky Blue Card: Fetus Development / Dynamic Importance Visual */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.quickCard, styles.quickCardBlue]}
             activeOpacity={0.88}
             onPress={() => {
@@ -1484,20 +1498,21 @@ export const CoursePreviewScreen = () => {
 
         {/* ======================================================== */}
         {/* COURSE ACTIVITIES BOX (ALL ACTIVITIES IN CIRCLE VIEW)     */}
-        {/* (No left-to-right scroll: enclosed box with circular UI) */}
         {/* ======================================================== */}
         <View style={styles.activitiesBoxContainer}>
-          {/* Header Pill */}
-          <View style={[styles.activitiesBoxHeaderPill, { backgroundColor: experience.themeColor || '#4B5563' }]}>
-            <Sparkles size={12} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.activitiesBoxHeaderText}>{experience.featureReelTitle}</Text>
+          <View style={styles.activitiesBoxHeaderRow}>
+            <View style={styles.activitiesBoxIconBadge}>
+              <Sparkles size={15} color="#00629E" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.activitiesBoxHeaderText}>{experience.featureReelTitle}</Text>
+              <Text style={styles.activitiesBoxSubHint}>
+                {isHindi
+                  ? 'दैनिक क्रियाएं — किसी भी क्रिया पर टैप करके ऑडियो व विवरण देखें'
+                  : 'Key Course Activities — Tap any activity to preview guided audio & steps'}
+              </Text>
+            </View>
           </View>
-
-          <Text style={styles.activitiesBoxSubHint}>
-            {isHindi 
-              ? 'दैनिक क्रियाएं — किसी भी क्रिया पर टैप करके ऑडियो व विवरण देखें' 
-              : 'Key Course Activities — Tap any activity to preview guided audio & steps'}
-          </Text>
 
           {/* Grid of Circular Activities */}
           <View style={styles.activitiesCircleGrid}>
@@ -1506,7 +1521,7 @@ export const CoursePreviewScreen = () => {
               const imageSource = COURSE_ASSET_IMAGES[item.imageKey || 'garbh_sanskar'] || COURSE_ASSET_IMAGES.garbh_sanskar;
               const isThisTrackPlaying = (activeTrack?.title === item.title) && isPlaying;
               return (
-                <TouchableOpacity 
+                <TouchableOpacity
                   key={item.id || idx}
                   style={styles.activityCircleItem}
                   activeOpacity={0.82}
@@ -1531,7 +1546,7 @@ export const CoursePreviewScreen = () => {
                       style={styles.activityCircleImage}
                       resizeMode="cover"
                     />
-                    
+
                     {/* Number Badge at Top Left of Circle */}
                     <View style={[styles.activityNumberBadge, { backgroundColor: experience.themeColor || '#E11D48' }]}>
                       <Text style={styles.activityNumberBadgeText}>{idx + 1}</Text>
@@ -1578,27 +1593,33 @@ export const CoursePreviewScreen = () => {
           </View>
         </View>
 
-        {/* Thought of the Day Card (Conditional) - Warm, peaceful Vedic aesthetic */}
+        {/* Upgraded Thought of the Day Editorial Card */}
         {experience.widgets?.showThoughtOfDay !== false && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.thoughtCard}
             activeOpacity={0.9}
             onPress={() => setShowThoughtModal(true)}
           >
-            <View style={styles.thoughtHeaderPill}>
-              <Sparkles size={11} color="#92400E" style={{ marginRight: 5 }} />
-              <Text style={styles.thoughtHeaderPillText}>Thought of the day</Text>
+            <View style={styles.thoughtTopRow}>
+              <View style={styles.thoughtHeaderPill}>
+                <Sparkles size={13} color="#92400E" style={{ marginRight: 5 }} />
+                <Text style={styles.thoughtHeaderPillText}>Thought of the day</Text>
+              </View>
+              <Text style={styles.thoughtDateText}>11th Nov &apos;26</Text>
             </View>
             <Text style={styles.thoughtBodyText}>
               भाई-बहन का रिश्ता बचपन की यादों, निस्वार्थ स्नेह और जीवनभर साथ निभाने वाले विश्वास से संवरता है।
             </Text>
-            <Text style={styles.thoughtDateText}>11th Nov '26 • Tap for meaning ✨</Text>
+            <View style={styles.thoughtFooterRow}>
+              <Text style={styles.thoughtFooterLabel}>Tap for meaning</Text>
+              <ChevronDown size={15} color="#92400E" />
+            </View>
           </TouchableOpacity>
         )}
 
         {/* Live Sessions Banner (Conditional) */}
         {experience.widgets?.showLiveSessions !== false && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.liveSessionCard}
             activeOpacity={0.9}
             onPress={() => navigation.navigate('LiveSessions')}
@@ -1621,15 +1642,15 @@ export const CoursePreviewScreen = () => {
 
         {/* Vedic Audio Library Section (Conditional) */}
         {experience.widgets?.showAudioLibrary !== false && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.audioLibraryCard}
             activeOpacity={0.9}
             onPress={() => {
               handlePlayTrack({
                 id: 99,
                 title: isHindi ? `${experience.title} ऑडियो लाइब्रेरी` : (experience.audioLibTitle || 'Vedic Audio Library'),
-                subtitle: experience.audioLibSubtitle || (isHindi 
-                  ? 'दैनिक श्लोक, गर्भ संवाद, 432Hz ध्यान संगीत एवं शांत निद्रा राग' 
+                subtitle: experience.audioLibSubtitle || (isHindi
+                  ? 'दैनिक श्लोक, गर्भ संवाद, 432Hz ध्यान संगीत एवं शांत निद्रा राग'
                   : 'Daily Shlokas, Soulful Garbh Samvad, 432Hz Vedic Soundwaves & Peaceful Sleep Lullabies'),
                 duration: '15:00 Mins',
               });
@@ -1656,7 +1677,7 @@ export const CoursePreviewScreen = () => {
 
         {/* Brainupedia & IQ Stimulation Section (Conditional) */}
         {experience.widgets?.showBrainupedia !== false && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.brainupediaCard}
             activeOpacity={0.9}
             onPress={() => setShowBrainupediaModal(true)}
@@ -1706,17 +1727,17 @@ export const CoursePreviewScreen = () => {
               'Punsavan & Simantonayana Sanskar',
             ]).map((f, i) => (
               <View key={i} style={styles.featureBulletRow}>
-                <Text style={styles.featureBulletDot}>•</Text>
+                <CheckCircle2 size={16} color="#8B1538" style={{ marginTop: 2 }} />
                 <Text style={styles.featureBulletText}>{f}</Text>
               </View>
             ))}
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.readMoreBtn}
             onPress={() => handleOpenPricing(selectedMonth)}
             activeOpacity={0.8}
           >
-            <Text style={styles.readMoreText}>READ MORE...</Text>
+            <Text style={styles.readMoreText}>Read More</Text>
           </TouchableOpacity>
         </View>
 
@@ -1736,7 +1757,7 @@ export const CoursePreviewScreen = () => {
                 : 'Select from flexible monthly, 6-month & annual packages with complete access to all modules.'}
             </Text>
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.coursePricingCTA, { backgroundColor: experience.themeColor || '#BE123C' }]}
             onPress={() => handleOpenPricing(selectedMonth)}
             activeOpacity={0.88}
@@ -1991,7 +2012,7 @@ export const CoursePreviewScreen = () => {
                 <Sparkles size={12} color="#92400E" />
                 <Text style={styles.previewBadgeText}>PROGRAM MEMBERSHIP</Text>
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.previewCloseBtn}
                 onPress={() => setShowUpgradeModal(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2052,7 +2073,7 @@ export const CoursePreviewScreen = () => {
                 <Sparkles size={12} color="#92400E" />
                 <Text style={styles.previewBadgeText}>GUIDED DEMO SESSION</Text>
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.previewCloseBtn}
                 onPress={() => setShowPreviewModal(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2067,7 +2088,7 @@ export const CoursePreviewScreen = () => {
             {/* Modern High-End Audio / Session Player Box */}
             <View style={styles.previewPlayerBox}>
               <View style={styles.playerTopRow}>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.playCircleBig}
                   onPress={handleTogglePlayPause}
                   activeOpacity={0.85}
@@ -2253,7 +2274,7 @@ export const CoursePreviewScreen = () => {
                   {importanceData.milestoneBadge}
                 </Text>
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => setShowImportanceModal(false)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
@@ -2261,7 +2282,7 @@ export const CoursePreviewScreen = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView 
+            <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.importanceScrollContent}
             >
@@ -2275,8 +2296,8 @@ export const CoursePreviewScreen = () => {
               {/* Section 1: Development Highlights */}
               <View style={styles.importanceSection}>
                 <Text style={styles.importanceSectionTitle}>
-                  {experience.timelineMode === 'pregnancy_months' 
-                    ? '🌱 Fetus Growth & Key Milestones' 
+                  {experience.timelineMode === 'pregnancy_months'
+                    ? '🌱 Fetus Growth & Key Milestones'
                     : '🌱 Core Phase Milestones'}
                 </Text>
                 {importanceData.developmentPoints.map((pt, idx) => (
@@ -2293,8 +2314,8 @@ export const CoursePreviewScreen = () => {
               {/* Section 2: Mother's Physical & Emotional State */}
               <View style={styles.importanceSection}>
                 <Text style={styles.importanceSectionTitle}>
-                  {experience.timelineMode === 'pregnancy_months' 
-                    ? "🌸 Mother's Body & Mind Changes" 
+                  {experience.timelineMode === 'pregnancy_months'
+                    ? "🌸 Mother's Body & Mind Changes"
                     : "🌸 Body & Emotional Focus"}
                 </Text>
                 <View style={styles.motherChangesCard}>
@@ -2359,21 +2380,21 @@ export const CoursePreviewScreen = () => {
         <View style={styles.floatingAudioBar}>
           {/* Top hairline progress bar */}
           <View style={styles.miniProgressBar}>
-            <View 
+            <View
               style={[
-                styles.miniProgressFill, 
+                styles.miniProgressFill,
                 { width: `${Math.min(100, Math.max(2, (playbackPosition / playbackDuration) * 100))}%` }
-              ]} 
+              ]}
             />
           </View>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.floatingAudioBarInner}
             activeOpacity={0.9}
             onPress={() => setShowPreviewModal(true)}
           >
             {/* Play / Pause circular button */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.miniPlayBtn}
               onPress={handleTogglePlayPause}
               activeOpacity={0.85}
@@ -2405,7 +2426,7 @@ export const CoursePreviewScreen = () => {
             </View>
 
             {/* Dismiss X */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.miniCloseBtn}
               onPress={() => {
                 setIsPlaying(false);
@@ -2491,105 +2512,134 @@ const styles = StyleSheet.create({
     color: '#BE123C',
   },
   headerPlansBtn: {
-    backgroundColor: '#FEF08A',
-    borderWidth: 1,
-    borderColor: '#FDE047',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
     paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-    shadowColor: '#EAB308',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   headerPlansBtnText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#854D0E',
+    fontWeight: '700',
+    color: '#78350F',
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 14,
+  },
+  guidanceStripCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2DADD',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  guidanceStagePill: {
+    backgroundColor: '#FDF2F4',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  guidanceStagePillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#8B1538',
+  },
+  guidanceOverline: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#574B4E',
+  },
+  guidanceBodyText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#1E1B1C',
   },
   // Mentor Free Class Banner
   mentorBannerCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    padding: 14,
+    borderColor: '#E2DADD',
+    padding: 16,
     marginBottom: 14,
-    position: 'relative',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 1,
+  },
+  mentorTopBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
   },
   mentorFreeBadge: {
-    position: 'absolute',
-    top: -10,
-    alignSelf: 'center',
-    backgroundColor: '#84CC16',
-    paddingHorizontal: 18,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#65A30D',
+    backgroundColor: '#ECFCCB',
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
+    borderRadius: 999,
   },
   mentorFreeBadgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#365314',
+    letterSpacing: 0.4,
   },
   mentorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    gap: 12,
   },
   mentorTextCol: {
     flex: 1,
-    paddingRight: 10,
   },
   classSub: {
-    fontSize: 12,
-    color: '#4B5563',
+    fontSize: 11.5,
+    color: '#574B4E',
     fontWeight: '600',
+    flexShrink: 1,
   },
   classMain: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#9F1239',
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#8B1538',
     marginTop: 2,
+    lineHeight: 24,
   },
   classBy: {
-    fontSize: 12,
-    color: '#374151',
-    fontWeight: '600',
+    fontSize: 13,
+    color: '#574B4E',
+    fontWeight: '500',
     marginTop: 2,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   viewDetailsBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#9F1239',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 14,
+    backgroundColor: '#8B1538',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
   viewDetailsText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   mentorAvatarWrapper: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 2.5,
-    borderColor: '#D4AF37',
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 2,
+    borderColor: '#FEF3C7',
     overflow: 'hidden',
   },
   mentorAvatar: {
@@ -2697,43 +2747,42 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#F1F5F9',
-    paddingTop: 14,
+    borderWidth: 1,
+    borderColor: '#E2DADD',
+    paddingTop: 16,
     paddingBottom: 14,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
-  activitiesBoxHeaderPill: {
-    alignSelf: 'center',
+  activitiesBoxHeaderRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 14,
+  },
+  activitiesBoxIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#E8F1FF',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 5.5,
-    borderRadius: 14,
-    marginBottom: 5,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
+    justifyContent: 'center',
+    marginTop: 2,
   },
   activitiesBoxHeaderText: {
-    fontSize: 12,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    color: '#1E1B1C',
   },
   activitiesBoxSubHint: {
-    fontSize: 10.5,
-    color: '#64748B',
-    textAlign: 'center',
-    marginBottom: 14,
-    fontWeight: '500',
+    fontSize: 11.5,
+    color: '#574B4E',
+    marginTop: 2,
+    fontWeight: '400',
   },
   activitiesCircleGrid: {
     flexDirection: 'row',
@@ -2828,50 +2877,54 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#64748B',
   },
-  // Thought of the day - Warm, peaceful Vedic aesthetic instead of aggressive red
+  // Thought of the day - Warm, peaceful Vedic aesthetic
   thoughtCard: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 16,
-    borderWidth: 1.5,
+    backgroundColor: '#FEF9EE',
+    borderRadius: 20,
+    borderWidth: 1,
     borderColor: '#FDE68A',
-    padding: 14,
+    padding: 16,
     marginBottom: 14,
-    shadowColor: '#D97706',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
   },
-  thoughtHeaderPill: {
-    alignSelf: 'center',
+  thoughtTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-    paddingHorizontal: 12,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  thoughtHeaderPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   thoughtHeaderPillText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#92400E',
   },
   thoughtBodyText: {
-    fontSize: 13,
-    color: '#78350F',
-    fontWeight: '700',
-    lineHeight: 20,
-    textAlign: 'center',
+    fontSize: 14.5,
+    color: '#92400E',
+    fontWeight: '600',
+    lineHeight: 22,
+    marginBottom: 12,
   },
   thoughtDateText: {
-    fontSize: 10.5,
-    color: '#B45309',
-    textAlign: 'right',
-    marginTop: 6,
+    fontSize: 11,
+    color: '#92400E',
     fontWeight: '600',
+  },
+  thoughtFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#FDE68A',
+  },
+  thoughtFooterLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#92400E',
   },
   // Live session banner
   liveSessionCard: {
@@ -3055,48 +3108,56 @@ const styles = StyleSheet.create({
   // Features list
   featuresListCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    padding: 14,
+    borderColor: '#E2DADD',
+    padding: 16,
     marginBottom: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
   featuresListTitle: {
     fontSize: 16,
-    fontWeight: '900',
-    color: '#DC2626',
-    marginBottom: 8,
+    fontWeight: '800',
+    color: '#8B1538',
+    marginBottom: 12,
   },
   featuresListGrid: {
-    gap: 4,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 16,
   },
   featureBulletRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'flex-start',
+    gap: 10,
   },
   featureBulletDot: {
     fontSize: 14,
-    color: '#1F2937',
+    color: '#8B1538',
   },
   featureBulletText: {
-    fontSize: 12,
-    color: '#374151',
-    fontWeight: '600',
+    flex: 1,
+    fontSize: 13,
+    color: '#1E1B1C',
+    fontWeight: '500',
+    lineHeight: 19,
   },
   readMoreBtn: {
     alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: '#047857',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.2,
+    borderColor: '#00629E',
+    paddingHorizontal: 22,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
   readMoreText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#047857',
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#00629E',
   },
   wallCollageCard: {
     width: '100%',

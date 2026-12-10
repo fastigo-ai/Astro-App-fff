@@ -52,7 +52,7 @@ export type AppStackParamList = {
   BalSanskar: undefined;
   PostNatal: undefined;
   Prodigy: undefined;
-  Parenting: { section?: 'all' | 'discipline_tracker' | 'progress_tracker' | 'expert_qa'; courseId?: string } | undefined;
+  Parenting: { section?: 'all' | 'discipline_tracker' | 'progress_tracker' | 'expert_qa' | 'registration'; courseId?: string } | undefined;
   LiveSessions: undefined;
   ReferEarn: undefined;
   MedicalProfile: undefined;

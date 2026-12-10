@@ -1,17 +1,53 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
 import { Video, Calendar } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
+
+const COURSE_FALLBACK_LIVE_UNUSED = {};
 
 export const KrishnaLiveMasterclassBanner = () => {
   const navigation = useNavigation<NavigationProp>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const [liveSession, setLiveSession] = useState<any | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const fetchLatestLive = useCallback(() => {
+    api
+      .get('/api/v1/krishna/live/sessions', {
+        params: activeProgramId ? { programId: activeProgramId } : undefined,
+      })
+      .then((res) => {
+        const upcoming = Array.isArray(res.data?.upcoming) ? res.data.upcoming : [];
+        setLiveSession(upcoming.length > 0 ? upcoming[0] : null);
+      })
+      .catch(() => {
+        setLiveSession(null);
+      })
+      .finally(() => setLoaded(true));
+  }, [activeProgramId]);
+
+  useEffect(() => {
+    setLiveSession(null);
+    setLoaded(false);
+    fetchLatestLive();
+    const timer = setInterval(fetchLatestLive, 15000);
+    return () => clearInterval(timer);
+  }, [fetchLatestLive]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchLatestLive();
+    }, [fetchLatestLive])
+  );
 
   const handleOpenLive = () => {
     const parent = navigation.getParent();
@@ -21,6 +57,72 @@ export const KrishnaLiveMasterclassBanner = () => {
       (navigation as any).navigate('LiveSessions');
     }
   };
+
+  const handleJoinPress = () => {
+    const zoom = liveSession?.zoomLink || liveSession?.joinUrl;
+    if (zoom && typeof zoom === 'string' && zoom.startsWith('http')) {
+      Linking.openURL(zoom).catch(handleOpenLive);
+    } else {
+      handleOpenLive();
+    }
+  };
+
+  if (!loaded && !liveSession) {
+    return null;
+  }
+
+  if (!liveSession) {
+    return (
+      <View style={styles.container}>
+        <TouchableOpacity
+          style={styles.card}
+          activeOpacity={0.9}
+          onPress={handleOpenLive}
+        >
+          <View style={styles.topRow}>
+            <View style={[styles.liveIndicator, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+              <Text style={[styles.liveText, { color: '#475569' }]}>
+                {isHindi ? 'लाइव व रिकॉर्डेड कक्षाएं' : 'LIVE & RECORDED CLASSES'}
+              </Text>
+            </View>
+            <Text style={styles.attendeesText}>
+              {isHindi ? 'कोई लाइव निर्धारित नहीं' : 'No Live Scheduled'}
+            </Text>
+          </View>
+          <Text style={styles.classTitle}>
+            {isHindi
+              ? 'अभी कोई लाइव मास्टरक्लास निर्धारित नहीं है'
+              : 'No Live Masterclass Scheduled Right Now'}
+          </Text>
+          <Text style={[styles.doctorName, { color: '#64748B' }]}>
+            {isHindi
+              ? 'रिकॉर्ड किए गए सत्र देखने के लिए क्लासेस टैब खोलें।'
+              : 'When an admin schedules a live class for this course, it will appear here in real time.'}
+          </Text>
+          <View style={styles.bottomRow}>
+            <TouchableOpacity style={styles.joinBtn} onPress={handleOpenLive} activeOpacity={0.85}>
+              <Video size={15} color="#FFFFFF" />
+              <Text style={styles.joinBtnText}>
+                {isHindi ? 'सभी कक्षाएं देखें ↗' : 'Browse Recorded Classes ↗'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const displayTitle = liveSession.title;
+  const displayDoctor = `👩‍⚕️ ${liveSession.doctorName || liveSession.instructor || 'AstroBaby Faculty'}`;
+  const displayTime = liveSession.dateTime
+    ? new Date(liveSession.dateTime).toLocaleString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Scheduled Live';
 
   return (
     <View style={styles.container}>
@@ -40,36 +142,26 @@ export const KrishnaLiveMasterclassBanner = () => {
 
           <View style={styles.timeTag}>
             <Calendar size={13} color="#92400E" />
-            <Text style={styles.timeTagText}>
-              {isHindi ? 'शनिवार • प्रातः 11:00' : 'Saturday • 11:00 AM IST'}
-            </Text>
+            <Text style={styles.timeTagText}>{displayTime}</Text>
           </View>
         </View>
 
         {/* Masterclass Title */}
-        <Text style={styles.classTitle}>
-          {isHindi
-            ? 'गर्भ संवाद एवं शिशु के मस्तिष्क विकास की वैदिक विधियां 🧠'
-            : 'Garbh Samvad & Fetal Brain Stimulation with Raagas 🧠'}
-        </Text>
+        <Text style={styles.classTitle}>{displayTitle}</Text>
 
         {/* Doctor Credential Line */}
-        <Text style={styles.doctorName}>
-          {isHindi
-            ? '👩‍⚕️ डॉ. अनिता जोशी • आयुर्वेदिक स्त्री रोग विशेषज्ञ'
-            : '👩‍⚕️ Dr. Anita Joshi • MD (Ayurveda Gynaecologist)'}
-        </Text>
+        <Text style={styles.doctorName}>{displayDoctor}</Text>
 
         {/* Bottom CTA Row */}
         <View style={styles.bottomRow}>
-          <View style={styles.joinBtn}>
+          <TouchableOpacity style={styles.joinBtn} onPress={handleJoinPress} activeOpacity={0.85}>
             <Video size={15} color="#FFFFFF" />
             <Text style={styles.joinBtnText}>
               {isHindi ? 'सत्र में जुड़ें (Zoom) ↗' : 'Join Zoom Masterclass ↗'}
             </Text>
-          </View>
+          </TouchableOpacity>
           <Text style={styles.attendeesText}>
-            {isHindi ? '500+ माताएं पंजीकृत' : '500+ Moms Attending'}
+            {isHindi ? 'लाइव निर्धारित' : 'Scheduled Live'}
           </Text>
         </View>
       </TouchableOpacity>

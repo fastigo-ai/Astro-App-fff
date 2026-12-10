@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import Video, { VideoRef } from 'react-native-video';
 import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 import {
   ArrowLeft,
   Headphones,
@@ -33,6 +34,7 @@ const { width } = Dimensions.get('window');
 
 interface AudioTrack {
   id: string;
+  programIds?: string[];
   title: string;
   titleHi: string;
   category: 'raagas' | 'mantras' | 'lullabies' | 'brain' | 'sleep';
@@ -168,14 +170,147 @@ const AUDIO_TRACKS: AudioTrack[] = [
     instrument: 'Sitar, Santoor & Water Stream',
     instrumentHi: 'सितार, संतूर व जल प्रवाह',
   },
+  {
+    id: 'a_par_1',
+    programIds: ['parenting'],
+    title: 'Santan Values Morning Shloka & Calm',
+    titleHi: 'संतान वैल्यूज प्रातः श्लोक व शांति',
+    category: 'mantras',
+    categoryLabel: 'Vedic Mantras',
+    categoryLabelHi: 'वैदिक मंत्र',
+    badge: 'PARENTING',
+    badgeHi: 'पेरेंटिंग',
+    imageUrl: 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=500&auto=format&fit=crop&q=80',
+    duration: '10 mins',
+    frequency: '432Hz Morning Calm',
+    shortDesc: 'Gentle Sanskrit values chanting to start your child’s morning with focus and gratitude.',
+    shortDescHi: 'बच्चे के दिन की शांत और संस्कारयुक्त शुरुआत के लिए मधुर वैदिक श्लोक।',
+    fullDesc:
+      'Playing soft Sanskrit affirmations and shlokas during morning breakfast or play creates a peaceful household rhythm and builds early memory and listening skills.',
+    fullDescHi:
+      'सुबह के समय मधुर श्लोक सुनने से घर में शांत वातावरण बनता है और बच्चे की एकाग्रता व श्रवण शक्ति बढ़ती है।',
+    fetalBenefit: 'Builds calm morning discipline and emotional grounding for children.',
+    fetalBenefitHi: 'बच्चों में शांत दिनचर्या और सकारात्मक भावों का विकास करता है।',
+    instrument: 'Flute & Soft Vocal Chanting',
+    instrumentHi: 'बांसुरी व कोमल स्वर',
+  },
+  {
+    id: 'a_par_2',
+    programIds: ['parenting'],
+    title: 'Bedtime Story & Calm Sleep Melody',
+    titleHi: 'शुभ रात्रि कहानी व शांत लोरी',
+    category: 'sleep',
+    categoryLabel: 'Sleep & Calm',
+    categoryLabelHi: 'निद्रा व शांति',
+    badge: 'BEDTIME',
+    badgeHi: 'रात्रि विश्राम',
+    imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500&auto=format&fit=crop&q=80',
+    duration: '14 mins',
+    frequency: 'Theta Wind-Down',
+    shortDesc: 'Screen-free bedtime audio to help toddlers and kids settle into deep, calm sleep.',
+    shortDescHi: 'स्क्रीन-मुक्त रात्रि विश्राम संगीत जो बच्चों को गहरी और शांत नींद में ले जाता है।',
+    fullDesc:
+      'Designed for the Calm Bedtime Routine in the Parenting Programme, this soothing melody lowers evening hyperactivity and prepares children for restful sleep.',
+    fullDescHi:
+      'पेरेंटिंग कार्यक्रम की शांत रात्रि दिनचर्या के लिए निर्मित यह संगीत बच्चों की चंचलता कम कर सुखद नींद में मदद करता है।',
+    fetalBenefit: 'Supports consistent 8:30 PM screen-free bedtime habits.',
+    fetalBenefitHi: 'नियमित स्क्रीन-मुक्त शयन दिनचर्या बनाने में सहायक।',
+    instrument: 'Santoor & Bansuri',
+    instrumentHi: 'संतूर व बांसुरी',
+  },
+  {
+    id: 'a_pro_1',
+    programIds: ['prodigy'],
+    title: '0–36m Rhythmic Phonetics & Brain Beats',
+    titleHi: '0–36 माह ध्वनि व मस्तिष्क लय',
+    category: 'brain',
+    categoryLabel: 'Brain Stimulation',
+    categoryLabelHi: 'मस्तिष्क विकास',
+    badge: 'PRODIGY',
+    badgeHi: 'प्रॉडिजी',
+    imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop&q=80',
+    duration: '12 mins',
+    frequency: 'Cognitive Rhythm',
+    shortDesc: 'Structured acoustic patterns that stimulate early auditory & language pathways (0–36m).',
+    shortDescHi: 'शिशु के प्रारंभिक श्रवण और भाषा केंद्रों को सक्रिय करने वाली लयबद्ध ध्वनियाँ।',
+    fullDesc:
+      'Curated for the Prodigy Early Neuro & Motor Development programme to support sensory, language, and cognitive neural connections.',
+    fullDescHi:
+      'प्रॉडिजी अर्ली न्यूरो और मोटर डेवलपमेंट कार्यक्रम के अंतर्गत संवेदी और संज्ञानात्मक विकास हेतु विशेष ऑडियो।',
+    fetalBenefit: 'Enhances early auditory discrimination and speech readiness.',
+    fetalBenefitHi: 'प्रारंभिक भाषा और ध्वनि पहचान क्षमता को बढ़ाता है।',
+    instrument: 'Acoustic Chimes & Veena',
+    instrumentHi: 'स्वर तरंग व वीणा',
+  },
+  {
+    id: 'a_pn_1',
+    programIds: ['post_natal', 'bal_sanskar'],
+    title: 'Sutika Healing & Newborn Lullaby',
+    titleHi: 'सूतिका विश्राम व नवजात लोरी',
+    category: 'lullabies',
+    categoryLabel: 'Womb Lullabies',
+    categoryLabelHi: 'शिशु लोरी',
+    badge: 'POST-NATAL',
+    badgeHi: 'प्रसवोत्तर',
+    imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500&auto=format&fit=crop&q=80',
+    duration: '15 mins',
+    frequency: '432Hz Bonding',
+    shortDesc: 'Gentle lullaby for Loi massage, breastfeeding calm, and mother-baby recovery.',
+    shortDescHi: 'लोई मालिश, स्तनपान और माँ-शिशु के शांत विश्राम के लिए कोमल लोरी।',
+    fullDesc:
+      'Supports post-delivery maternal relaxation and comforts newborns during evening care routines.',
+    fullDescHi:
+      'प्रसवोत्तर माँ के विश्राम और नवजात शिशु की शांत देखभाल के लिए उपयुक्त।',
+    fetalBenefit: 'Deepens mother-infant bonding and lowers evening fussiness.',
+    fetalBenefitHi: 'माँ और शिशु के भावनात्मक जुड़ाव को गहरा करता है।',
+    instrument: 'Bansuri & Tanpura',
+    instrumentHi: 'बांसुरी व तानपुरा',
+  },
+  {
+    id: 'a_beej_1',
+    programIds: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbhadhaan', 'astrology'],
+    title: 'Beej Shuddhi & Santan Gopal Stotra',
+    titleHi: 'बीज शुद्धि व संतान गोपाल स्तोत्र',
+    category: 'mantras',
+    categoryLabel: 'Vedic Mantras',
+    categoryLabelHi: 'वैदिक मंत्र',
+    badge: 'SACRED',
+    badgeHi: 'पावन',
+    imageUrl: 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=500&auto=format&fit=crop&q=80',
+    duration: '16 mins',
+    frequency: '528Hz Resonance',
+    shortDesc: 'Sacred Vedic chanting for holistic purification, fertility calm, and positive sankalpa.',
+    shortDescHi: 'संपूर्ण शुद्धि, मानसिक शांति और सकारात्मक संकल्प के लिए पावन वैदिक स्तोत्र।',
+    fullDesc:
+      'Traditional Vedic recitation tuned for couples preparing for conscious conception and planetary harmony.',
+    fullDescHi:
+      'सचेत गर्भधारण की तैयारी और ग्रह शांति के लिए पारंपरिक वैदिक स्तोत्र।',
+    fetalBenefit: 'Calms nervous system and aligns daily meditation practice.',
+    fetalBenefitHi: 'मन को शांत कर दैनिक साधना को सशक्त बनाता है।',
+    instrument: 'Vedic Chanting & Tanpura',
+    instrumentHi: 'वैदिक स्वर व तानपुरा',
+  },
 ];
 
 export const GarbhSanskarAudioScreen: React.FC = () => {
   const navigation = useNavigation();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const subscribedPrograms = useAuthStore((s) => s.subscribedPrograms);
 
-  const [tracks, setTracks] = useState<AudioTrack[]>(AUDIO_TRACKS);
+  const courseAudioDefaults = AUDIO_TRACKS.filter((t) => {
+    if (!t.programIds || t.programIds.length === 0) {
+      return activeProgramId === 'garbh_sanskar' || subscribedPrograms.includes('garbh_sanskar');
+    }
+    return (
+      t.programIds.includes(activeProgramId) ||
+      subscribedPrograms.some((pid) => t.programIds?.includes(pid))
+    );
+  });
+  const initialTracks = courseAudioDefaults.length > 0 ? courseAudioDefaults : AUDIO_TRACKS;
+
+  const [tracks, setTracks] = useState<AudioTrack[]>(initialTracks);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -185,13 +320,41 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
   const videoRef = useRef<VideoRef>(null);
 
   useEffect(() => {
-    api.get('/api/v1/content/audios').then((res) => {
-      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-        const existingIds = new Set(res.data.data.map((a: AudioTrack) => a.id));
-        setTracks([...res.data.data, ...AUDIO_TRACKS.filter(a => !existingIds.has(a.id))]);
-      }
-    }).catch(() => {});
-  }, []);
+    setTracks(initialTracks);
+    api
+      .get('/api/v1/content/audios', { params: { programId: activeProgramId } })
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          const remote: AudioTrack[] = res.data.data.filter(
+            (a: any) =>
+              !a.programId ||
+              a.programId === activeProgramId ||
+              subscribedPrograms.includes(a.programId)
+          );
+          const existingIds = new Set(remote.map((a) => a.id));
+          const merged = [...remote, ...initialTracks.filter((a) => !existingIds.has(a.id))];
+          setTracks(merged.length > 0 ? merged : initialTracks);
+        }
+      })
+      .catch(() => {});
+  }, [activeProgramId, subscribedPrograms]);
+
+  const audioHeaderSubtitle =
+    activeProgramId === 'parenting'
+      ? isHindi
+        ? 'संतान वैल्यूज, शांत संगीत व शयन लोरी'
+        : 'Santan Values, Calm & Bedtime Audio'
+      : activeProgramId === 'prodigy'
+      ? isHindi
+        ? '0–36 माह ध्वनि, राग व संज्ञानात्मक नाद'
+        : '0–36m Phonetics, Ragas & Brain Beats'
+      : activeProgramId === 'post_natal'
+      ? isHindi
+        ? 'सूतिका विश्राम व नवजात लोरी'
+        : 'Post-Natal Healing & Newborn Lullabies'
+      : isHindi
+      ? '432Hz पवित्र राग, श्लोक व गर्भ लोरी'
+      : '432Hz Healing Raagas, Shlokas & Lullabies';
 
   const categories = [
     { id: 'all', label: isHindi ? 'सभी नाद' : 'All Audio' },
@@ -264,11 +427,7 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
         <View style={styles.headerContentRow}>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.screenTitle}>{isHindi ? 'ऑडियो संगीत' : 'Audio'}</Text>
-            <Text style={styles.screenSubtitle}>
-              {isHindi
-                ? '432Hz पवित्र राग, श्लोक व गर्भ लोरी'
-                : '432Hz Healing Raagas, Shlokas & Lullabies'}
-            </Text>
+            <Text style={styles.screenSubtitle}>{audioHeaderSubtitle}</Text>
           </View>
 
           {/* Headphone circle badge */}

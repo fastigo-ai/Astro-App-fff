@@ -1,38 +1,55 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
-
-const MOCK_NOTIFICATIONS = [
-  { id: '1', title: 'Session Starting Soon! 🧘‍♀️', message: 'Your Pregnancy Yoga session with Rukmani begins in 15 minutes. Get ready!', time: '15 min ago', read: false, type: 'live' },
-  { id: '2', title: 'New Garbh Sanskar Audio 🎵', message: 'We have added a beautiful new chanting audio for your 2nd month of pregnancy.', time: '2 hours ago', read: false, type: 'content' },
-  { id: '3', title: 'Daily Tip: Nutrition 🍎', message: 'Remember to stay hydrated today! Drinking coconut water can help with morning sickness.', time: '1 day ago', read: true, type: 'tip' },
-  { id: '4', title: 'Welcome to Astro Baby! ✨', message: 'Thank you for joining our community. We are excited to be part of your journey.', time: '3 days ago', read: true, type: 'system' },
-];
 
 export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }) => {
   const hookNavigation = useNavigation();
   const navigation = propNavigation || hookNavigation;
   const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user);
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchNotifications = useCallback(() => {
+    api
+      .get('/api/v1/notifications', {
+        params: {
+          phone: user?.phone || '9366128220',
+          programId: activeProgramId,
+        },
+      })
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          setNotifications(res.data.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [user?.phone, activeProgramId]);
 
   useEffect(() => {
-    api.get('/api/v1/notifications', {
-      params: { phone: user?.phone || '9366128220' },
-    }).then((res) => {
-      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-        setNotifications(res.data.data);
-      }
-    }).catch(() => {});
-  }, [user?.phone]);
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchNotifications();
+    }, [fetchNotifications])
+  );
 
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
-    api.put('/api/v1/notifications/read-all', { phone: user?.phone || '9366128220' }).catch(() => {});
+    api
+      .put('/api/v1/notifications/read-all', {
+        phone: user?.phone || '9366128220',
+        programId: activeProgramId,
+      })
+      .catch(() => {});
   };
 
   const handleMarkSingleRead = (id: string) => {
@@ -70,29 +87,41 @@ export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {notifications.map((notif) => {
-          const { icon, bgColor } = getIconForType(notif.type);
-          return (
-            <TouchableOpacity 
-              key={notif.id} 
-              style={[styles.notifCard, notif.read && styles.notifCardRead]}
-              onPress={() => handleMarkSingleRead(notif.id)}
-              activeOpacity={0.8}
-            >
-              {!notif.read && <View style={styles.unreadDot} />}
-              <View style={[styles.iconContainer, { backgroundColor: bgColor }]}>
-                <Text style={styles.icon}>{icon}</Text>
-              </View>
-              <View style={styles.notifContent}>
-                <Text style={[styles.notifTitle, notif.read && styles.textRead]}>{notif.title}</Text>
-                <Text style={[styles.notifMessage, notif.read && styles.textRead]} numberOfLines={2}>
-                  {notif.message}
-                </Text>
-                <Text style={styles.notifTime}>{notif.time}</Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+        {loading && notifications.length === 0 ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#0F766E" />
+          </View>
+        ) : notifications.length === 0 ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: '#64748B' }}>
+              No new notifications yet
+            </Text>
+          </View>
+        ) : (
+          notifications.map((notif) => {
+            const { icon, bgColor } = getIconForType(notif.type);
+            return (
+              <TouchableOpacity
+                key={notif.id}
+                style={[styles.notifCard, notif.read && styles.notifCardRead]}
+                onPress={() => handleMarkSingleRead(notif.id)}
+                activeOpacity={0.8}
+              >
+                {!notif.read && <View style={styles.unreadDot} />}
+                <View style={[styles.iconContainer, { backgroundColor: bgColor }]}>
+                  <Text style={styles.icon}>{icon}</Text>
+                </View>
+                <View style={styles.notifContent}>
+                  <Text style={[styles.notifTitle, notif.read && styles.textRead]}>{notif.title}</Text>
+                  <Text style={[styles.notifMessage, notif.read && styles.textRead]} numberOfLines={2}>
+                    {notif.message}
+                  </Text>
+                  <Text style={styles.notifTime}>{notif.time}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
       </ScrollView>
     </View>
   );

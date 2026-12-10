@@ -261,6 +261,19 @@ class ApiClient {
     });
   }
 
+  async getCourseActivities(programId: string) {
+    return this.request<{ success: boolean; data: { programId: string; activities: any[] } }>(
+      `/admin/activities/course?programId=${encodeURIComponent(programId)}`
+    );
+  }
+
+  async saveCourseActivities(programId: string, activities: any[]) {
+    return this.request('/admin/activities/course', {
+      method: 'POST',
+      body: JSON.stringify({ programId, activities }),
+    });
+  }
+
   async getCareNotes(month: number, day: number, programId = 'garbh_sanskar') {
     return this.request<{ success: boolean; data: any }>(`/admin/care-notes?month=${month}&day=${day}&programId=${encodeURIComponent(programId)}`);
   }
@@ -356,10 +369,14 @@ class ApiClient {
     });
   }
 
-  async updateTicketStatus(ticketId: string, status: string) {
+  async updateTicketStatus(
+    ticketId: string,
+    status: string,
+    extra?: { assignedAdmin?: string; expertPhone?: string }
+  ) {
     return this.request(`/admin/support/tickets/${ticketId}/status`, {
       method: 'PUT',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(extra || {}) }),
     });
   }
 
@@ -387,25 +404,25 @@ class ApiClient {
   // ==========================
   // 8. Content CMS (Stories, Audios, Safety, Remedies, Bump Frames)
   // ==========================
-  async getContentList(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames') {
+  async getContentList(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors') {
     return this.request<{ success: boolean; data: any[] }>(`/content/${type}`);
   }
 
-  async createContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', payload: Record<string, any>) {
+  async createContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', payload: Record<string, any>) {
     return this.request(`/content/${type}`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', id: string, payload: Record<string, any>) {
+  async updateContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', id: string, payload: Record<string, any>) {
     return this.request(`/content/${type}/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
   }
 
-  async deleteContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames', id: string) {
+  async deleteContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', id: string) {
     return this.request(`/content/${type}/${id}`, {
       method: 'DELETE',
     });
@@ -443,6 +460,15 @@ class ApiClient {
     return this.request('/admin/broadcasts', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  }
+
+  async saveContentFormData(type: string, formData: FormData, id?: string) {
+    const endpoint = id ? `/content/${type}/${id}` : `/content/${type}`;
+    const method = id ? 'PUT' : 'POST';
+    return this.request(endpoint, {
+      method,
+      body: formData,
     });
   }
 

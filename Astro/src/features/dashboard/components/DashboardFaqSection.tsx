@@ -128,36 +128,6 @@ export const DashboardFaqSection: React.FC = () => {
           );
         })}
       </View>
-
-      {/* Need Help Counselor Contact Banner */}
-      <View style={styles.counselorCard}>
-        <View style={styles.counselorLeft}>
-          <View style={styles.counselorAvatarRing}>
-            <Headphones size={20} color="#BE123C" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.counselorTitle}>
-              {isHindi ? 'कोई और प्रश्न है?' : 'Still have questions?'}
-            </Text>
-            <Text style={styles.counselorSub}>
-              {isHindi
-                ? 'हमारी वरिष्ठ मातृत्व काउंसलर से निःशुल्क बात करें'
-                : 'Chat with our senior maternal counselor for free guidance'}
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={styles.chatCounselorBtn}
-          onPress={() => navigation.navigate('SupportChat')}
-          activeOpacity={0.85}
-        >
-          <MessageCircle size={15} color="#FFFFFF" />
-          <Text style={styles.chatCounselorBtnText}>
-            {isHindi ? 'काउंसलर से चैट करें' : 'Chat with Counselor'}
-          </Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 };

@@ -459,15 +459,32 @@ export const AstrologyScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
           </View>
           {activePicker && (
-            <DateTimePicker
-              value={pickerDate}
-              mode={activePicker === 'p1Tob' || activePicker === 'p2Tob' ? 'time' : 'date'}
-              display="default"
-              maximumDate={
-                activePicker === 'p1Dob' || activePicker === 'p2Dob' ? new Date() : undefined
-              }
-              onChange={handlePickerChange}
-            />
+            <View>
+              <DateTimePicker
+                value={pickerDate}
+                mode={activePicker === 'p1Tob' || activePicker === 'p2Tob' ? 'time' : 'date'}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                maximumDate={
+                  activePicker === 'p1Dob' || activePicker === 'p2Dob' ? new Date() : undefined
+                }
+                onChange={handlePickerChange}
+              />
+              {Platform.OS === 'ios' && (
+                <TouchableOpacity
+                  onPress={() => setActivePicker(null)}
+                  style={{
+                    alignSelf: 'flex-end',
+                    backgroundColor: '#4338CA',
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    marginBottom: 8,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Done</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
           <TextInput
             style={styles.input}

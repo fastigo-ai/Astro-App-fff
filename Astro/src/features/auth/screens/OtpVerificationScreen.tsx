@@ -30,11 +30,12 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
     return () => clearInterval(interval);
   }, []);
 
-  // Listen for native SMS Retriever events
+  // Listen for native SMS Retriever events (Android only)
   useEffect(() => {
+    if (Platform.OS !== 'android') return;
     const startSmsListener = async () => {
       try {
-        if (!SmsRetriever || !SmsRetriever.startSmsRetriever) return;
+        if (!SmsRetriever?.startSmsRetriever) return;
         const registered = await SmsRetriever.startSmsRetriever();
         if (registered) {
           SmsRetriever.addSmsListener(event => {
@@ -52,7 +53,11 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
       }
     };
     startSmsListener();
-    return () => SmsRetriever.removeSmsListener();
+    return () => {
+      try {
+        SmsRetriever?.removeSmsListener?.();
+      } catch {}
+    };
   }, []);
 
   useEffect(() => {

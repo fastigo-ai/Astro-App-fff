@@ -7,7 +7,7 @@ export const PRODUCTION_URL = 'https://astrobaby-pj0t.onrender.com';
 export const LAN_DEV_URL = 'http://10.163.211.1:8000';
 export const EMULATOR_DEV_URL = Platform.select({
   android: 'http://10.0.2.2:8000',
-  ios: 'http://localhost:8000',
+  ios: LAN_DEV_URL, // Works on both iOS Simulator and physical iPhone on the same Wi-Fi
   default: 'http://localhost:8000',
 });
 
@@ -16,7 +16,7 @@ export const baseURL = __DEV__ ? EMULATOR_DEV_URL : PRODUCTION_URL;
 
 export const api = axios.create({
   baseURL,
-  timeout: 30000, // 30 second timeout to accommodate cloud cold starts
+  timeout: 65000, // 65 second timeout to accommodate Render cloud cold starts
   headers: {
     'Content-Type': 'application/json',
   },

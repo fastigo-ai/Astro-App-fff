@@ -16,6 +16,7 @@ export const supportService = {
       'medical',
       'classes',
       'general',
+      'parenting',
     ];
     const validCategory: ISupportTicket['category'] = allowedCategories.includes(
       params.category as any
@@ -150,7 +151,8 @@ export const supportService = {
   async adminUpdateStatus(
     ticketId: string,
     status: ISupportTicket['status'],
-    assignedAdmin?: string | null
+    assignedAdmin?: string | null,
+    expertPhone?: string | null
   ) {
     const ticket = supportRepository.findTicketById(ticketId);
     if (!ticket) return null;
@@ -162,6 +164,10 @@ export const supportService = {
 
     if (assignedAdmin !== undefined) {
       updatePayload.assignedAdmin = assignedAdmin ? String(assignedAdmin).trim() : null;
+    }
+
+    if (expertPhone !== undefined) {
+      updatePayload.expertPhone = expertPhone ? String(expertPhone).trim() : null;
     }
 
     return supportRepository.updateById(ticket._id, updatePayload);

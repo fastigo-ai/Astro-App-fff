@@ -8,6 +8,7 @@ import { DashboardHeader } from '../components/DashboardHeader';
 import { BabyDailyGrowthTracker } from '../components/BabyDailyGrowthTracker';
 import { PreconceptionCycleTracker } from '../components/PreconceptionCycleTracker';
 import { InfantMilestoneTracker } from '../components/InfantMilestoneTracker';
+import { ParentingLiveWidget } from '../components/ParentingLiveWidget';
 import { PregnancyPowerPack } from '../components/PregnancyPowerPack';
 import { KrishnaDailyVedicActivities } from '../components/KrishnaDailyVedicActivities';
 import { GarbhSanskarLibraryBanners } from '../components/GarbhSanskarLibraryBanners';
@@ -28,6 +29,7 @@ export const DashboardScreen = () => {
   const navigation = useNavigation<any>();
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
   const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
+  const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
   const daysRemaining = useAuthStore((state) => state.daysRemaining);
   const isPlanExpired = useAuthStore((state) => state.isPlanExpired);
   const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
@@ -238,48 +240,52 @@ export const DashboardScreen = () => {
             </View>
           </TouchableOpacity>
         ) : isParenting ? (
-          <TouchableOpacity
-            style={{
-              marginHorizontal: 16,
-              marginBottom: 16,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#CCFBF1',
-              borderRadius: 20,
-              padding: 18,
-              gap: 8,
-              shadowColor: '#0F766E',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.06,
-              shadowRadius: 12,
-              elevation: 2,
-            }}
-            activeOpacity={0.9}
-            onPress={() => navigation.navigate('Parenting')}
-          >
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0F766E', letterSpacing: 0.4 }}>
-              🏡 CONSCIOUS PARENTING (11 MODULES)
-            </Text>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
-              Mera Sitara, Discipline &amp; Santan Values
-            </Text>
-            <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
-              Complete weekly bonding activities (+10 Stars), track discipline habits, and ask child development experts.
-            </Text>
-            <View
+          isProgramSubscribed('parenting') ? (
+            <ParentingLiveWidget />
+          ) : (
+            <TouchableOpacity
               style={{
-                marginTop: 6,
-                backgroundColor: '#0F766E',
-                borderRadius: 12,
-                paddingVertical: 11,
-                alignItems: 'center',
+                marginHorizontal: 16,
+                marginBottom: 16,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#CCFBF1',
+                borderRadius: 20,
+                padding: 18,
+                gap: 8,
+                shadowColor: '#0F766E',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+                elevation: 2,
               }}
+              activeOpacity={0.9}
+              onPress={() => navigation.navigate('Parenting')}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                Open Parenting Flow &amp; Trackers →
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0F766E', letterSpacing: 0.4 }}>
+                🏡 CONSCIOUS PARENTING (11 MODULES)
               </Text>
-            </View>
-          </TouchableOpacity>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
+                Mera Sitara, Discipline &amp; Santan Values
+              </Text>
+              <Text style={{ fontSize: 12.5, color: '#475569', lineHeight: 18 }}>
+                Complete weekly bonding activities (+10 Stars), track discipline habits, and ask child development experts.
+              </Text>
+              <View
+                style={{
+                  marginTop: 6,
+                  backgroundColor: '#0F766E',
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                  Open Parenting Flow &amp; Trackers →
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )
         ) : isPreconception ? (
           <PreconceptionCycleTracker />
         ) : isBalSanskar ? (
@@ -300,8 +306,8 @@ export const DashboardScreen = () => {
         {/* 4. Live Doctor Masterclass Banner */}
         <KrishnaLiveMasterclassBanner />
 
-        {/* 5. Pregnancy Power Pack (Course-Unlocked Premium Tools: Food Safety, Weight, Dadi Nuskha, Doctor School, Music, Guide) */}
-        <PregnancyPowerPack />
+        {/* 5. Pregnancy Power Pack (Hidden for Parenting course) */}
+        {!isParenting && <PregnancyPowerPack />}
         
         <WhyAstroBabyVideo />
 

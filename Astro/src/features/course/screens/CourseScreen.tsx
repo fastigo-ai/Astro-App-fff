@@ -17,6 +17,7 @@ import {
   Platform,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -47,6 +48,7 @@ const { width } = Dimensions.get('window');
 
 export const CourseScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi') ?? false;
@@ -426,7 +428,7 @@ export const CourseScreen: React.FC = () => {
         <View style={styles.heroContainer}>
           <RNImage source={program.image} style={styles.heroImage} resizeMode="cover" />
           <View style={styles.heroOverlay}>
-            <SafeAreaView style={styles.heroHeader}>
+            <View style={[styles.heroHeader, { paddingTop: Math.max(insets.top, 14) }]}>
               <TouchableOpacity
                 onPress={() => {
                   if (navigation.canGoBack()) {
@@ -445,7 +447,7 @@ export const CourseScreen: React.FC = () => {
                   {isSubscribed ? '✓ SUBSCRIBED' : program.badge}
                 </Text>
               </View>
-            </SafeAreaView>
+            </View>
           </View>
         </View>
 
@@ -492,41 +494,33 @@ export const CourseScreen: React.FC = () => {
 
           {/* Navigation Tabs */}
           <View style={styles.tabsContainer}>
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'overview' && styles.activeTabButton]}
-              onPress={() => setActiveTab('overview')}
-            >
-              <Text style={[styles.tabText, activeTab === 'overview' && styles.activeTabText]}>
-                Overview
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'syllabus' && styles.activeTabButton]}
-              onPress={() => setActiveTab('syllabus')}
-            >
-              <Text style={[styles.tabText, activeTab === 'syllabus' && styles.activeTabText]}>
-                Syllabus
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'pricing' && styles.activeTabButton]}
-              onPress={() => setActiveTab('pricing')}
-            >
-              <Text style={[styles.tabText, activeTab === 'pricing' && styles.activeTabText]}>
-                Packages
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'faqs' && styles.activeTabButton]}
-              onPress={() => setActiveTab('faqs')}
-            >
-              <Text style={[styles.tabText, activeTab === 'faqs' && styles.activeTabText]}>
-                FAQs
-              </Text>
-            </TouchableOpacity>
+            {[
+              { id: 'overview', label: 'Overview' },
+              { id: 'syllabus', label: 'Syllabus' },
+              { id: 'pricing', label: 'Packages' },
+              { id: 'faqs', label: 'FAQs' },
+            ].map((tab) => {
+              const isTabActive = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[
+                    styles.tabButton,
+                    isTabActive && { borderBottomColor: program.color },
+                  ]}
+                  onPress={() => setActiveTab(tab.id as any)}
+                >
+                  <Text
+                    style={[
+                      styles.tabText,
+                      isTabActive && { color: program.color, fontWeight: '800' },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           {/* TAB 1: OVERVIEW */}
@@ -600,7 +594,11 @@ export const CourseScreen: React.FC = () => {
                         activeOpacity={0.8}
                         onPress={() => {
                           if (tool.route) {
-                            (navigation as any).navigate(tool.route);
+                            if (tool.route === 'Parenting') {
+                              (navigation as any).navigate('Parenting', { section: tool.id });
+                            } else {
+                              (navigation as any).navigate(tool.route);
+                            }
                           }
                         }}
                       >
@@ -809,7 +807,13 @@ export const CourseScreen: React.FC = () => {
                       paddingVertical: 10,
                       alignItems: 'center',
                     }}
-                    onPress={() => (navigation as any).navigate(program.specializedRoute)}
+                    onPress={() => {
+                      if (program.specializedRoute === 'Parenting') {
+                        (navigation as any).navigate('Parenting', { section: 'registration' });
+                      } else {
+                        (navigation as any).navigate(program.specializedRoute);
+                      }
+                    }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA' }}>
                       Fill / Update {program.title} Registration Form →
@@ -865,7 +869,7 @@ export const CourseScreen: React.FC = () => {
       </ScrollView>
 
       {/* Persistent Bottom Enrollment Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <View style={styles.bottomPriceCol}>
           <Text style={styles.bottomPriceLabel}>
             {isSubscribed ? 'Active Plan' : `${selectedTier.name}`}
@@ -1344,17 +1348,15 @@ const styles = StyleSheet.create({
   },
   heroOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    zIndex: 20,
-    elevation: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.22)',
+    zIndex: 2,
   },
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'android' ? 36 : 12,
-    zIndex: 30,
+    zIndex: 10,
   },
   iconCircleButton: {
     width: 42,
@@ -1363,8 +1365,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 40,
-    elevation: 10,
+    zIndex: 12,
+    elevation: 4,
   },
   statusPill: {
     paddingHorizontal: 12,
@@ -1377,12 +1379,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   contentContainer: {
+    position: 'relative',
+    zIndex: 20,
+    elevation: 10,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     marginTop: -28,
     paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingTop: 22,
   },
   metaRow: {
     flexDirection: 'row',

@@ -1,10 +1,14 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import path from 'path';
+import fs from 'fs';
+import multer from 'multer';
 import {
   StoriesCollection,
   AudioTracksCollection,
   SafetyItemsCollection,
   RemediesCollection,
   BumpFramesCollection,
+  JsonCollection,
   IStoryRecord,
   IAudioTrackRecord,
   ISafetyItemRecord,
@@ -12,6 +16,96 @@ import {
   IBumpFrameRecord,
 } from '../../shared/db/dbStore';
 import { authMiddleware, requireAdmin } from '../../shared/middlewares/authMiddleware';
+
+interface IDignitaryRecord {
+  id: string;
+  _id?: string;
+  title: string;
+  name: string;
+  photoUrl?: string;
+  bgColor?: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface IProfessorRecord {
+  id: string;
+  _id?: string;
+  name: string;
+  role: string;
+  highlights: string[];
+  photoUrl?: string;
+  videoUrl?: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const DignitariesCollection = new JsonCollection<IDignitaryRecord>('dignitaries');
+const ProfessorsCollection = new JsonCollection<IProfessorRecord>('professors');
+
+const SEED_DIGNITARIES: IDignitaryRecord[] = [
+  {
+    id: 'dig_1',
+    title: 'Hon. Prime Minister',
+    name: 'Shri. Narendra Modi',
+    photoUrl: '',
+    bgColor: '#F0FBFC',
+  },
+  {
+    id: 'dig_2',
+    title: 'Hon. RSS Chief',
+    name: 'Shri. Mohan Bhagwat',
+    photoUrl: '',
+    bgColor: '#FFF9F0',
+  },
+];
+
+const SEED_PROFESSORS: IProfessorRecord[] = [
+  {
+    id: 'prof_shashi',
+    name: 'Dr. Shashi Kumar Dwivedi',
+    role: 'Astrologer',
+    highlights: [
+      '• Vedic Jyotish & Garbh Kundali Specialist',
+      '• Nakshatra, Muhurat & Santan Yog Guidance',
+      '• Mentor to thousands of Parents & Expectant Mothers',
+    ],
+    photoUrl: '/uploads/experts/dr_shashi.jpg',
+    videoUrl: '',
+  },
+  {
+    id: 'prof_anjali',
+    name: 'Dr. Anjali Dwivedi',
+    role: 'Yoga and lifestyle expert',
+    highlights: [
+      '• Prenatal & Post-Natal Yoga and Lifestyle Expert',
+      '• Garbh Samvad, Pranayama & Mindful Parenting',
+      '• Holistic Wellness Mentor for Mothers & Families',
+    ],
+    photoUrl: '/uploads/experts/dr_anjali.jpg',
+    videoUrl: '',
+  },
+];
+
+const mediaStorage = multer.diskStorage({
+  destination: (req, _file, cb) => {
+    const folder = req.path.includes('dignitaries') ? 'dignitaries' : 'experts';
+    const dest = path.join(__dirname, `../../../public/uploads/${folder}`);
+    if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+    cb(null, dest);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, `${Date.now()}_${Math.random().toString(36).slice(2, 7)}${ext}`);
+  },
+});
+
+const uploadMedia = multer({
+  storage: mediaStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 const SEED_STORIES: IStoryRecord[] = [
   {
@@ -218,6 +312,14 @@ router.get('/stories', async (req: Request, res: Response, next: NextFunction) =
     if (category && category !== 'all') {
       items = items.filter(s => s.category === category);
     }
+    const programId = req.query.programId as string | undefined;
+    if (programId && programId !== 'all') {
+      const matched = items.filter((s: any) =>
+        s.programId === programId ||
+        (Array.isArray(s.programIds) && s.programIds.includes(programId))
+      );
+      if (matched.length > 0) items = matched;
+    }
     return res.status(200).json({ success: true, data: items });
   } catch (error) {
     next(error);
@@ -267,6 +369,14 @@ router.get('/audios', async (req: Request, res: Response, next: NextFunction) =>
     const category = req.query.category as string | undefined;
     if (category && category !== 'all') {
       items = items.filter(a => a.category === category);
+    }
+    const programId = req.query.programId as string | undefined;
+    if (programId && programId !== 'all') {
+      const matched = items.filter((a: any) =>
+        a.programId === programId ||
+        (Array.isArray(a.programIds) && a.programIds.includes(programId))
+      );
+      if (matched.length > 0) items = matched;
     }
     return res.status(200).json({ success: true, data: items });
   } catch (error) {
@@ -480,6 +590,138 @@ router.delete('/bump-frames/:id', authMiddleware, requireAdmin, async (req: Requ
     const deleted = await BumpFramesCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Bump frame not found' });
     return res.status(200).json({ success: true, message: 'Bump frame deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== DIGNITARIES ====================
+router.get('/dignitaries', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    let items = DignitariesCollection.read().filter((d) => !d.is_deleted);
+    if (items.length === 0) {
+      for (const d of SEED_DIGNITARIES) await DignitariesCollection.insert(d);
+      items = DignitariesCollection.read().filter((d) => !d.is_deleted);
+    }
+    return res.status(200).json({ success: true, data: items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/dignitaries', authMiddleware, requireAdmin, uploadMedia.single('photo'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.body.name) return res.status(400).json({ success: false, error: 'Dignitary name is required' });
+    const uploadedUrl = req.file ? `/uploads/dignitaries/${req.file.filename}` : (req.body.photoUrl || '');
+    const created = await DignitariesCollection.insert({
+      id: `dig_${Date.now()}`,
+      title: req.body.title || 'Hon. Dignitary',
+      name: req.body.name,
+      photoUrl: uploadedUrl,
+      bgColor: req.body.bgColor || '#F0FBFC',
+    });
+    return res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/dignitaries/:id', authMiddleware, requireAdmin, uploadMedia.single('photo'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const patch: Partial<IDignitaryRecord> = {
+      ...(req.body.title !== undefined ? { title: req.body.title } : {}),
+      ...(req.body.name !== undefined ? { name: req.body.name } : {}),
+      ...(req.body.bgColor !== undefined ? { bgColor: req.body.bgColor } : {}),
+      ...(req.body.photoUrl !== undefined ? { photoUrl: req.body.photoUrl } : {}),
+    };
+    if (req.file) {
+      patch.photoUrl = `/uploads/dignitaries/${req.file.filename}`;
+    }
+    const updated = await DignitariesCollection.update(String(req.params.id), patch);
+    if (!updated) return res.status(404).json({ success: false, error: 'Dignitary not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/dignitaries/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const deleted = await DignitariesCollection.softDelete({ id: String(req.params.id) });
+    if (!deleted) return res.status(404).json({ success: false, error: 'Dignitary not found' });
+    return res.status(200).json({ success: true, message: 'Dignitary deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== PROFESSORS / EXPERTS ====================
+router.get('/professors', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    let items = ProfessorsCollection.read().filter((p) => !p.is_deleted);
+    if (items.length === 0) {
+      for (const p of SEED_PROFESSORS) await ProfessorsCollection.insert(p);
+      items = ProfessorsCollection.read().filter((p) => !p.is_deleted);
+    }
+    return res.status(200).json({ success: true, data: items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/professors', authMiddleware, requireAdmin, uploadMedia.single('photo'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.body.name) return res.status(400).json({ success: false, error: 'Professor name is required' });
+    const uploadedUrl = req.file ? `/uploads/experts/${req.file.filename}` : (req.body.photoUrl || '');
+    const rawHighlights = req.body.highlights;
+    const highlights = Array.isArray(rawHighlights)
+      ? rawHighlights
+      : typeof rawHighlights === 'string' && rawHighlights.trim()
+      ? rawHighlights.split('\n').map((s: string) => s.trim()).filter(Boolean)
+      : [];
+    const created = await ProfessorsCollection.insert({
+      id: `prof_${Date.now()}`,
+      name: req.body.name,
+      role: req.body.role || 'Expert',
+      highlights,
+      photoUrl: uploadedUrl,
+      videoUrl: req.body.videoUrl || '',
+    });
+    return res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/professors/:id', authMiddleware, requireAdmin, uploadMedia.single('photo'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const patch: Partial<IProfessorRecord> = {
+      ...(req.body.name !== undefined ? { name: req.body.name } : {}),
+      ...(req.body.role !== undefined ? { role: req.body.role } : {}),
+      ...(req.body.videoUrl !== undefined ? { videoUrl: req.body.videoUrl } : {}),
+      ...(req.body.photoUrl !== undefined ? { photoUrl: req.body.photoUrl } : {}),
+    };
+    if (req.body.highlights !== undefined) {
+      patch.highlights = Array.isArray(req.body.highlights)
+        ? req.body.highlights
+        : String(req.body.highlights).split('\n').map((s) => s.trim()).filter(Boolean);
+    }
+    if (req.file) {
+      patch.photoUrl = `/uploads/experts/${req.file.filename}`;
+    }
+    const updated = await ProfessorsCollection.update(String(req.params.id), patch);
+    if (!updated) return res.status(404).json({ success: false, error: 'Professor not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/professors/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const deleted = await ProfessorsCollection.softDelete({ id: String(req.params.id) });
+    if (!deleted) return res.status(404).json({ success: false, error: 'Professor not found' });
+    return res.status(200).json({ success: true, message: 'Professor deleted' });
   } catch (error) {
     next(error);
   }

@@ -927,6 +927,56 @@ export default function UsersManagementPage() {
                 </div>
               </div>
 
+              {/* Course-Specific Registration & Live Tracker Data */}
+              {selectedUserDetails.parentingTrackers && (
+                <div className="bg-teal-50/70 p-4 rounded-xl border border-teal-200 space-y-2 text-xs">
+                  <div className="flex items-center justify-between border-b border-teal-200 pb-2">
+                    <h4 className="font-bold text-teal-900 uppercase tracking-wider text-[11px]">
+                      Parenting Registration &amp; Real-Time Progress
+                    </h4>
+                    <span className="font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full text-[11px]">
+                      ★ {selectedUserDetails.parentingTrackers.stars ?? 0} Stars •{' '}
+                      {selectedUserDetails.parentingTrackers.completedModuleIds?.length ?? 0}/10 Modules
+                    </span>
+                  </div>
+                  {selectedUserDetails.parentingTrackers.parentingProfile ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
+                      <div>
+                        <span className="text-slate-500">Child Name &amp; Age:</span>{' '}
+                        <span className="font-semibold text-slate-900">
+                          {selectedUserDetails.parentingTrackers.parentingProfile.childName} (
+                          {selectedUserDetails.parentingTrackers.parentingProfile.childAgeText ||
+                            selectedUserDetails.parentingTrackers.parentingProfile.ageGroup}
+                          )
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Routine Goal:</span>{' '}
+                        <span className="font-semibold text-slate-900">
+                          {selectedUserDetails.parentingTrackers.parentingProfile.routineGoal || '—'}
+                        </span>
+                      </div>
+                      <div className="md:col-span-2">
+                        <span className="text-slate-500">Priority Modules:</span>{' '}
+                        <span className="font-semibold text-teal-800">
+                          {(selectedUserDetails.parentingTrackers.parentingProfile.selectedGoals || []).join(', ') || '—'}
+                        </span>
+                      </div>
+                      {selectedUserDetails.parentingTrackers.parentingProfile.parentChallenge && (
+                        <div className="md:col-span-2">
+                          <span className="text-slate-500">Parent Question / Challenge:</span>{' '}
+                          <span className="font-medium text-slate-800">
+                            {selectedUserDetails.parentingTrackers.parentingProfile.parentChallenge}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-slate-500">Tracker active; registration form not yet submitted.</p>
+                  )}
+                </div>
+              )}
+
               {/* Action Buttons inside Modal */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                 <div className="space-x-2">

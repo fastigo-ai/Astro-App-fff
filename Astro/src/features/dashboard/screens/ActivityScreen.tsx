@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
 import {
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react-native';
 
 import { api } from '~/shared/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '~/store/useAuthStore';
 import {
   getCourseActivitiesForProgram,
@@ -27,18 +29,39 @@ import {
   normalizeProgramKey,
 } from '../data/courseActivities';
 
-const DEFAULT_DAYS = [
-  { day: 26, label: 'Mon', status: 'completed' },
-  { day: 27, label: 'Tue', status: 'completed' },
-  { day: 28, label: 'Wed', status: 'today' },
-  { day: 29, label: 'Thu', status: 'locked' },
-  { day: 30, label: 'Fri', status: 'locked' },
-];
+const buildDynamicDays = (startDate?: string, completedDays: number[] = []) => {
+  const today = new Date();
+  const startMs = startDate ? new Date(startDate).getTime() : today.getTime();
+  return Array.from({ length: 7 }, (_, idx) => {
+    const offset = idx - 2; // 2 past days, Today, 4 upcoming days
+    const d = new Date(today);
+    d.setDate(today.getDate() + offset);
+    const dateNum = d.getDate();
+    const label = offset === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+    const planDay = Math.max(1, Math.floor((d.getTime() - startMs) / 86400000) + 1);
+    const isCompleted = completedDays.includes(dateNum);
+    const status = isCompleted
+      ? 'completed'
+      : offset === 0
+      ? 'today'
+      : offset > 0
+      ? 'locked'
+      : 'past';
+    return {
+      day: dateNum,
+      planDay,
+      dateKey: d.toISOString().slice(0, 10),
+      label,
+      status,
+    };
+  });
+};
 
 export const ActivityScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const insets = useSafeAreaInsets();
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const userPhone = useAuthStore((state) => state.user?.phone || state.phoneNumber);
   const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
   const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
   const daysRemaining = useAuthStore((state) => state.daysRemaining);
@@ -53,60 +76,122 @@ export const ActivityScreen = () => {
 
   const courseActivities = getCourseActivitiesForProgram(normalizedProgId);
 
-  const [selectedDay, setSelectedDay] = useState(28);
-  const [days, setDays] = useState<any[]>(DEFAULT_DAYS);
+  const todayDateNum = new Date().getDate();
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const storageKey = `@astrobaby/activity_${normalizedProgId}_${todayKey}`;
+  const [selectedDay, setSelectedDay] = useState(todayDateNum);
+  const [days, setDays] = useState<any[]>(() => buildDynamicDays(activeSub?.startDate));
   const [activities, setActivities] = useState<any[]>(courseActivities);
-  const [streak, setStreak] = useState(5);
+  const [streak, setStreak] = useState(0);
 
-  useEffect(() => {
-    setActivities(courseActivities);
-  }, [normalizedProgId]);
+  const fetchJourney = useCallback(async () => {
+    try {
+      const baseList = getCourseActivitiesForProgram(normalizedProgId).map((a) => ({
+        ...a,
+        completed: false,
+      }));
 
-  useEffect(() => {
-    const fetchJourney = async () => {
+      // Hydrate instantly from AsyncStorage so reloads never wipe UI state
+      let cachedIds: string[] = [];
+      let cachedStreak = 0;
       try {
-        const response = await api.get('/api/v1/activities/daily', {
-          params: { programId: normalizedProgId },
-        });
-        if (response.data && response.data.success && response.data.data) {
-          if (Array.isArray(response.data.data.days) && response.data.data.days.length > 0) {
-            setDays(response.data.data.days);
-          }
-          if (typeof response.data.data.streak === 'number') {
-            setStreak(response.data.data.streak);
-          }
-          if (typeof response.data.data.selectedDay === 'number') {
-            setSelectedDay(response.data.data.selectedDay);
-          }
-          if (Array.isArray(response.data.data.activities) && response.data.data.activities.length > 0) {
-            const backendActs = response.data.data.activities.map((a: any, idx: number) => ({
-              id: a.id || `act_${idx + 1}`,
-              title: a.title || 'Daily Activity',
+        const raw = await AsyncStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.completedIds)) cachedIds = parsed.completedIds;
+          if (typeof parsed.streak === 'number') cachedStreak = parsed.streak;
+        }
+      } catch {}
+
+      let mergedActs = baseList.map((a) => ({
+        ...a,
+        completed: cachedIds.includes(a.id),
+      }));
+      let nextStreak = cachedStreak;
+
+      const response = await api.get('/api/v1/activities/daily', {
+        params: {
+          programId: normalizedProgId,
+          day: selectedDay,
+          ...(userPhone ? { phone: userPhone } : {}),
+        },
+      });
+      if (response.data && response.data.success && response.data.data) {
+        const d = response.data.data;
+        if (typeof d.streak === 'number' && d.streak >= nextStreak) {
+          nextStreak = d.streak;
+        }
+        const serverDoneIds: string[] = Array.isArray(d.completedActivityIds) ? d.completedActivityIds : [];
+        if (serverDoneIds.length > 0) {
+          mergedActs = mergedActs.map((item) => ({
+            ...item,
+            completed: serverDoneIds.includes(item.id) || item.completed,
+          }));
+        }
+        if (Array.isArray(d.activities) && d.activities.length > 0) {
+          const customExtras = d.activities
+            .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
+            .map((a: any, idx: number) => ({
+              id: a.id || `act_custom_${idx + 1}`,
+              title: a.title || 'Course Activity',
               time: a.time || '10:00 AM',
               duration: a.duration || '15m',
-              completed: Boolean(a.completed),
+              completed: serverDoneIds.includes(a.id) || cachedIds.includes(a.id) || Boolean(a.completed),
               icon: a.icon || '✨',
               color: a.color || courseMeta.color,
               bgColor: a.bgColor || courseMeta.bgLight,
             }));
-            const customExtras = backendActs.filter(
-              (a: any) =>
-                String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_')
-            );
-            if (customExtras.length > 0) {
-              setActivities((prev) => {
-                const existingIds = new Set(prev.map((p) => p.id));
-                return [...prev, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
-              });
+          const existingIds = new Set(mergedActs.map((p) => p.id));
+          mergedActs = [...mergedActs, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
+        }
+      }
+
+      if (normalizedProgId === 'parenting') {
+        try {
+          const ptRes = await api.get('/api/v1/activities/parenting/trackers', {
+            params: userPhone ? { phone: userPhone } : undefined,
+          });
+          const pt = ptRes.data?.data;
+          if (pt) {
+            if (typeof pt.streakDays === 'number' && pt.streakDays > nextStreak) nextStreak = pt.streakDays;
+            if (Array.isArray(pt.completedActivityIds)) {
+              mergedActs = mergedActs.map((a) => ({
+                ...a,
+                completed: pt.completedActivityIds.includes(a.id) || a.completed,
+              }));
             }
           }
+        } catch {
+          // ignore
         }
-      } catch (error) {
-        console.error('Failed to fetch daily journey, using local fallback:', error);
       }
-    };
+
+      setActivities(mergedActs);
+      setStreak(nextStreak);
+      const allDoneToday = mergedActs.length > 0 && mergedActs.every((a) => a.completed);
+      setDays(buildDynamicDays(activeSub?.startDate, allDoneToday ? [todayDateNum] : []));
+      AsyncStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          completedIds: mergedActs.filter((a) => a.completed).map((a) => a.id),
+          streak: nextStreak,
+        })
+      ).catch(() => {});
+    } catch (error) {
+      console.error('Failed to fetch daily journey, using local fallback:', error);
+    }
+  }, [normalizedProgId, selectedDay, userPhone, activeSub?.startDate, todayDateNum, storageKey, courseMeta.color, courseMeta.bgLight]);
+
+  useEffect(() => {
+    setDays(buildDynamicDays(activeSub?.startDate));
     fetchJourney();
-  }, [normalizedProgId]);
+  }, [fetchJourney, activeSub?.startDate]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchJourney();
+    }, [fetchJourney])
+  );
 
   const currentDayInfo = (days || []).find((d) => d && d.day === selectedDay);
   const isLocked = currentDayInfo?.status === 'locked';
@@ -115,10 +200,36 @@ export const ActivityScreen = () => {
   const totalCount = (activities || []).length;
   const progressPercent = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
-  const handleToggleComplete = (activityId: string) => {
-    setActivities((prev) =>
-      prev.map((a) => (a.id === activityId ? { ...a, completed: !a.completed } : a))
+  const handleToggleComplete = async (activityId: string) => {
+    const target = activities.find((a) => a.id === activityId);
+    const nextCompleted = !target?.completed;
+    const nextList = activities.map((a) =>
+      a.id === activityId ? { ...a, completed: nextCompleted } : a
     );
+    setActivities(nextList);
+
+    const completedActivityIds = nextList.filter((a) => a.completed).map((a) => a.id);
+    AsyncStorage.setItem(
+      storageKey,
+      JSON.stringify({ completedIds: completedActivityIds, streak })
+    ).catch(() => {});
+
+    api
+      .post(`/api/v1/activities/${activityId}/complete`, {
+        programId: normalizedProgId,
+        completed: nextCompleted,
+        ...(userPhone ? { phone: userPhone } : {}),
+      })
+      .catch(() => {});
+
+    if (normalizedProgId === 'parenting') {
+      api
+        .post('/api/v1/activities/parenting/trackers', {
+          phone: userPhone,
+          completedActivityIds,
+        })
+        .catch(() => {});
+    }
   };
 
   return (
@@ -338,13 +449,37 @@ export const ActivityScreen = () => {
                 style={[styles.completeDayButton, { backgroundColor: courseMeta.color }]}
                 activeOpacity={0.85}
                 onPress={async () => {
+                  const completedList = activities.map((a) => ({ ...a, completed: true }));
+                  setActivities(completedList);
+                  setDays((prev) =>
+                    prev.map((d) => (d.day === selectedDay ? { ...d, status: 'completed' } : d))
+                  );
                   try {
                     const response = await api.post('/api/v1/activities/complete', {
                       day: selectedDay,
+                      programId: normalizedProgId,
+                      ...(userPhone ? { phone: userPhone } : {}),
                     });
-                    if (response.data?.success) {
-                      setStreak(response.data.data.newStreak);
+                    const updatedStreak =
+                      response.data?.success && typeof response.data.data?.newStreak === 'number'
+                        ? response.data.data.newStreak
+                        : Math.max(1, streak);
+                    setStreak(updatedStreak);
+                    AsyncStorage.setItem(
+                      storageKey,
+                      JSON.stringify({
+                        completedIds: completedList.map((a) => a.id),
+                        streak: updatedStreak,
+                      })
+                    ).catch(() => {});
+                    if (normalizedProgId === 'parenting') {
+                      await api.post('/api/v1/activities/parenting/trackers', {
+                        phone: userPhone,
+                        completedActivityIds: completedList.map((a) => a.id),
+                        streakDays: updatedStreak,
+                      });
                     }
+                    Alert.alert('Day Completed! ✨', `Great job completing Day ${currentDayInfo?.planDay || selectedDay} of your ${courseMeta.label} routine!`);
                   } catch (e) {
                     console.error('Failed to mark complete', e);
                   }

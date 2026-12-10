@@ -118,6 +118,16 @@ export const PhoneEntryScreen: React.FC<Props> = ({ navigation }) => {
             {(errorReason as string) === 'invalid_phone' && (
               <Text style={styles.errorText}>Please enter a valid phone number</Text>
             )}
+            {(errorReason as string) === 'network_error' && (
+              <Text style={styles.errorText}>
+                Unable to reach server (it may be waking up). Please tap Continue again.
+              </Text>
+            )}
+            {(errorReason as string) === 'rate_limit_exceeded' && (
+              <Text style={styles.errorText}>
+                Too many OTP requests. Please wait a minute and try again.
+              </Text>
+            )}
 
             <Button 
               title="Continue" 

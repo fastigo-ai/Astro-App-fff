@@ -57,6 +57,38 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
           libTitle: isHindi ? 'मुहूर्त एवं विधि' : 'Muhurat & Asanas',
           libTap: isHindi ? 'गर्भाधान साधना व मुहूर्त पढ़ें...' : 'Tap to read auspicious muhurat guides...',
         };
+      case 'parenting':
+        return {
+          audioSub: isHindi ? 'पेरेंटिंग' : 'Parenting',
+          audioTitle: isHindi ? 'संस्कार व लोरी ऑडियो' : 'Values & Audio',
+          audioTap: isHindi ? 'संतान वैल्यूज व शांत ध्वनियाँ सुनें...' : 'Tap for Santan values & calm audio...',
+          libTitle: isHindi ? 'पेरेंटिंग लाइब्रेरी' : 'Parenting Stories',
+          libTap: isHindi ? 'नैतिक कथाएं व पेरेंटिंग गाइड पढ़ें...' : 'Tap for moral stories & guides...',
+        };
+      case 'prodigy':
+        return {
+          audioSub: isHindi ? 'प्रॉडिजी' : 'Prodigy',
+          audioTitle: isHindi ? 'ब्रेन व ध्वनि ऑडियो' : 'Brain & Phonetics',
+          audioTap: isHindi ? '0–36 माह ध्वनि व राग सुनने के लिए टैप करें...' : 'Tap for cognitive & raga audio...',
+          libTitle: isHindi ? 'न्यूरो गाइड्स' : 'Neuro Guides',
+          libTap: isHindi ? '6 ब्रेन डोमेन व खेल गाइड पढ़ें...' : 'Tap for brain domain & play guides...',
+        };
+      case 'post_natal':
+        return {
+          audioSub: isHindi ? 'प्रसवोत्तर' : 'Post-Natal',
+          audioTitle: isHindi ? 'रिकवरी व लोरी' : 'Healing & Lullabies',
+          audioTap: isHindi ? 'सूतिका शांति व शिशु लोरी सुनें...' : 'Tap for recovery chants & lullabies...',
+          libTitle: isHindi ? 'सूतिका लाइब्रेरी' : 'Recovery Library',
+          libTap: isHindi ? 'लोई मालिश व पोषण गाइड पढ़ें...' : 'Tap for Loi massage & nutrition guides...',
+        };
+      case 'astrology':
+        return {
+          audioSub: isHindi ? 'ज्योतिष' : 'Astrology',
+          audioTitle: isHindi ? 'ग्रह शांति मंत्र' : 'Grah Shanti Audio',
+          audioTap: isHindi ? 'नक्षत्र व ग्रह शांति मंत्र सुनें...' : 'Tap for planetary & Nakshatra chants...',
+          libTitle: isHindi ? 'ज्योतिष ग्रंथ' : 'Jyotish Library',
+          libTap: isHindi ? 'वैदिक कुंडली व संस्कार ज्ञान पढ़ें...' : 'Tap for Vedic Kundali & Sanskar texts...',
+        };
       default:
         return {
           audioSub: isHindi ? 'गर्भ संस्कार' : 'Garbh Sanskar',

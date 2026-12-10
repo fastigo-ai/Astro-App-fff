@@ -1,12 +1,48 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, Dimensions, Image } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { theme } from '~/shared/theme';
+import { api, baseURL } from '~/shared/api';
 
 const { width } = Dimensions.get('window');
 // Screen width minus padding on left (20), right (20), and gap (16)
 const CARD_WIDTH = (width - 56) / 2;
 
+const DEFAULT_DIGNITARIES = [
+  { id: 'dig_1', title: 'Hon. Prime Minister', name: 'Shri. Narendra Modi', photoUrl: '', bgColor: '#F0FBFC' },
+  { id: 'dig_2', title: 'Hon. RSS Chief', name: 'Shri. Mohan Bhagwat', photoUrl: '', bgColor: '#FFF9F0' },
+];
+
 export const Dignitaries = () => {
+  const [dignitaries, setDignitaries] = useState<any[]>(DEFAULT_DIGNITARIES);
+
+  const fetchDignitaries = useCallback(() => {
+    api
+      .get('/api/v1/content/dignitaries')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          setDignitaries(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchDignitaries();
+  }, [fetchDignitaries]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchDignitaries();
+    }, [fetchDignitaries])
+  );
+
+  const resolvePhotoUri = (url?: string) => {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `${baseURL}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -15,30 +51,32 @@ export const Dignitaries = () => {
         <View style={styles.line} />
       </View>
 
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={[styles.card, { backgroundColor: '#F0FBFC' }]}>
-          <Text style={styles.title}>Hon. Prime Minister</Text>
-          <View style={styles.imagePlaceholder}>
-             <Text style={styles.imgText}>[ PM Photo ]</Text>
-          </View>
-          <View style={styles.bannerBottom}>
-            <Text style={styles.bannerText}>Shri. Narendra Modi</Text>
-          </View>
-        </View>
-
-        <View style={[styles.card, { backgroundColor: '#FFF9F0' }]}>
-          <Text style={styles.title}>Hon. RSS Chief</Text>
-          <View style={styles.imagePlaceholder}>
-             <Text style={styles.imgText}>[ RSS Photo ]</Text>
-          </View>
-          <View style={styles.bannerBottom}>
-            <Text style={styles.bannerText}>Shri. Mohan Bhagwat</Text>
-          </View>
-        </View>
+        {dignitaries.map((item, idx) => {
+          const photoUri = resolvePhotoUri(item.photoUrl);
+          return (
+            <View
+              key={item.id || idx}
+              style={[styles.card, { backgroundColor: item.bgColor || (idx % 2 === 0 ? '#F0FBFC' : '#FFF9F0') }]}
+            >
+              <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
+              {photoUri ? (
+                <Image source={{ uri: photoUri }} style={styles.photoImage} resizeMode="cover" />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <Text style={styles.imgText}>[ Photo ]</Text>
+                </View>
+              )}
+              <View style={styles.bannerBottom}>
+                <Text style={styles.bannerText} numberOfLines={1}>{item.name}</Text>
+              </View>
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -103,6 +141,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 20, // space for the title
     marginBottom: 40, // space for the bottom pill
+  },
+  photoImage: {
+    flex: 1,
+    width: '100%',
+    marginTop: 38,
+    marginBottom: 48,
+    borderRadius: 12,
   },
   imgText: {
     color: '#A0AAB5',

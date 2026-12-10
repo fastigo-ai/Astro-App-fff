@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { BookOpen, Music, ShieldCheck, Leaf, Camera, Plus, Pencil, Trash2, X } from 'lucide-react';
+import { BookOpen, Music, ShieldCheck, Leaf, Camera, Award, Users, Plus, Pencil, Trash2, X, Upload } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
 
-type CmsType = 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames';
+type CmsType = 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors';
 
 const TABS: { id: CmsType; label: string; icon: any }[] = [
   { id: 'stories', label: 'Vedic Stories', icon: BookOpen },
@@ -13,6 +13,8 @@ const TABS: { id: CmsType; label: string; icon: any }[] = [
   { id: 'safety', label: 'Safety Guide', icon: ShieldCheck },
   { id: 'remedies', label: 'Dadi Ke Nuskhe', icon: Leaf },
   { id: 'bump-frames', label: 'Baby Bump Frames', icon: Camera },
+  { id: 'dignitaries', label: 'Dignitaries', icon: Award },
+  { id: 'professors', label: 'Professors & Experts', icon: Users },
 ];
 
 export default function ContentCmsPage() {
@@ -22,6 +24,7 @@ export default function ContentCmsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
   const loadItems = async (type: CmsType) => {
@@ -88,6 +91,21 @@ export default function ContentCmsPage() {
         borderRadius: item?.borderRadius ? String(item.borderRadius) : '18',
         bgImageUrl: item?.bgImageUrl || '',
       });
+    } else if (activeType === 'dignitaries') {
+      setForm({
+        title: item?.title || '',
+        name: item?.name || '',
+        photoUrl: item?.photoUrl || '',
+        bgColor: item?.bgColor || '#F0FBFC',
+      });
+    } else if (activeType === 'professors') {
+      setForm({
+        name: item?.name || '',
+        role: item?.role || '',
+        highlights: Array.isArray(item?.highlights) ? item.highlights.join('\n') : '',
+        photoUrl: item?.photoUrl || '',
+        videoUrl: item?.videoUrl || '',
+      });
     } else {
       setForm({
         title: item?.title || '',
@@ -99,6 +117,7 @@ export default function ContentCmsPage() {
         precautions: item?.precautions || '',
       });
     }
+    setSelectedFile(null);
     setModalOpen(true);
   };
 
@@ -128,6 +147,17 @@ export default function ContentCmsPage() {
         payload.preparation = editingItem?.preparation || [
           'Follow traditional Ayurvedic preparation steps carefully.',
         ];
+      }
+
+      if (activeType === 'dignitaries' || activeType === 'professors') {
+        const fd = new FormData();
+        Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+        if (selectedFile) fd.append('photo', selectedFile);
+        await api.saveContentFormData(activeType, fd, editingItem?.id);
+        setModalOpen(false);
+        await loadItems(activeType);
+        setSaving(false);
+        return;
       }
 
       if (editingItem?.id) {
@@ -218,11 +248,11 @@ export default function ContentCmsPage() {
                       </td>
                       <td className="py-3.5 px-5">
                         <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          {item.categoryLabel || item.category}
+                          {item.categoryLabel || item.category || item.role || item.title || 'Item'}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-slate-600 text-xs max-w-md truncate">
-                        {item.shortDesc || item.trimesterNote || item.symptom || item.frequency || ''}
+                        {item.shortDesc || item.trimesterNote || item.symptom || item.frequency || (Array.isArray(item.highlights) ? item.highlights.join(' ') : '') || item.photoUrl || ''}
                       </td>
                       <td className="py-3.5 px-5 text-right space-x-2">
                         <button
@@ -260,10 +290,27 @@ export default function ContentCmsPage() {
               </button>
             </div>
             <form onSubmit={handleSave} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+              {(activeType === 'dignitaries' || activeType === 'professors') && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    Upload Photo (or paste URL below)
+                  </label>
+                  <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-700">
+                    <Upload className="w-4 h-4 text-saffron-600" />
+                    <span>{selectedFile ? selectedFile.name : 'Choose photo from computer...'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
+              )}
               {Object.entries(form).map(([key, val]) => (
                 <div key={key}>
                   <label className="block text-xs font-bold text-slate-600 uppercase mb-1">{key}</label>
-                  {key === 'fullStory' || key === 'explanation' || key === 'shortDesc' ? (
+                  {key === 'fullStory' || key === 'explanation' || key === 'shortDesc' || key === 'highlights' ? (
                     <textarea
                       rows={3}
                       value={val}

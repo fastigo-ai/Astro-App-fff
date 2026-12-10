@@ -6,7 +6,9 @@ export const activityController = {
     try {
       const month = req.query.month ? Number(req.query.month) : undefined;
       const day = req.query.day ? Number(req.query.day) : undefined;
-      const data = activityService.getDailyJourney(month, day);
+      const programId = (req.query.programId as string) || undefined;
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = activityService.getDailyJourney(month, day, programId, phone);
       return res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -15,7 +17,22 @@ export const activityController = {
 
   markDayComplete: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = activityService.markDayComplete(req.body.day);
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const programId = (req.body.programId as string) || undefined;
+      const data = await activityService.markDayComplete(req.body.day, phone, programId);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  toggleActivityComplete: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const activityId = String(req.params.id);
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const programId = (req.body.programId as string) || 'garbh_sanskar';
+      const completed = req.body.completed !== undefined ? Boolean(req.body.completed) : true;
+      const data = await activityService.toggleActivityComplete(activityId, phone, programId, completed);
       return res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -68,6 +85,49 @@ export const activityController = {
     }
   },
 
+  getCourseActivities: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const programId = (req.query.programId as string) || 'parenting';
+      const data = activityService.getCourseActivities(programId);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveCourseActivities: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { programId, activities } = req.body;
+      if (!programId || !Array.isArray(activities)) {
+        return res.status(400).json({ success: false, error: 'programId and activities array are required' });
+      }
+      const data = await activityService.saveCourseActivities(programId, activities);
+      return res.status(200).json({ success: true, message: 'Course activities saved', data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getParentingTrackers: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
+      const data = activityService.getParentingTrackers(phone);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveParentingTrackers: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
+      const data = await activityService.saveParentingTrackers(phone, req.body);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   getCareNotes: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const month = Number(req.query.month) || 4;
@@ -93,4 +153,3 @@ export const activityController = {
     }
   },
 };
-

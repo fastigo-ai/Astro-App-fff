@@ -9,15 +9,9 @@ export class ActivityRepository extends BaseRepository<IActivityTrackingRecord> 
 
   getDailyJourneyTemplate() {
     return {
-      selectedDay: 28,
-      streak: 5,
-      days: [
-        { day: 26, label: 'Mon', status: 'completed' },
-        { day: 27, label: 'Tue', status: 'completed' },
-        { day: 28, label: 'Wed', status: 'today' },
-        { day: 29, label: 'Thu', status: 'locked' },
-        { day: 30, label: 'Fri', status: 'locked' },
-      ],
+      selectedDay: new Date().getDate(),
+      streak: 0,
+      days: [],
       activities: [
         { id: '1', title: 'Morning Yognidra', type: 'Yoga', duration: '15 mins', completed: true, color: '#EC4899', iconName: 'PlayCircle' },
         { id: '2', title: 'Brainopedia Session', type: 'Learning', duration: '20 mins', completed: true, color: '#3B82F6', iconName: 'BookOpen' },

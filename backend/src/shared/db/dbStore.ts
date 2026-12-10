@@ -779,12 +779,13 @@ export interface ISupportTicket {
   userId: string;
   userPhone: string;
   userName: string;
-  category: 'payment' | 'medical' | 'classes' | 'general';
+  category: 'payment' | 'medical' | 'classes' | 'general' | 'parenting';
   subject: string;
   status: 'open' | 'in_progress' | 'resolved';
   priority: 'normal' | 'high' | 'urgent';
   messages: Array<{ id: string; sender: 'user' | 'admin'; senderName: string; text: string; createdAt: string }>;
   assignedAdmin?: string | null;
+  expertPhone?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -837,6 +838,7 @@ export const DeliveredBabiesCollection = new JsonCollection<IDeliveredBabyRecord
 export interface IDailyActivityRecord {
   _id?: string;
   id: string;
+  programId?: string;
   month: number;
   day: number;
   mantraTitle: string;
@@ -852,10 +854,15 @@ export interface IDailyActivityRecord {
   bedtimeRaaga?: string;
   customActivities?: Array<{
     id: string;
+    programId?: string;
+    moduleName?: string;
     title: string;
     type: string;
     duration: string;
+    time?: string;
+    icon?: string;
     description?: string;
+    steps?: string[];
     mediaUrl?: string;
   }>;
   updatedAt?: string;
@@ -915,6 +922,7 @@ export interface IReviewRecord {
   _id?: string;
   id: string;
   phone?: string;
+  programId?: string;
   name: string;
   avatar: string;
   month: string;
@@ -1806,7 +1814,7 @@ export const seedDefaultPrograms = () => {
       category: 'Parents',
       cardHighlights: ['₹30,000 • 11 Modules', 'Discipline & Progress Chart', 'Santan Values & Expert Q&A'],
       badge: '11 MODULES',
-      color: '#DB2777',
+      color: '#0F766E',
       rating: 4.9,
       reviewsCount: 2310,
       enrolledCount: '7,600+ Parents',
@@ -1844,12 +1852,59 @@ export const seedDefaultPrograms = () => {
       ],
       modules: [
         {
-          title: '11 Parenting & Santan Values Modules',
-          description: '8-step weekly flow with star milestones and expert Q&A.',
-          items: [
-            'Understanding Child Development, Child Care, Positive Parenting, Communication, Managing Behaviour',
-            'Emotional Development, Health/Hygiene, Learning Through Play, Building Confidence, Santan Values, Expert Support',
-          ],
+          title: '1. Understanding Child Development',
+          description: 'Age-wise milestones and developmental needs (0–6 yrs).',
+          items: ['Cognitive, physical & social stages', 'Age-appropriate expectations'],
+        },
+        {
+          title: '2. Child Care',
+          description: 'Daily nurturing routines, sleep hygiene & gentle care.',
+          items: ['Morning & bedtime care rituals', 'Comfort & bonding habits'],
+        },
+        {
+          title: '3. Positive Parenting',
+          description: 'Love, attachment, warmth and responsive caregiving.',
+          items: ['Muskaan Samvad (5-min daily bonding)', 'Connection before correction'],
+        },
+        {
+          title: '4. Communication Skills',
+          description: 'Active listening, storytelling and respectful talking.',
+          items: ['Listening without interrupting', 'Encouraging expression'],
+        },
+        {
+          title: '5. Managing Child Behaviour',
+          description: 'Handling tantrums, anger, boundaries & screen time.',
+          items: ['Calm boundary setting', 'Screen-free mealtime & routines'],
+        },
+        {
+          title: '6. Emotional Development',
+          description: 'Identifying, naming and regulating big emotions.',
+          items: ['Emotion coaching', 'Calming breathing & reassurance'],
+        },
+        {
+          title: '7. Health, Nutrition and Hygiene',
+          description: 'Wholesome sattvic meals, sleep, hygiene and safety.',
+          items: ['Balanced toddler & child nutrition', 'Daily hygiene habits'],
+        },
+        {
+          title: '8. Learning Through Play',
+          description: 'Sensory, creative and cognitive play activities.',
+          items: ['Screen-free creative play', 'Curiosity & motor games'],
+        },
+        {
+          title: '9. Building Confident Children',
+          description: 'Independence, self-esteem and encouragement.',
+          items: ['Mera Sitara positive reinforcement', 'Age-appropriate responsibility'],
+        },
+        {
+          title: '10. Values for Children (Santan Values)',
+          description: 'Daily gratitude, sanskars, kindness & astro parenting.',
+          items: ['Evening moral stories', 'Gratitude & empathy rituals'],
+        },
+        {
+          title: '11. Expert Support',
+          description: 'Direct Q&A access to child development specialists.',
+          items: ['Ask child psychologists & mentors', 'Personalized parenting guidance'],
         },
       ],
       deliverables: ['11 Parenting Modules', 'Discipline Tracker', 'Mera Sitara Progress Chart'],
@@ -1875,7 +1930,9 @@ export const seedDefaultPrograms = () => {
       !currentPrograms[idx].tools ||
       currentPrograms[idx].tools.length === 0 ||
       !currentPrograms[idx].tiers ||
-      currentPrograms[idx].tiers[0]?.id !== official.tiers[0]?.id
+      currentPrograms[idx].tiers[0]?.id !== official.tiers[0]?.id ||
+      (official.id === 'parenting' &&
+        ((currentPrograms[idx].modules?.length || 0) < 11 || currentPrograms[idx].color === '#DB2777'))
     ) {
       currentPrograms[idx] = {
         ...currentPrograms[idx],

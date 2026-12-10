@@ -56,33 +56,13 @@ export const DashboardHeader: React.FC = () => {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
-      {/* Left Side: Designed Logo + User Profile Summary */}
+      {/* Left Side: Designed Logo */}
       <View style={styles.leftContainer}>
         <Image
           source={require('~/assets/images/logo.png')}
           style={styles.logoImage}
           resizeMode="contain"
         />
-        {!!user?.name && (
-          <TouchableOpacity
-            style={{
-              marginLeft: 6,
-              backgroundColor: '#F8FAFC',
-              paddingHorizontal: 9,
-              paddingVertical: 3,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              maxWidth: 110,
-            }}
-            onPress={() => (navigation as any).navigate('Profile')}
-          >
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155' }} numberOfLines={1}>
-              {user.name.split(' ')[0]}
-              {journeyData?.confirmed_month ? ` • M${journeyData.confirmed_month}` : ''}
-            </Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Right Side: Interactive Actions */}
@@ -141,23 +121,7 @@ export const DashboardHeader: React.FC = () => {
               {isHindi ? 'शिशु विकास' : 'Milestones'}
             </Text>
           </TouchableOpacity>
-        ) : isParenting ? (
-          <TouchableOpacity
-            style={[styles.kickButton, { backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }]}
-            onPress={() => {
-              const parent = navigation.getParent();
-              (parent || (navigation as any)).navigate('Parenting');
-            }}
-            activeOpacity={0.7}
-          >
-            <View style={styles.kickIconWrapper}>
-              <Sparkles size={15} color="#0F766E" strokeWidth={2.5} />
-            </View>
-            <Text style={[styles.kickButtonText, { color: '#0F766E' }]}>
-              {isHindi ? 'ट्रैकर' : 'Trackers'}
-            </Text>
-          </TouchableOpacity>
-        ) : isProdigy ? (
+        ) : isParenting ? null : isProdigy ? (
           <TouchableOpacity
             style={[styles.kickButton, { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' }]}
             onPress={() => {
@@ -269,7 +233,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoImage: {
-    height: 32, // Slightly reduced to fit the thinner profile
+    height: 32,
     width: 120,
   },
   rightContainer: {

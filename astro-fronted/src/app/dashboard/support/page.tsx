@@ -1,15 +1,19 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { LifeBuoy, Send, CheckCircle, MessageSquare } from 'lucide-react';
+import { LifeBuoy, Send, CheckCircle, MessageSquare, PhoneCall, UserCheck } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
+
+const getTicketId = (t: any) => t?._id || t?.id;
 
 export default function SupportTicketsPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState<any | null>(null);
   const [replyMessage, setReplyMessage] = useState('');
+  const [expertPhoneInput, setExpertPhoneInput] = useState('+91 98100 00108');
+  const [accepting, setAccepting] = useState(false);
 
   const loadTickets = async () => {
     try {
@@ -18,7 +22,8 @@ export default function SupportTicketsPage() {
       if (res.success && res.data) {
         setTickets(res.data);
         if (selectedTicket) {
-          const updated = res.data.find((t: any) => t.id === selectedTicket.id);
+          const selId = getTicketId(selectedTicket);
+          const updated = res.data.find((t: any) => getTicketId(t) === selId);
           if (updated) setSelectedTicket(updated);
         }
       }
@@ -38,11 +43,33 @@ export default function SupportTicketsPage() {
     if (!selectedTicket || !replyMessage.trim()) return;
 
     try {
-      await api.replyTicket(selectedTicket.id, replyMessage.trim());
+      await api.replyTicket(getTicketId(selectedTicket), replyMessage.trim());
       setReplyMessage('');
       loadTickets();
     } catch (err: any) {
       alert(err.message || 'Failed to send reply');
+    }
+  };
+
+  const handleAcceptTicket = async () => {
+    if (!selectedTicket) return;
+    const tid = getTicketId(selectedTicket);
+    const cleanPhone = expertPhoneInput.trim() || '+91 98100 00108';
+    try {
+      setAccepting(true);
+      await api.updateTicketStatus(tid, 'in_progress', {
+        assignedAdmin: 'AstroBaby Expert Support',
+        expertPhone: cleanPhone,
+      });
+      await api.replyTicket(
+        tid,
+        `Your ticket has been accepted by AstroBaby Expert Support. You can chat here or call our AstroBaby Expert directly at ${cleanPhone}.`
+      );
+      loadTickets();
+    } catch (err: any) {
+      alert(err.message || 'Failed to accept ticket');
+    } finally {
+      setAccepting(false);
     }
   };
 
@@ -76,10 +103,11 @@ export default function SupportTicketsPage() {
               <div className="p-8 text-center text-xs text-slate-400">No support tickets found.</div>
             ) : (
               tickets.map((t) => {
-                const isSelected = selectedTicket?.id === t.id;
+                const tid = getTicketId(t);
+                const isSelected = getTicketId(selectedTicket) === tid;
                 return (
                   <div
-                    key={t.id}
+                    key={tid}
                     onClick={() => setSelectedTicket(t)}
                     className={`p-4 cursor-pointer transition ${
                       isSelected ? 'bg-amber-50/70 border-l-4 border-saffron-600' : 'hover:bg-slate-50'
@@ -101,7 +129,7 @@ export default function SupportTicketsPage() {
                         {t.status}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 font-mono">{t.phone}</p>
+                    <p className="text-[11px] text-slate-500 font-mono">{t.userPhone || t.phone}</p>
                     <p className="text-xs text-slate-600 mt-1 line-clamp-1">
                       {t.messages?.[t.messages.length - 1]?.text || 'No message content'}
                     </p>
@@ -117,17 +145,22 @@ export default function SupportTicketsPage() {
           {selectedTicket ? (
             <>
               {/* Thread Header */}
-              <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm">{selectedTicket.subject}</h4>
                   <p className="text-xs text-slate-500 font-mono">
-                    User: {selectedTicket.phone} • Category: {selectedTicket.category || 'General'}
+                    User: {selectedTicket.userName ? `${selectedTicket.userName} • ` : ''}{selectedTicket.userPhone || selectedTicket.phone} • Category: {selectedTicket.category || 'General'}
                   </p>
+                  {selectedTicket.expertPhone && (
+                    <p className="text-xs text-teal-700 font-semibold mt-0.5 flex items-center gap-1">
+                      <PhoneCall className="w-3 h-3" /> Shared Expert No: {selectedTicket.expertPhone}
+                    </p>
+                  )}
                 </div>
 
                 {selectedTicket.status !== 'resolved' && (
                   <button
-                    onClick={() => handleResolve(selectedTicket.id)}
+                    onClick={() => handleResolve(getTicketId(selectedTicket))}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 flex items-center"
                   >
                     <CheckCircle className="w-3.5 h-3.5 mr-1" /> Mark Resolved
@@ -135,10 +168,39 @@ export default function SupportTicketsPage() {
                 )}
               </div>
 
+              {/* Accept Ticket & Share AstroBaby Expert Number Bar */}
+              {selectedTicket.status === 'open' && (
+                <div className="px-4 py-3 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-teal-900 font-semibold">
+                    Accept this ticket to unlock live chat &amp; share AstroBaby Expert number with the parent:
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={expertPhoneInput}
+                      onChange={(e) => setExpertPhoneInput(e.target.value)}
+                      placeholder="AstroBaby Expert No."
+                      className="px-2.5 py-1.5 text-xs bg-white border border-teal-300 rounded-lg font-mono w-40"
+                    />
+                    <button
+                      onClick={handleAcceptTicket}
+                      disabled={accepting}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1 disabled:opacity-60"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>{accepting ? 'Accepting...' : 'Accept & Connect'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Chat Messages */}
               <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/50">
                 {selectedTicket.messages?.map((msg: any, i: number) => {
-                  const isAdmin = msg.senderRole === 'admin' || msg.senderRole === 'super_admin';
+                  const isAdmin =
+                    msg.sender === 'admin' ||
+                    msg.senderRole === 'admin' ||
+                    msg.senderRole === 'super_admin';
                   return (
                     <div
                       key={i}
@@ -154,8 +216,8 @@ export default function SupportTicketsPage() {
                         <p>{msg.text}</p>
                       </div>
                       <span className="text-[10px] text-slate-400 mt-1 px-1">
-                        {isAdmin ? 'Admin Support' : selectedTicket.phone} •{' '}
-                        {new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {isAdmin ? msg.senderName || 'Admin Support' : msg.senderName || selectedTicket.userPhone || selectedTicket.phone} •{' '}
+                        {new Date(msg.createdAt || msg.sentAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
                   );

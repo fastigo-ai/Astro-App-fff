@@ -380,6 +380,9 @@ export const SubscribedScreen = () => {
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [careNotes, setCareNotes] = useState<{
     doctorNote?: string;
+    medicalAdvice?: string;
+    dos?: string;
+    fatherDuties?: string;
     affirmation?: string;
     superfoodTip?: string;
     garbhaSamvad?: string;
@@ -422,10 +425,49 @@ export const SubscribedScreen = () => {
   const [tasks, setTasks] = useState<any[]>(
     COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar']
   );
+  const [isTodayRoutineCompleted, setIsTodayRoutineCompleted] = useState(false);
 
-  useEffect(() => {
-    const newTasks = COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar'];
-    setTasks(newTasks);
+  const syncTodayRoutineAndNotes = useCallback(() => {
+    const baseTasks = (COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar']).map((t: any) => ({
+      ...t,
+      completed: false,
+    }));
+    setTasks(baseTasks);
+    setIsTodayRoutineCompleted(false);
+
+    const userPhone = useAuthStore.getState().user?.phone || useAuthStore.getState().phoneNumber;
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    api
+      .get('/api/v1/activities/daily', {
+        params: {
+          programId: currentProgram.id,
+          ...(userPhone ? { phone: userPhone } : {}),
+        },
+      })
+      .then((res) => {
+        const completedDates: string[] = res.data?.data?.completedDates || [];
+        if (completedDates.includes(todayKey)) {
+          setIsTodayRoutineCompleted(true);
+          setTasks(baseTasks.map((t: any) => ({ ...t, completed: true })));
+        }
+      })
+      .catch(() => {});
+
+    if (currentProgram.id === 'parenting') {
+      api
+        .get('/api/v1/activities/parenting/trackers', {
+          params: userPhone ? { phone: userPhone } : undefined,
+        })
+        .then((res) => {
+          const completedIds: string[] = res.data?.data?.completedActivityIds || [];
+          if (completedIds.length >= 6) {
+            setIsTodayRoutineCompleted(true);
+            setTasks(baseTasks.map((t: any) => ({ ...t, completed: true })));
+          }
+        })
+        .catch(() => {});
+    }
 
     api
       .get('/api/v1/activities/care-notes', {
@@ -438,6 +480,16 @@ export const SubscribedScreen = () => {
       })
       .catch(() => {});
   }, [currentProgram.id]);
+
+  useEffect(() => {
+    syncTodayRoutineAndNotes();
+  }, [syncTodayRoutineAndNotes]);
+
+  useFocusEffect(
+    useCallback(() => {
+      syncTodayRoutineAndNotes();
+    }, [syncTodayRoutineAndNotes])
+  );
 
   const handleToggleTask = (taskId: string) => {
     setTasks((prev) =>
@@ -591,11 +643,23 @@ export const SubscribedScreen = () => {
         <View style={styles.routineSectionHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={styles.sectionTitle}>Today's Routine</Text>
-            <Text style={[styles.routineCourseBadge, { color: currentProgram.color }]}>
-              {currentProgram.icon} {currentProgram.shortTitle}
-            </Text>
+            {isTodayRoutineCompleted ? (
+              <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#166534' }}>
+                  ✓ Completed Today
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.routineCourseBadge, { color: currentProgram.color }]}>
+                {currentProgram.icon} {currentProgram.shortTitle}
+              </Text>
+            )}
           </View>
-          <Text style={styles.sectionSubtitle}>Tap card to toggle completed status</Text>
+          <Text style={styles.sectionSubtitle}>
+            {isTodayRoutineCompleted
+              ? 'All scheduled activities for today are completed!'
+              : 'Tap card to toggle completed status'}
+          </Text>
         </View>
 
         {tasks.map((task) => (
@@ -657,14 +721,17 @@ export const SubscribedScreen = () => {
             {!!careNotes.affirmation && (
               <Text style={styles.careNotesAffirmation}>✨ “{careNotes.affirmation}”</Text>
             )}
-            {!!careNotes.doctorNote && (
-              <Text style={styles.careNotesBody}>🩺 Doctor Note: {careNotes.doctorNote}</Text>
+            {!!careNotes.dos && (
+              <Text style={styles.careNotesBody}>✅ Do&apos;s:{'\n'}{careNotes.dos}</Text>
+            )}
+            {!!(careNotes.medicalAdvice || careNotes.doctorNote) && (
+              <Text style={styles.careNotesBody}>🩺 Guidance: {careNotes.medicalAdvice || careNotes.doctorNote}</Text>
             )}
             {!!careNotes.superfoodTip && (
-              <Text style={styles.careNotesBody}>🥗 Superfood Tip: {careNotes.superfoodTip}</Text>
+              <Text style={styles.careNotesBody}>🥗 Nutrition Tip: {careNotes.superfoodTip}</Text>
             )}
-            {!!careNotes.garbhaSamvad && (
-              <Text style={styles.careNotesBody}>💛 Garbh Samvad: {careNotes.garbhaSamvad}</Text>
+            {!!(careNotes.fatherDuties || careNotes.garbhaSamvad) && (
+              <Text style={styles.careNotesBody}>💛 Family Bonding: {careNotes.fatherDuties || careNotes.garbhaSamvad}</Text>
             )}
             {!!careNotes.warningSigns && (
               <Text style={styles.careNotesWarning}>⚠️ Watch Out: {careNotes.warningSigns}</Text>

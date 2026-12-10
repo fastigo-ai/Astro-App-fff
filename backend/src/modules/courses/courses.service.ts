@@ -1,4 +1,8 @@
-import { ICourseLesson } from '../../shared/db/dbStore';
+import {
+  ICourseLesson,
+  ReviewsCollection,
+  SubscriptionsCollection,
+} from '../../shared/db/dbStore';
 import {
   courseLessonRepository,
   courseRepository,
@@ -30,6 +34,42 @@ export interface CourseListFilters {
 export interface LessonFilters {
   moduleTitle?: string;
   contentType?: string;
+}
+
+function getRealtimeCourseMetrics(programId: string) {
+  const canon = (id?: string) => (id === 'garbhadhaan' ? 'garbhdhaan_sanskar' : id || 'garbh_sanskar');
+  const target = canon(programId);
+
+  const subs = SubscriptionsCollection.read().filter(
+    (s) => !s.is_deleted && s.status === 'active' && canon(s.programId) === target
+  );
+  const uniqueSubscribers = new Set(
+    subs.map((s) => {
+      const digits = (s.phone || '').replace(/\D/g, '');
+      return digits.length >= 10 ? digits.slice(-10) : s.userId || s.planId || s.phone;
+    })
+  );
+  const enrolledUsersCount = uniqueSubscribers.size;
+  const enrolledCount = `${enrolledUsersCount} ${enrolledUsersCount === 1 ? 'Parent' : 'Parents'} Enrolled`;
+
+  const allReviews = ReviewsCollection.read().filter((r) => !r.is_deleted) as Array<any>;
+  const courseReviews = allReviews.filter((r) => canon(r.programId) === target);
+  const reviewsCount = courseReviews.length;
+  const rating =
+    reviewsCount > 0
+      ? Number(
+          (
+            courseReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviewsCount
+          ).toFixed(1)
+        )
+      : 5.0;
+
+  return {
+    enrolledUsersCount,
+    enrolledCount,
+    reviewsCount,
+    rating,
+  };
 }
 
 export const coursesService = {
@@ -73,8 +113,10 @@ export const coursesService = {
           ? Math.round((completedLessonIds.size / courseLessons.length) * 100)
           : 0;
 
+      const metrics = getRealtimeCourseMetrics(program.id);
       return {
         ...program,
+        ...metrics,
         lessonCount: courseLessons.length,
         upcomingLiveCount,
         recordedClassCount,
@@ -170,8 +212,10 @@ export const coursesService = {
     const completionPercent =
       lessons.length > 0 ? Math.round((completedLessons / lessons.length) * 100) : 0;
 
+    const metrics = getRealtimeCourseMetrics(resolvedCourseId);
     return {
       ...program,
+      ...metrics,
       isSubscribed: entitlementService.hasAccessToProgram(entitlement, resolvedCourseId, false),
       curriculumModules: Array.from(moduleMap.values()),
       lessons,

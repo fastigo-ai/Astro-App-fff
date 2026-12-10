@@ -76,7 +76,44 @@ const DEFAULT_DAYS_SCHEDULE: Record<number, DailySchedule> = {
   },
 };
 
+const COURSE_LIST = [
+  { id: 'parenting', label: 'Parenting (10 Modules)' },
+  { id: 'prodigy', label: 'Prodigy (0-6 Yrs)' },
+  { id: 'post_natal', label: 'Post-Natal Care' },
+  { id: 'astrology', label: 'Astrology & Kundali' },
+  { id: 'garbh_sanskar', label: 'Garbh Sanskar' },
+  { id: 'beej_sanskar', label: 'Beej Sanskar' },
+  { id: 'garbhdhaan_sanskar', label: 'Garbhadhaan' },
+  { id: 'bal_sanskar', label: 'Bal Sanskar' },
+];
+
+const PARENTING_MODULES = [
+  '1. Understanding Child Development',
+  '2. Child Care',
+  '3. Positive Parenting',
+  '4. Communication Skills',
+  '5. Managing Child Behaviour',
+  '6. Emotional Development',
+  '7. Health, Nutrition and Hygiene',
+  '8. Learning Through Play',
+  '9. Building Confident Children',
+  '10. Values for Children (Santan Values)',
+];
+
 export default function DailyActivitiesPage() {
+  const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
+  const [courseActivities, setCourseActivities] = useState<any[]>([]);
+  const [courseActForm, setCourseActForm] = useState({
+    title: '',
+    moduleName: PARENTING_MODULES[0],
+    time: '09:00 AM',
+    duration: '15m',
+    icon: '🌟',
+    description: '',
+    mediaUrl: '',
+  });
+  const [courseSavedMsg, setCourseSavedMsg] = useState(false);
+
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [schedule, setSchedule] = useState<DailySchedule>(DEFAULT_DAYS_SCHEDULE[1]!);
@@ -121,6 +158,57 @@ export default function DailyActivitiesPage() {
   useEffect(() => {
     fetchSchedule(selectedMonth, selectedDay);
   }, [selectedMonth, selectedDay]);
+
+  useEffect(() => {
+    api
+      .getCourseActivities(selectedCourse)
+      .then((res) => {
+        if (res.success && res.data?.activities) {
+          setCourseActivities(res.data.activities);
+        } else {
+          setCourseActivities([]);
+        }
+      })
+      .catch(() => setCourseActivities([]));
+  }, [selectedCourse]);
+
+  const handleAddCourseModuleActivity = async () => {
+    if (!courseActForm.title.trim()) return;
+    const nextList = [
+      ...courseActivities,
+      {
+        id: `act_custom_${selectedCourse}_${Date.now()}`,
+        programId: selectedCourse,
+        moduleName: selectedCourse === 'parenting' ? courseActForm.moduleName : undefined,
+        title: courseActForm.title.trim(),
+        type: selectedCourse === 'parenting' ? courseActForm.moduleName : 'Course Activity',
+        time: courseActForm.time || '09:00 AM',
+        duration: courseActForm.duration || '15m',
+        icon: courseActForm.icon || '🌟',
+        description: courseActForm.description.trim(),
+        mediaUrl: courseActForm.mediaUrl.trim(),
+      },
+    ];
+    setCourseActivities(nextList);
+    setCourseActForm({
+      title: '',
+      moduleName: PARENTING_MODULES[0],
+      time: '09:00 AM',
+      duration: '15m',
+      icon: '🌟',
+      description: '',
+      mediaUrl: '',
+    });
+    await api.saveCourseActivities(selectedCourse, nextList);
+    setCourseSavedMsg(true);
+    setTimeout(() => setCourseSavedMsg(false), 2500);
+  };
+
+  const handleDeleteCourseModuleActivity = async (id: string) => {
+    const nextList = courseActivities.filter((a) => a.id !== id);
+    setCourseActivities(nextList);
+    await api.saveCourseActivities(selectedCourse, nextList);
+  };
 
   const fetchSchedule = async (m: number, d: number) => {
     try {
@@ -184,6 +272,139 @@ export default function DailyActivitiesPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-8">
+        {/* Course & Module Dynamic Activity Studio */}
+        <div className="bg-white rounded-2xl border border-teal-200 p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-teal-600" />
+                <span>Course &amp; Module Activity Builder (Live Sync to Mobile App)</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Create dynamic activities for Parenting&apos;s 10 modules or any other course. They sync immediately to the mobile Activity screen.
+              </p>
+            </div>
+            {courseSavedMsg && (
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                ✓ Synced to Mobile App
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {COURSE_LIST.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setSelectedCourse(c.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                  selectedCourse === c.id
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <input
+              type="text"
+              placeholder="Activity Title (e.g. Gratitude Bedtime Circle)"
+              value={courseActForm.title}
+              onChange={(e) => setCourseActForm((p) => ({ ...p, title: e.target.value }))}
+              className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+            {selectedCourse === 'parenting' ? (
+              <select
+                value={courseActForm.moduleName}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              >
+                {PARENTING_MODULES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                placeholder="Time (e.g. 09:00 AM)"
+                value={courseActForm.time}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, time: e.target.value }))}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+            )}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Duration (15m)"
+                value={courseActForm.duration}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, duration: e.target.value }))}
+                className="w-24 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                type="text"
+                placeholder="Icon (🌟)"
+                value={courseActForm.icon}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, icon: e.target.value }))}
+                className="w-16 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white text-center"
+              />
+              <button
+                onClick={handleAddCourseModuleActivity}
+                className="flex-1 inline-flex items-center justify-center gap-1 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-lg px-3 py-2"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add &amp; Publish
+              </button>
+            </div>
+            <input
+              type="text"
+              placeholder="Step-by-step guidance / description..."
+              value={courseActForm.description}
+              onChange={(e) => setCourseActForm((p) => ({ ...p, description: e.target.value }))}
+              className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+            <input
+              type="text"
+              placeholder="Optional Image/Media URL"
+              value={courseActForm.mediaUrl}
+              onChange={(e) => setCourseActForm((p) => ({ ...p, mediaUrl: e.target.value }))}
+              className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+          </div>
+
+          {courseActivities.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {courseActivities.map((act) => (
+                <div
+                  key={act.id}
+                  className="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {act.icon || '✨'} {act.title}
+                    </p>
+                    {act.moduleName && (
+                      <p className="text-[11px] font-semibold text-teal-700 truncate">{act.moduleName}</p>
+                    )}
+                    <p className="text-[11px] text-slate-500">
+                      {act.time || '09:00 AM'} • {act.duration || '15m'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteCourseModuleActivity(act.id)}
+                    className="text-rose-500 hover:text-rose-700 p-1"
+                    title="Delete activity"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Month Selector Tabs */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">

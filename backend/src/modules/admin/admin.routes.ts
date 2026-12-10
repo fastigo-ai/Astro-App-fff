@@ -48,6 +48,8 @@ router.delete('/courses/:id', coursesController.adminDeleteCourse);
 // Daily Garbh Sanskar Activities Calendar (Month 1-9 & Day 1-30)
 router.get('/activities/daily', activityController.getDailySchedule);
 router.post('/activities/daily', activityController.saveDailySchedule);
+router.get('/activities/course', activityController.getCourseActivities);
+router.post('/activities/course', activityController.saveCourseActivities);
 
 // Daily Care Notes & Guidelines (Do's, Don'ts, Father duties, Hydration)
 router.get('/care-notes', activityController.getCareNotes);

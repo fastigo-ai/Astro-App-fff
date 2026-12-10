@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 import {
   ArrowLeft,
   BookOpen,
@@ -30,6 +31,7 @@ const { width } = Dimensions.get('window');
 
 interface StoryItem {
   id: string;
+  programIds?: string[];
   title: string;
   titleHi: string;
   category: 'krishna' | 'shaurya' | 'shakti' | 'garbh';
@@ -154,28 +156,182 @@ const VEDIC_STORIES: StoryItem[] = [
     babyBrainBenefit: 'Spiritual storytelling induces alpha brainwaves in the mother, deeply soothing fetal limb movements.',
     babyBrainBenefitHi: 'सात्विक श्रवण से माँ के मस्तिष्क में अल्फा तरंगे उत्पन्न होती हैं जो शिशु को गहन शांति प्रदान करती हैं।',
   },
+  {
+    id: 's_par_1',
+    programIds: ['parenting'],
+    title: 'Positive Discipline Without Yelling (Parent Guide)',
+    titleHi: 'बिना क्रोध के सकारात्मक अनुशासन (गाइड)',
+    category: 'garbh',
+    categoryLabel: 'Parenting Guide',
+    categoryLabelHi: 'पेरेंटिंग गाइड',
+    badge: 'PARENTING',
+    badgeHi: 'पेरेंटिंग',
+    imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=500&auto=format&fit=crop&q=80',
+    readTime: '4 min read',
+    shortDesc: 'Practical 3-step calm response method to handle toddler tantrums with empathy and boundaries.',
+    shortDescHi: 'बच्चों की जिद और क्रोध को प्रेम व स्पष्ट सीमाओं से संभालने की 3-चरणीय विधि।',
+    fullStory:
+      'Children learn emotional regulation by mirroring their parents’ nervous system. When a child has a tantrum, pause for 5 seconds, validate their feeling (“I see you are upset”), and calmly hold the boundary. Over time, active listening builds confidence and self-discipline.',
+    fullStoryHi:
+      'बच्चे अपने माता-पिता के शांत व्यवहार से भावनात्मक नियंत्रण सीखते हैं। जिद के समय 5 सेकंड रुकें, बच्चे की भावना को समझें और शांत स्वर में नियम स्पष्ट करें।',
+    sanskarMoral: 'Builds emotional safety, mutual respect, and calm household discipline.',
+    sanskarMoralHi: 'घर में भावनात्मक सुरक्षा, सम्मान और शांत अनुशासन का निर्माण करता है।',
+    babyBrainBenefit: 'Co-regulation strengthens the child’s prefrontal cortex for better impulse control.',
+    babyBrainBenefitHi: 'माता-पिता का शांत व्यवहार बच्चे के मस्तिष्क में आत्म-नियंत्रण को मजबूत करता है।',
+  },
+  {
+    id: 's_par_2',
+    programIds: ['parenting', 'bal_sanskar'],
+    title: 'Santan Values: Honesty & Gratitude Story',
+    titleHi: 'संतान वैल्यूज: सत्य और कृतज्ञता की कहानी',
+    category: 'krishna',
+    categoryLabel: 'Santan Values',
+    categoryLabelHi: 'संतान संस्कार',
+    badge: 'VALUES',
+    badgeHi: 'संस्कार',
+    imageUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=500&auto=format&fit=crop&q=80',
+    readTime: '3 min read',
+    shortDesc: 'A screen-free bedtime moral story on truthfulness and sharing for children aged 1–6 years.',
+    shortDescHi: '1–6 वर्ष के बच्चों के लिए सत्य, साझा करने और कृतज्ञता की स्क्रीन-मुक्त कहानी।',
+    fullStory:
+      'Every night before sleep, sharing one short moral story without screens plants deep sanskars of honesty and kindness. Ask your child one gentle reflection question after the story to nurture communication skills.',
+    fullStoryHi:
+      'प्रतिदिन सोने से पहले स्क्रीन-मुक्त एक छोटी नैतिक कहानी सुनाने से बच्चे में सत्य और दयालुता के संस्कार गहरे होते हैं।',
+    sanskarMoral: 'Nurtures truthfulness, gratitude, and warm parent-child bedtime bonding.',
+    sanskarMoralHi: 'सत्यनिष्ठा, कृतज्ञता और माता-पिता से आत्मीय जुड़ाव बढ़ाता है।',
+    babyBrainBenefit: 'Bedtime storytelling boosts vocabulary, imagination, and calm sleep onset.',
+    babyBrainBenefitHi: 'सोने से पहले कहानी सुनना शब्दावली, कल्पनाशीलता और गहरी नींद में सहायक है।',
+  },
+  {
+    id: 's_pro_1',
+    programIds: ['prodigy'],
+    title: '6 Brain Domains Playbook (0–36 Months)',
+    titleHi: '6 ब्रेन डोमेन प्लेबुक (0–36 माह)',
+    category: 'shaurya',
+    categoryLabel: 'Prodigy Guide',
+    categoryLabelHi: 'प्रॉडिजी गाइड',
+    badge: 'PRODIGY',
+    badgeHi: 'प्रॉडिजी',
+    imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop&q=80',
+    readTime: '5 min read',
+    shortDesc: 'Age-slab sensory, motor, cognitive, emotional, social & language play activities.',
+    shortDescHi: 'आयु स्लैब के अनुसार संवेदी, मोटर, संज्ञानात्मक और भाषा विकास गतिविधियाँ।',
+    fullStory:
+      'During the first 36 months, neural connections form at peak speed. Rotate 10-minute sensory textures, tummy-time motor play, and responsive naming games daily.',
+    fullStoryHi:
+      'प्रथम 36 माह में मस्तिष्क की तंत्रिकाएं सर्वाधिक तेजी से जुड़ती हैं। प्रतिदिन 10 मिनट संवेदी और मोटर खेल कराएं।',
+    sanskarMoral: 'Supports joyful curiosity and balanced early neuro-motor growth.',
+    sanskarMoralHi: 'आनंदपूर्ण जिज्ञासा और संतुलित प्रारंभिक मस्तिष्क विकास में सहायक।',
+    babyBrainBenefit: 'Accelerates multi-sensory neural wiring across all 6 developmental domains.',
+    babyBrainBenefitHi: 'सभी 6 विकास क्षेत्रों में तंत्रिका जुड़ाव को सशक्त बनाता है।',
+  },
+  {
+    id: 's_pn_1',
+    programIds: ['post_natal'],
+    title: 'Sutika Care & Loi Massage Rituals',
+    titleHi: 'सूतिका देखभाल व लोई मालिश विधि',
+    category: 'shakti',
+    categoryLabel: 'Post-Natal Care',
+    categoryLabelHi: 'सूतिका देखभाल',
+    badge: 'POST-NATAL',
+    badgeHi: 'प्रसवोत्तर',
+    imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=500&auto=format&fit=crop&q=80',
+    readTime: '4 min read',
+    shortDesc: 'Traditional Ayurvedic post-delivery recovery, warm nutrition, and gentle baby massage.',
+    shortDescHi: 'प्रसवोत्तर आयुर्वेदिक विश्राम, उष्ण पोषण और शिशु की कोमल मालिश विधि।',
+    fullStory:
+      'Gentle warm-oil massage and nourishing sattvic meals help restore maternal strength and comfort the newborn.',
+    fullStoryHi:
+      'गुनगुने तेल की मालिश और सात्विक पोषण माँ की शक्ति लौटाने और शिशु को आराम देने में सहायक हैं।',
+    sanskarMoral: 'Honors maternal recovery and serene newborn care.',
+    sanskarMoralHi: 'मातृ स्वास्थ्य और नवजात की शांत देखभाल को समर्पित।',
+    babyBrainBenefit: 'Touch therapy stimulates vagal tone and healthy infant weight gain.',
+    babyBrainBenefitHi: 'स्पर्श चिकित्सा शिशु के पाचन और वजन वृद्धि में मदद करती है।',
+  },
+  {
+    id: 's_beej_1',
+    programIds: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbhadhaan', 'astrology'],
+    title: 'Beej Shuddhi & Conscious Conception Guide',
+    titleHi: 'बीज शुद्धि व सचेत गर्भधारण गाइड',
+    category: 'garbh',
+    categoryLabel: 'Vedic Preparation',
+    categoryLabelHi: 'वैदिक तैयारी',
+    badge: 'SACRED',
+    badgeHi: 'पावन',
+    imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500&auto=format&fit=crop&q=80',
+    readTime: '4 min read',
+    shortDesc: 'Ayurvedic detox, sattvic routine, and auspicious sankalpa for couples planning conception.',
+    shortDescHi: 'गर्भधारण की तैयारी कर रहे दंपत्ति के लिए आयुर्वेदिक शुद्धि व सात्विक दिनचर्या।',
+    fullStory:
+      'Preparing body, mind, and spiritual sankalpa before conception creates the strongest foundation for a healthy, radiant child.',
+    fullStoryHi:
+      'गर्भधारण से पूर्व शरीर, मन और संकल्प की शुद्धि स्वस्थ और तेजस्वी संतान की नींव रखती है।',
+    sanskarMoral: 'Cultivates harmony, purity, and shared couple readiness.',
+    sanskarMoralHi: 'दंपत्ति में सामंजस्य, पवित्रता और मानसिक तैयारी का विकास।',
+    babyBrainBenefit: 'Lowers parental stress and optimizes preconception wellness.',
+    babyBrainBenefitHi: 'तनाव कम कर गर्भधारण पूर्व स्वास्थ्य को उत्तम बनाता है।',
+  },
 ];
 
 export const GarbhSanskarLibraryScreen: React.FC = () => {
   const navigation = useNavigation();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const subscribedPrograms = useAuthStore((s) => s.subscribedPrograms);
 
-  const [stories, setStories] = useState<StoryItem[]>(VEDIC_STORIES);
+  const courseStoryDefaults = VEDIC_STORIES.filter((s) => {
+    if (!s.programIds || s.programIds.length === 0) {
+      return activeProgramId === 'garbh_sanskar' || subscribedPrograms.includes('garbh_sanskar');
+    }
+    return (
+      s.programIds.includes(activeProgramId) ||
+      subscribedPrograms.some((pid) => s.programIds?.includes(pid))
+    );
+  });
+  const initialStories = courseStoryDefaults.length > 0 ? courseStoryDefaults : VEDIC_STORIES;
+
+  const [stories, setStories] = useState<StoryItem[]>(initialStories);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
   const [readStories, setReadStories] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    api.get('/api/v1/content/stories').then((res) => {
-      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length >= VEDIC_STORIES.length) {
-        setStories(res.data.data);
-      } else if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-        const existingIds = new Set(res.data.data.map((s: StoryItem) => s.id));
-        setStories([...res.data.data, ...VEDIC_STORIES.filter(s => !existingIds.has(s.id))]);
-      }
-    }).catch(() => {});
-  }, []);
+    setStories(initialStories);
+    api
+      .get('/api/v1/content/stories', { params: { programId: activeProgramId } })
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          const remote: StoryItem[] = res.data.data.filter(
+            (s: any) =>
+              !s.programId ||
+              s.programId === activeProgramId ||
+              subscribedPrograms.includes(s.programId)
+          );
+          const existingIds = new Set(remote.map((s) => s.id));
+          const merged = [...remote, ...initialStories.filter((s) => !existingIds.has(s.id))];
+          setStories(merged.length > 0 ? merged : initialStories);
+        }
+      })
+      .catch(() => {});
+  }, [activeProgramId, subscribedPrograms]);
+
+  const librarySubtitle =
+    activeProgramId === 'parenting'
+      ? isHindi
+        ? 'पेरेंटिंग गाइड्स व संतान संस्कार कथाएं'
+        : 'Parenting Guides & Santan Values Stories'
+      : activeProgramId === 'prodigy'
+      ? isHindi
+        ? 'प्रॉडिजी ब्रेन डोमेन व खेल गाइड्स'
+        : 'Prodigy Brain Domains & Play Guides'
+      : activeProgramId === 'post_natal'
+      ? isHindi
+        ? 'सूतिका देखभाल व नवजात ज्ञान'
+        : 'Post-Natal Recovery & Newborn Guides'
+      : isHindi
+      ? 'गर्भ संस्कार पौराणिक व वैदिक ज्ञान'
+      : 'Sacred Garbh Sanskar Stories & Wisdom';
 
   const categories = [
     { id: 'all', label: isHindi ? 'सभी कथाएं' : 'All Stories' },
@@ -212,11 +368,7 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
         <View style={styles.headerContentRow}>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.screenTitle}>{isHindi ? 'लाइब्रेरी' : 'Library'}</Text>
-            <Text style={styles.screenSubtitle}>
-              {isHindi
-                ? 'गर्भ संस्कार पौराणिक व वैदिक ज्ञान'
-                : 'Sacred Garbh Sanskar Stories & Wisdom'}
-            </Text>
+            <Text style={styles.screenSubtitle}>{librarySubtitle}</Text>
           </View>
 
           {/* Ethereal illustration badge */}

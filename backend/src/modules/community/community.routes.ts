@@ -3,9 +3,13 @@ import {
   BroadcastNotificationsCollection,
   ContactInquiriesCollection,
   NotificationReadsCollection,
+  LiveClassesCollection,
+  SupportTicketsCollection,
+  UserJourneysCollection,
   ReviewsCollection,
   IReviewRecord,
 } from '../../shared/db/dbStore';
+import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 import { optionalAuthMiddleware, authMiddleware, requireAdmin } from '../../shared/middlewares/authMiddleware';
 
 const DEFAULT_REVIEWS: IReviewRecord[] = [
@@ -98,13 +102,14 @@ reviewsRouter.get('/', async (_req: Request, res: Response, next: NextFunction) 
 
 reviewsRouter.post('/', optionalAuthMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { name, avatar, month, rating, text, type } = req.body;
+    const { name, avatar, month, rating, text, type, programId } = req.body;
     if (!text || !String(text).trim()) {
       return res.status(400).json({ success: false, error: 'Review text is required' });
     }
     const record = await ReviewsCollection.insert({
       id: `rev_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       phone: req.user?.phone || req.body.phone,
+      programId: programId || undefined,
       name: String(name || 'New Mumma').trim(),
       avatar:
         avatar ||
@@ -132,17 +137,100 @@ reviewsRouter.delete('/:id', authMiddleware, requireAdmin, async (req: Request, 
 
 export const notificationsRouter = Router();
 
-async function getMergedNotificationsForPhone(phone: string) {
-  const broadcasts = BroadcastNotificationsCollection.read().map((b: any) => ({
-    id: b.id || b._id,
-    title: b.title || 'AstroBaby Update',
-    message: b.message || '',
-    time: b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Recent',
-    type: b.type || 'system',
-    createdAt: b.createdAt || new Date().toISOString(),
-  }));
+async function getMergedNotificationsForPhone(phone: string, programId?: string) {
+  const norm = normalizePhoneNumber(phone) || phone;
+  const activeProg = programId || 'garbh_sanskar';
 
-  const combined = [...broadcasts, ...DEFAULT_NOTIFICATIONS];
+  const broadcasts = BroadcastNotificationsCollection.read()
+    .filter((b: any) => !b.programId || b.programId === activeProg || b.programId === 'all')
+    .map((b: any) => ({
+      id: b.id || b._id,
+      title: b.title || 'AstroBaby Update',
+      message: b.message || '',
+      time: b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Recent',
+      type: b.type || 'system',
+      createdAt: b.createdAt || new Date().toISOString(),
+    }));
+
+  // Real-time upcoming live classes for active course
+  const liveNotifs = LiveClassesCollection.read()
+    .filter((c: any) => !c.is_deleted && (!c.programId || c.programId === activeProg))
+    .slice(0, 3)
+    .map((c: any) => ({
+      id: `live_notif_${c.id || c._id}`,
+      title: `Live Class: ${c.title}`,
+      message: `Scheduled with ${c.doctorName || c.instructor || 'AstroBaby Expert'} • Tap Classes to join.`,
+      time: c.dateTime
+        ? new Date(c.dateTime).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        : 'Upcoming',
+      type: 'live',
+      createdAt: c.updatedAt || c.createdAt || new Date().toISOString(),
+    }));
+
+  // Real-time support ticket updates for this user
+  const ticketNotifs = SupportTicketsCollection.read()
+    .filter((t: any) => t.userPhone === phone || (norm && normalizePhoneNumber(t.userPhone) === norm))
+    .slice(0, 3)
+    .map((t: any) => ({
+      id: `ticket_notif_${t._id}_${t.status}`,
+      title:
+        t.status === 'in_progress'
+          ? 'Support Ticket Accepted ✅'
+          : t.status === 'resolved'
+          ? 'Support Ticket Resolved'
+          : 'Support Ticket Raised 🎫',
+      message:
+        t.status === 'in_progress'
+          ? `${t.assignedAdmin || 'AstroBaby Support'} accepted your ticket. Expert No: ${t.expertPhone || '+91 98100 00108'}`
+          : t.messages?.[t.messages.length - 1]?.text || t.subject,
+      time: t.updatedAt
+        ? new Date(t.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Today',
+      type: t.status === 'in_progress' ? 'live' : 'system',
+      createdAt: t.updatedAt || t.createdAt || new Date().toISOString(),
+    }));
+
+  // Real-time journey / parenting milestones
+  const journey = UserJourneysCollection.read().find(
+    (j: any) => j.phone === phone || (norm && normalizePhoneNumber(j.phone) === norm)
+  ) as any;
+  const journeyNotifs: any[] = [];
+  if (activeProg === 'parenting' && journey?.parentingTrackers) {
+    const pt = journey.parentingTrackers;
+    if (pt.parentingProfile?.childName) {
+      journeyNotifs.push({
+        id: `pt_reg_${pt.parentingProfile.childName}`,
+        title: `Personalized Plan Active for ${pt.parentingProfile.childName} 🌟`,
+        message: 'Your Parenting modules, Mera Sitara & Discipline Tracker are synced in real time.',
+        time: 'Active',
+        type: 'tip',
+        createdAt: pt.parentingProfile.updatedAt || pt.updatedAt || new Date().toISOString(),
+      });
+    }
+    if (typeof pt.stars === 'number' && pt.stars > 0) {
+      journeyNotifs.push({
+        id: `pt_stars_${pt.stars}`,
+        title: `Mera Sitara: ${pt.stars} Sitara Points ⭐`,
+        message: 'Keep completing daily habits & modules to unlock your next milestone!',
+        time: 'Live',
+        type: 'content',
+        createdAt: pt.updatedAt || new Date().toISOString(),
+      });
+    }
+  }
+
+  const combined = [...ticketNotifs, ...liveNotifs, ...journeyNotifs, ...broadcasts];
+  if (combined.length === 0) {
+    combined.push({
+      id: `welcome_${activeProg}`,
+      title: 'Welcome to Astro Baby! ✨',
+      message: 'Your course workspace, daily activities, and expert support updates will appear here in real time.',
+      time: 'Today',
+      type: 'system',
+      createdAt: new Date().toISOString(),
+    });
+  }
+
   const readRecords = await NotificationReadsCollection.find({ phone });
   const readSet = new Set(readRecords.map(r => r.notificationId));
 
@@ -157,7 +245,8 @@ async function getMergedNotificationsForPhone(phone: string) {
 notificationsRouter.get('/', optionalAuthMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const phone = req.user?.phone || (req.query.phone as string) || '9366128220';
-    const data = await getMergedNotificationsForPhone(phone);
+    const programId = (req.query.programId as string) || undefined;
+    const data = await getMergedNotificationsForPhone(phone, programId);
     return res.status(200).json({ success: true, data });
   } catch (error) {
     next(error);
@@ -167,7 +256,8 @@ notificationsRouter.get('/', optionalAuthMiddleware, async (req: Request, res: R
 notificationsRouter.put('/read-all', optionalAuthMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const phone = req.user?.phone || req.body?.phone || (req.query.phone as string) || '9366128220';
-    const all = await getMergedNotificationsForPhone(phone);
+    const programId = (req.body?.programId as string) || (req.query.programId as string) || undefined;
+    const all = await getMergedNotificationsForPhone(phone, programId);
     const now = new Date().toISOString();
     for (const item of all) {
       if (!item.read) {

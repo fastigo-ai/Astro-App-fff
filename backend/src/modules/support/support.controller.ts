@@ -200,7 +200,7 @@ export const supportController = {
   adminUpdateStatus: async (req: Request, res: Response) => {
     try {
       const ticketId = req.params.id as string;
-      const { status, assignedAdmin } = req.body;
+      const { status, assignedAdmin, expertPhone } = req.body;
 
       const validStatuses: Array<ISupportTicket['status']> = ['open', 'in_progress', 'resolved'];
       if (!status || !validStatuses.includes(status)) {
@@ -210,7 +210,7 @@ export const supportController = {
         });
       }
 
-      const updated = await supportService.adminUpdateStatus(ticketId, status, assignedAdmin);
+      const updated = await supportService.adminUpdateStatus(ticketId, status, assignedAdmin, expertPhone);
       if (!updated) {
         return res.status(404).json({
           success: false,
