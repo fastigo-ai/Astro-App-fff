@@ -25,11 +25,13 @@ import { DashboardFaqSection } from '../components/DashboardFaqSection';
 
 import { useScrollStore } from '~/store/useScrollStore';
 import { useAuthStore } from '~/store/useAuthStore';
+import { getProgramById } from '~/features/course/data/programsData';
 
 export const DashboardScreen = () => {
   const navigation = useNavigation<any>();
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
   const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
+  const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
   const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
   const daysRemaining = useAuthStore((state) => state.daysRemaining);
   const isPlanExpired = useAuthStore((state) => state.isPlanExpired);
@@ -38,6 +40,18 @@ export const DashboardScreen = () => {
   useEffect(() => {
     fetchSubscriptionStatus().catch(() => {});
   }, [fetchSubscriptionStatus]);
+
+  const activeCourseMeta = getProgramById(activeProgramId);
+  const courseSub =
+    activeSubscriptions?.[activeProgramId] ||
+    (activeProgramId === 'garbhadhaan' ? activeSubscriptions?.garbhdhaan_sanskar : undefined);
+  const isCourseSubscribed = isProgramSubscribed(activeProgramId);
+  const courseEndRaw = courseSub?.expiresAt || courseSub?.endDate;
+  const courseDaysRemaining = courseEndRaw
+    ? Math.max(0, Math.ceil((new Date(courseEndRaw).getTime() - Date.now()) / 86400000))
+    : daysRemaining;
+  const isCourseExpired =
+    isPlanExpired || (typeof courseDaysRemaining === 'number' && courseDaysRemaining <= 0 && !!courseSub);
 
   const isAstrology = activeProgramId === 'astrology';
   const isProdigy = activeProgramId === 'prodigy';
@@ -63,8 +77,8 @@ export const DashboardScreen = () => {
         {/* User Registration Profile Summary on Homepage */}
         <HomeProfileCard />
 
-        {/* Plan Days Remaining / Expiry Halt Banner */}
-        {isPlanExpired ? (
+        {/* Course-Specific Plan Days Remaining / Expiry Halt Banner */}
+        {isCourseExpired ? (
           <TouchableOpacity
             style={{
               marginHorizontal: 16,
@@ -82,15 +96,15 @@ export const DashboardScreen = () => {
           >
             <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={{ fontSize: 13, fontWeight: '800', color: '#991B1B' }}>
-                Subscription Over • Plan Halted
+                {activeCourseMeta.title} • Plan Ended
               </Text>
               <Text style={{ fontSize: 11, color: '#B91C1C', marginTop: 2 }}>
-                Your plan days have ended. Renew to unlock tools &amp; activities.
+                Your {activeCourseMeta.title} plan days have ended. Renew to unlock tools &amp; activities.
               </Text>
             </View>
             <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>Renew →</Text>
           </TouchableOpacity>
-        ) : subscriptionStatus === 'active' && daysRemaining !== null ? (
+        ) : isCourseSubscribed && (subscriptionStatus === 'active' || !!courseSub) ? (
           <View
             style={{
               marginHorizontal: 16,
@@ -104,13 +118,46 @@ export const DashboardScreen = () => {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: 8,
             }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46' }}>
-              ✓ Plan Active • {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#065F46', flex: 1 }} numberOfLines={1}>
+              ✓ {activeCourseMeta.title} Active
+              {typeof courseDaysRemaining === 'number'
+                ? ` • ${courseDaysRemaining} ${courseDaysRemaining === 1 ? 'day' : 'days'} left`
+                : ''}
             </Text>
+            {!!courseSub?.planName && (
+              <View style={{ backgroundColor: '#D1FAE5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#065F46' }} numberOfLines={1}>
+                  {courseSub.planName}
+                </Text>
+              </View>
+            )}
           </View>
-        ) : null}
+        ) : (
+          <TouchableOpacity
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 12,
+              backgroundColor: '#FFFBEB',
+              borderWidth: 1,
+              borderColor: '#FDE68A',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+            onPress={() => navigation.navigate('Course', { courseId: activeProgramId })}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#92400E' }}>
+              {activeCourseMeta.title} • Preview Mode
+            </Text>
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B45309' }}>Enroll →</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Dynamic Hero Section based on selected course:
             Astrology vs Preconception vs Infant/Child vs Pregnant (Baby Growth in Womb) */}

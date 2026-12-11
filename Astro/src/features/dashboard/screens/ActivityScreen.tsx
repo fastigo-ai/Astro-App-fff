@@ -29,7 +29,11 @@ import {
   normalizeProgramKey,
 } from '../data/courseActivities';
 
-const buildDynamicDays = (startDate?: string, completedDays: number[] = []) => {
+const buildDynamicDays = (
+  startDate?: string,
+  completedDays: number[] = [],
+  completedDateKeys: string[] = []
+) => {
   const today = new Date();
   const startMs = startDate ? new Date(startDate).getTime() : today.getTime();
   return Array.from({ length: 7 }, (_, idx) => {
@@ -37,9 +41,10 @@ const buildDynamicDays = (startDate?: string, completedDays: number[] = []) => {
     const d = new Date(today);
     d.setDate(today.getDate() + offset);
     const dateNum = d.getDate();
+    const dateKey = d.toISOString().slice(0, 10);
     const label = offset === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
     const planDay = Math.max(1, Math.floor((d.getTime() - startMs) / 86400000) + 1);
-    const isCompleted = completedDays.includes(dateNum);
+    const isCompleted = completedDays.includes(dateNum) || completedDateKeys.includes(dateKey);
     const status = isCompleted
       ? 'completed'
       : offset === 0
@@ -50,7 +55,7 @@ const buildDynamicDays = (startDate?: string, completedDays: number[] = []) => {
     return {
       day: dateNum,
       planDay,
-      dateKey: d.toISOString().slice(0, 10),
+      dateKey,
       label,
       status,
     };
@@ -116,16 +121,21 @@ export const ActivityScreen = () => {
           ...(userPhone ? { phone: userPhone } : {}),
         },
       });
+      let serverCompletedDates: string[] = [];
       if (response.data && response.data.success && response.data.data) {
         const d = response.data.data;
         if (typeof d.streak === 'number' && d.streak >= nextStreak) {
           nextStreak = d.streak;
         }
+        if (Array.isArray(d.completedDates)) {
+          serverCompletedDates = d.completedDates;
+        }
+        const isTodayServerCompleted = serverCompletedDates.includes(todayKey);
         const serverDoneIds: string[] = Array.isArray(d.completedActivityIds) ? d.completedActivityIds : [];
-        if (serverDoneIds.length > 0) {
+        if (serverDoneIds.length > 0 || isTodayServerCompleted) {
           mergedActs = mergedActs.map((item) => ({
             ...item,
-            completed: serverDoneIds.includes(item.id) || item.completed,
+            completed: isTodayServerCompleted || serverDoneIds.includes(item.id) || item.completed,
           }));
         }
         if (Array.isArray(d.activities) && d.activities.length > 0) {
@@ -136,7 +146,7 @@ export const ActivityScreen = () => {
               title: a.title || 'Course Activity',
               time: a.time || '10:00 AM',
               duration: a.duration || '15m',
-              completed: serverDoneIds.includes(a.id) || cachedIds.includes(a.id) || Boolean(a.completed),
+              completed: isTodayServerCompleted || serverDoneIds.includes(a.id) || cachedIds.includes(a.id) || Boolean(a.completed),
               icon: a.icon || '✨',
               color: a.color || courseMeta.color,
               bgColor: a.bgColor || courseMeta.bgLight,
@@ -169,7 +179,13 @@ export const ActivityScreen = () => {
       setActivities(mergedActs);
       setStreak(nextStreak);
       const allDoneToday = mergedActs.length > 0 && mergedActs.every((a) => a.completed);
-      setDays(buildDynamicDays(activeSub?.startDate, allDoneToday ? [todayDateNum] : []));
+      setDays(
+        buildDynamicDays(
+          activeSub?.startDate,
+          allDoneToday ? [todayDateNum] : [],
+          serverCompletedDates
+        )
+      );
       AsyncStorage.setItem(
         storageKey,
         JSON.stringify({
@@ -221,6 +237,30 @@ export const ActivityScreen = () => {
         ...(userPhone ? { phone: userPhone } : {}),
       })
       .catch(() => {});
+
+    const allNowDone = nextList.length > 0 && nextList.every((a) => a.completed);
+    if (allNowDone) {
+      setDays((prev) =>
+        prev.map((d) => (d.day === selectedDay ? { ...d, status: 'completed' } : d))
+      );
+      api
+        .post('/api/v1/activities/complete', {
+          day: selectedDay,
+          programId: normalizedProgId,
+          ...(userPhone ? { phone: userPhone } : {}),
+        })
+        .then((res) => {
+          if (res.data?.success && typeof res.data.data?.newStreak === 'number') {
+            const ns = res.data.data.newStreak;
+            setStreak(ns);
+            AsyncStorage.setItem(
+              storageKey,
+              JSON.stringify({ completedIds: completedActivityIds, streak: ns })
+            ).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
 
     if (normalizedProgId === 'parenting') {
       api

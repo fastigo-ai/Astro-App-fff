@@ -1116,6 +1116,31 @@ export const CoursePreviewScreen = () => {
 
   const activateDemo = useAuthStore(state => state.activateDemo);
   const setJourneyData = useAuthStore(state => state.setJourneyData);
+  const subscribedPrograms = useAuthStore(state => state.subscribedPrograms);
+  const isProgramSubscribed = useAuthStore(state => state.isProgramSubscribed);
+  const fetchSubscriptionStatus = useAuthStore(state => state.fetchSubscriptionStatus);
+  const setActiveProgramId = useAuthStore(state => state.setActiveProgramId);
+
+  useEffect(() => {
+    fetchSubscriptionStatus().catch(() => {});
+  }, [fetchSubscriptionStatus]);
+
+  const isCourseGranted = Boolean(subscribedPrograms && isProgramSubscribed(canonicalCourseId));
+
+  const handleAccessGrantedModules = () => {
+    setActiveProgramId(canonicalCourseId);
+    if (canonicalCourseId === 'parenting') {
+      (navigation as any).navigate('Parenting', { courseId: 'parenting' });
+    } else if (canonicalCourseId === 'prodigy') {
+      (navigation as any).navigate('Prodigy');
+    } else if (canonicalCourseId === 'post_natal') {
+      (navigation as any).navigate('PostNatal');
+    } else if (canonicalCourseId === 'astrology') {
+      (navigation as any).navigate('Astrology');
+    } else {
+      (navigation as any).navigate('MainTabs', { screen: 'Dashboard' });
+    }
+  };
   const insets = useSafeAreaInsets();
 
   // Selected Month State (Default to Month 2 Free Demo matching Krishna Coming)
@@ -2452,16 +2477,31 @@ export const CoursePreviewScreen = () => {
         <View style={styles.stickyBottomCol}>
           <Text style={styles.stickyBottomProgramTitle}>{experience.title}</Text>
           <Text style={styles.stickyBottomSub}>
-            {isHindi ? 'वैदिक पैकेज व प्लान्स चुनें' : 'Choose Package & Plans'}
+            {isCourseGranted
+              ? isHindi
+                ? 'कोर्स अनलॉक • मॉड्यूल खोलें'
+                : 'Course Granted • Unlocked'
+              : isHindi
+              ? 'वैदिक पैकेज व प्लान्स चुनें'
+              : 'Choose Package & Plans'}
           </Text>
         </View>
         <TouchableOpacity
-          style={[styles.stickyBottomActionBtn, { backgroundColor: experience.themeColor || '#BE123C' }]}
-          onPress={() => handleOpenPricing(selectedMonth)}
+          style={[
+            styles.stickyBottomActionBtn,
+            { backgroundColor: isCourseGranted ? '#059669' : experience.themeColor || '#BE123C' },
+          ]}
+          onPress={isCourseGranted ? handleAccessGrantedModules : () => handleOpenPricing(selectedMonth)}
           activeOpacity={0.88}
         >
           <Text style={styles.stickyBottomActionBtnText}>
-            {isHindi ? 'प्लान्स व मूल्य ↗' : 'View Plans ↗'}
+            {isCourseGranted
+              ? isHindi
+                ? 'मॉड्यूल खोलें →'
+                : 'Access Modules →'
+              : isHindi
+              ? 'प्लान्स व मूल्य ↗'
+              : 'View Plans ↗'}
           </Text>
         </TouchableOpacity>
       </View>

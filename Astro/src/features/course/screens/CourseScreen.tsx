@@ -134,10 +134,16 @@ export const CourseScreen: React.FC = () => {
 
   // Auth & Subscription State
   const user = useAuthStore((state) => state.user);
+  const subscribedPrograms = useAuthStore((state) => state.subscribedPrograms);
   const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
   const subscribeToProgram = useAuthStore((state) => state.subscribeToProgram);
+  const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
 
-  const isSubscribed = isProgramSubscribed(program.id);
+  useEffect(() => {
+    fetchSubscriptionStatus().catch(() => {});
+  }, [fetchSubscriptionStatus]);
+
+  const isSubscribed = Boolean(subscribedPrograms && isProgramSubscribed(program.id));
 
   // Tab & Selection State
   const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'pricing' | 'faqs'>(
