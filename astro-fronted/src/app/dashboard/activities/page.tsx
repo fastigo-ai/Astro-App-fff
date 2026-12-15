@@ -16,11 +16,29 @@ import {
   Layers,
   Trash2,
   Upload,
+  Video,
+  AlertCircle,
+  Edit3,
+  Copy,
+  Check,
+  Repeat,
+  Image as ImageIcon,
+  BookOpen,
+  HelpCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import { VEDIC_MONTH_MILESTONES } from '@/lib/constants';
 import { api } from '@/lib/api';
+import ModuleForms from '@/components/activities/ModuleForms';
+import ModulePreviewCard from '@/components/activities/ModulePreviewCard';
+import TagSelector from '@/components/activities/TagSelector';
+import {
+  ActivityContentType,
+  GalleryPhotoItem,
+  QuizConfig,
+  ReadingPageItem,
+} from '@/components/activities/types';
 
 interface CustomActivity {
   id: string;
@@ -58,7 +76,7 @@ const DEFAULT_DAYS_SCHEDULE: Record<number, DailySchedule> = {
     gameType: 'Vedic Memory Match',
     gameTitle: 'Lotus & Sacred Geometry Concentration Challenge',
     yogaPose: 'Marjaryasana (Cat-Cow Pose) for Spine Flexibility',
-    yogaVideoUrl: 'https://www.youtube.com/watch?v=sample1',
+    yogaVideoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     dietTip: 'Soaked almonds (5) + saffron lukewarm organic cow milk.',
     bedtimeRaaga: 'Raag Yaman in 432Hz (Pure Flute for Deep Sleep)',
   },
@@ -72,7 +90,7 @@ const DEFAULT_DAYS_SCHEDULE: Record<number, DailySchedule> = {
     gameType: 'Math & Logic Riddle',
     gameTitle: 'Visual Pattern Sequence & Memory Card Boost',
     yogaPose: 'Baddha Konasana (Butterfly Pose) for Pelvic Circulation',
-    yogaVideoUrl: 'https://www.youtube.com/watch?v=sample2',
+    yogaVideoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
     dietTip: 'Fresh coconut water + handful of soaked walnuts for brain DHA.',
     bedtimeRaaga: 'Raag Bhairav Instrumental (Calming Brainwaves)',
   },
@@ -100,19 +118,6 @@ const PARENTING_MODULES = [
   '8. Learning Through Play',
   '9. Building Confident Children',
   '10. Values for Children (Santan Values)',
-];
-
-const BEEJ_CATEGORIES = [
-  'Yoga',
-  'Diet and Nutrition',
-  'Meditation',
-  'Music',
-  'Hymn Recitation',
-  'Brainopedia',
-  'Astrology-Based Guidance',
-  'Spiritual Corner',
-  'Pampering',
-  'Couple as a Team',
 ];
 
 const BEEJ_SANSKAR_MODULES = [
@@ -171,30 +176,278 @@ const BEEJ_SANSKAR_TOOLS = [
   },
 ];
 
+const COURSE_CATEGORIES_MAP: Record<string, Array<{ category: string; activities: string }>> = {
+  beej_sanskar: [
+    { category: 'Yoga', activities: 'Daily group yoga; monthly one-to-one session' },
+    { category: 'Diet and Nutrition', activities: 'Diet plan' },
+    { category: 'Meditation', activities: 'Meditation; Yoga Nidra (yogic sleep)' },
+    { category: 'Music', activities: 'Ragas (classical melodies); instrumental soothing music' },
+    { category: 'Hymn Recitation', activities: 'Stotra recitation' },
+    { category: 'Brainopedia', activities: 'Brainopedia content' },
+    { category: 'Astrology-Based Guidance', activities: 'Remedies; affirmations' },
+    { category: 'Spiritual Corner', activities: 'Mantra chanting; evening prayer (Sandhya Prarthana)' },
+    { category: 'Pampering', activities: 'Self-care; hobby; reading' },
+    { category: 'Couple as a Team', activities: 'Bonding; couple exercises' },
+  ],
+  garbhdhaan_sanskar: [
+    { category: 'Muhurat & Auspicious Windows', activities: 'Auspicious time windows and dates based on Muhurat' },
+    { category: 'Vedic Mantras & Prayer', activities: 'Vedic mantras; Daily evening prayer' },
+    { category: 'Garbhadhan Ceremony', activities: 'Garbhadhan (conception) ceremony; Resolution ritual – Sankalp (live)' },
+    { category: 'Meditation & Yoga', activities: 'Garbhadhan meditation session; Yoga' },
+    { category: 'Garbhadhan Music', activities: 'Special Garbhadhan music' },
+    { category: 'Satsang & Support', activities: 'Satsang (spiritual gathering); Support companion (Sahayata Sakhi)' },
+    { category: 'Expert Sessions', activities: 'Diet expert; Gynaecologist session (live); Astro support; Special sessions' },
+  ],
+  garbh_sanskar: [
+    { category: 'Vedic Rituals', activities: 'Sankalp Pujan; Pumsavan Sanskar; Simanton Sanskar; Suprajaa Santanotpatti Havan' },
+    { category: 'Garbh Samvad', activities: 'Conversations with the baby' },
+    { category: 'Pregnancy Music', activities: 'Garbh Sangeet based on various ragas' },
+    { category: 'Yoga & Pranayama', activities: 'Daily prenatal yoga & breathing' },
+    { category: 'Stories & Puzzles', activities: 'Moral stories; Puzzles and riddles' },
+    { category: 'Diet & Nutrition', activities: 'Satvik pregnancy diet & nutrition' },
+    { category: 'Vedic Mantras & Prayer', activities: 'Vedic mantras; Ishta Mantra; Garbh Kalyan Prarthana' },
+    { category: 'Brainopedia & Library', activities: 'Brainopedia; Library; Doctor Corner; Astro routine' },
+  ],
+  post_natal: [
+    { category: 'Nutrition & Lactation', activities: 'Postpartum strength; Lactation nutrition' },
+    { category: 'Yoga & Exercise', activities: 'Postpartum poses; Pranayama' },
+    { category: 'Baby Care & Massage', activities: 'Infant massage; Loi (traditional baby-care practice); Exercise' },
+    { category: 'Feeding & Diapering', activities: 'How to breastfeed; Burping; Hiccups; Langot & Dry sheet' },
+    { category: 'Baby Hygiene & Sleep', activities: 'Bath, nose/oral care; Swaddling; Lullabies & sleep posture' },
+    { category: 'Mother Self-Care & Relaxing Zone', activities: 'Music; Yoga Nidra; Meditation; Reading; Hobbies; Meri Apni Sakhi' },
+    { category: 'Spiritual Support', activities: 'Ishta Mantra chanting; Festival sessions; Sandhya Prarthana' },
+  ],
+  prodigy: [
+    { category: 'Sensory Development', activities: 'Activities video; written guideline (0–36m)' },
+    { category: 'Motor Development', activities: 'Activities video; written guideline' },
+    { category: 'Cognitive Development', activities: 'Activities video; written guideline' },
+    { category: 'Emotional Development', activities: 'Activities video; written guideline' },
+    { category: 'Social Development', activities: 'Activities video; written guideline' },
+    { category: 'Language Development', activities: 'Activities video; written guideline' },
+  ],
+  parenting: [
+    { category: 'Understanding Child Development', activities: 'Age-wise milestones and development needs' },
+    { category: 'Positive Parenting & Bonding', activities: 'Love; bonding; attachment and responsive care' },
+    { category: 'Communication Skills', activities: 'Active listening, storytelling and talking' },
+    { category: 'Managing Child Behaviour', activities: 'Tantrums, anger, discipline and screen time' },
+    { category: 'Emotional Development', activities: 'Identifying and managing children’s emotions' },
+    { category: 'Health, Nutrition and Hygiene', activities: 'Healthy food, sleep, hygiene and safety' },
+    { category: 'Learning Through Play', activities: 'Sensory, creative and cognitive activities' },
+    { category: 'Building Confident Children', activities: 'Independence, self-esteem and parent-child bonding' },
+    { category: 'Values for Children (Santan Values)', activities: 'Daily task; moral values; astro parenting' },
+  ],
+  bal_sanskar: [
+    { category: 'Story Library', activities: 'Moral, mythological & character stories' },
+    { category: 'Shloka Audio', activities: 'Daily Sanskrit shloka recitation' },
+    { category: 'Vedic Knowledge & Rituals', activities: 'Naamkaran, Nishkraman, Annaprashan, Chudakarm, Karnavedha, Vidyarambh' },
+    { category: 'IQ Activities', activities: 'Memory, pattern & logic brain exercises' },
+    { category: 'Audio & Meditation', activities: 'Soothing chants & focus melodies' },
+  ],
+  astrology: [
+    { category: 'Couple Birth Chart Intake', activities: 'Name, DOB, POB & TOB of both partners' },
+    { category: 'Horoscope & Gemstone Advice', activities: 'Horoscope analysis; Gemstone advice' },
+    { category: 'Remedies & PDF Report', activities: 'Vedic remedies; Consultation & PDF report' },
+  ],
+};
+
+const COURSE_PILLAR_LABELS: Record<
+  string,
+  { p1: string; p1Sub: string; p2: string; p2Sub: string; p3: string; p3Sub: string; p4: string; p4Sub: string }
+> = {
+  beej_sanskar: {
+    p1: '1. Spiritual Corner & Stotra',
+    p1Sub: 'Mantra chanting & Sandhya Prarthana',
+    p2: '2. Couple as a Team & Bonding',
+    p2Sub: 'Partner exercises & Sankalpa',
+    p3: '3. Brainopedia & Astrology Guidance',
+    p3Sub: 'Remedies, affirmations & Brainopedia',
+    p4: '4. Fertility Yoga & Kumbhaka',
+    p4Sub: 'Asanas, Pranayama & Yoga Nidra',
+  },
+  garbhdhaan_sanskar: {
+    p1: '1. Vedic Mantras & Evening Prayer',
+    p1Sub: 'Auspicious Muhurat chanting',
+    p2: '2. Live Sankalp & Ceremony',
+    p2Sub: 'Garbhadhan meditation & bonding',
+    p3: '3. Satsang & Astro Support',
+    p3Sub: 'Sahayata Sakhi & spiritual gathering',
+    p4: '4. Conception Yoga & Meditation',
+    p4Sub: 'Stress relief & mind-body harmony',
+  },
+  post_natal: {
+    p1: '1. Ishta Mantra & Sandhya Prarthana',
+    p1Sub: 'Spiritual recovery & calm',
+    p2: '2. Baby Care, Massage & Loi',
+    p2Sub: 'Feeding, burping & baby hygiene',
+    p3: '3. Mother Self-Care & Relaxing Zone',
+    p3Sub: 'Hobbies, reading & Meri Apni Sakhi',
+    p4: '4. Postpartum Yoga & Pranayama',
+    p4Sub: 'Normal / C-section safe recovery',
+  },
+  prodigy: {
+    p1: '1. Language & Phonetics',
+    p1Sub: '0–36m sound & speech play',
+    p2: '2. Emotional & Social Bonding',
+    p2Sub: 'Responsive parent-child interaction',
+    p3: '3. Sensory & Cognitive Video',
+    p3Sub: 'Brain & motor stimulation activity',
+    p4: '4. Motor Development Activity',
+    p4Sub: 'Age-slab physical coordination',
+  },
+  parenting: {
+    p1: '1. Santan Values & Moral Task',
+    p1Sub: 'Daily character & astro parenting',
+    p2: '2. Communication & Bonding',
+    p2Sub: 'Active listening & storytelling',
+    p3: '3. Learning Through Play',
+    p3Sub: 'Sensory, creative & cognitive play',
+    p4: '4. Managing Behaviour & Routine',
+    p4Sub: 'Discipline & screen-time balance',
+  },
+  bal_sanskar: {
+    p1: '1. Morning Shloka & Gayatri',
+    p1Sub: 'Child-friendly Sanskrit chanting',
+    p2: '2. Vedic Knowledge & Sanskars',
+    p2Sub: 'Naamkaran, Annaprashan & Vidyarambh',
+    p3: '3. IQ Activities & Brain Games',
+    p3Sub: 'Memory, pattern & logic puzzles',
+    p4: '4. Kids Yoga & Suryanamaskar',
+    p4Sub: 'Focus, posture & breathwork',
+  },
+  astrology: {
+    p1: '1. Planetary Remedy & Mantra',
+    p1Sub: 'Personalized Nakshatra chanting',
+    p2: '2. Couple Birth Chart & Muhurat',
+    p2Sub: 'DOB, POB & TOB consultation prep',
+    p3: '3. Gemstone & Jyotish Guidance',
+    p3Sub: 'Horoscope insights & affirmations',
+    p4: '4. Nadi Shodhana & Meditation',
+    p4Sub: 'Calm mental alignment',
+  },
+  garbh_sanskar: {
+    p1: '1. Morning Mantra & Shloka',
+    p1Sub: 'Dawn spiritual vibration',
+    p2: '2. Garbh Samvad (Womb Talk)',
+    p2Sub: 'Mother & Father bonding script',
+    p3: '3. Brain Stimulation Game',
+    p3Sub: 'Cognitive development challenge',
+    p4: '4. Prenatal Yoga & Breathing',
+    p4Sub: 'Safe trimester movement',
+  },
+};
+
 export default function DailyActivitiesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
   const [courseActivities, setCourseActivities] = useState<any[]>([]);
+  const [activityFilter, setActivityFilter] = useState<'all' | 'daily' | 'weekly' | 'monthly'>('all');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [urlHydrated, setUrlHydrated] = useState(false);
+  const [uploadingActivityMedia, setUploadingActivityMedia] = useState(false);
+  const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
+  const [queuedBundle, setQueuedBundle] = useState<any[]>([]);
+  const [calendarViewMode, setCalendarViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [selectedWeek, setSelectedWeek] = useState<number>(1);
+  const [applyScope, setApplyScope] = useState<'day' | 'week' | 'month'>('day');
+  const [onlySelectedDayList, setOnlySelectedDayList] = useState(false);
+  const [showPendingDetails, setShowPendingDetails] = useState(false);
+  const [builderTab, setBuilderTab] = useState<'media' | 'zoom'>('media');
+  const [activeContentType, setActiveContentType] = useState<ActivityContentType>('video');
+  const [allZoomClasses, setAllZoomClasses] = useState<any[]>([]);
+  const [savingZoom, setSavingZoom] = useState(false);
+  const [editingZoomId, setEditingZoomId] = useState<string | null>(null);
+  const [copiedZoomId, setCopiedZoomId] = useState<string | null>(null);
+  const [showCopyPanel, setShowCopyPanel] = useState(false);
+  const [copyStatusMsg, setCopyStatusMsg] = useState<string | null>(null);
+  const [copyConfig, setCopyConfig] = useState({
+    mode: 'day' as 'day' | 'week' | 'month',
+    srcMonth: '1',
+    srcWeek: '1',
+    srcDay: '1',
+    dayTarget: 'next6' as 'next6' | 'rest_of_month' | 'specific',
+    dstMonth: '2',
+    dstWeek: '2',
+    dstDay: '2',
+    includeWeeklyDailyInMonth: 'monthly_only' as 'monthly_only' | 'all_layers',
+    includeDailyInWeek: 'weekly_and_daily' as 'weekly_only' | 'weekly_and_daily',
+  });
+  const [zoomForm, setZoomForm] = useState({
+    title: '',
+    description: '',
+    coverImageUrl: '',
+    category: 'Yoga',
+    mentorName: 'Dr. Kavita Sharma',
+    meetingDate: '',
+    startTime: '',
+    endTime: '',
+    timeZone: 'Asia/Kolkata',
+    platform: 'Zoom',
+    durationMinutes: '45',
+    meetingUrl: '',
+    recordingUrl: '',
+    status: 'scheduled' as 'scheduled' | 'live' | 'completed' | 'cancelled',
+    tags: [] as string[],
+  });
   const [courseActForm, setCourseActForm] = useState({
     title: '',
     moduleName: PARENTING_MODULES[0],
-    scheduleType: 'Daily' as 'Daily' | 'Weekly',
+    scheduleType: 'daily' as 'daily' | 'weekly' | 'monthly',
+    monthNumber: '1',
+    weekNumber: '1',
+    dayNumber: '1',
+    scheduledDate: '',
     time: '09:00 AM',
     duration: '15m',
-    icon: '🧘‍♀️',
+    icon: '🌟',
     description: '',
-    bannerUrl: '',
+    thumbnailUrl: '',
+    status: 'published' as 'published' | 'draft',
+    tags: [] as string[],
+    galleryPhotos: [] as GalleryPhotoItem[],
+    readingPages: [
+      { id: 'pg_init_1', pageNumber: 1, heading: 'Page 1: Introduction', body: '', imageUrl: '' },
+    ] as ReadingPageItem[],
+    quizConfig: {
+      instructions: 'Select the best answer for each question.',
+      passingPercentage: 60,
+      timeLimitMinutes: undefined as number | undefined,
+      maxAttempts: 3,
+      randomizeQuestions: false,
+      showAnswersAfterSubmit: true,
+      displayMode: 'one_by_one' as 'one_by_one' | 'all',
+      quizAttachments: [],
+      questions: [
+        {
+          id: 'qq_init_1',
+          questionText: '',
+          explanation: '',
+          order: 1,
+          options: [
+            { id: 'opt_init_a', label: 'A', text: '', isCorrect: true },
+            { id: 'opt_init_b', label: 'B', text: '', isCorrect: false },
+            { id: 'opt_init_c', label: 'C', text: '', isCorrect: false },
+            { id: 'opt_init_d', label: 'D', text: '', isCorrect: false },
+          ],
+          attachments: [],
+        },
+      ],
+    } as QuizConfig,
     mediaUrl: '',
-    mediaUrls: [] as string[],
-    audioUrl: '',
-    stepsText: '',
-    quizQuestion: '',
-    quizOptionA: '',
-    quizOptionB: '',
-    quizCorrectIndex: 0,
+    mediaItems: [] as Array<{
+      id: string;
+      mediaType: 'video' | 'image' | 'audio';
+      title: string;
+      description: string;
+      url: string;
+    }>,
   });
-  const [editingAct, setEditingAct] = useState<any | null>(null);
+  const [mediaDraft, setMediaDraft] = useState({
+    mediaType: 'video' as 'video' | 'image' | 'audio',
+    title: '',
+    description: '',
+    url: '',
+  });
+  const [mediaDraftError, setMediaDraftError] = useState<string | null>(null);
   const [courseSavedMsg, setCourseSavedMsg] = useState(false);
-  const [uploadingMediaId, setUploadingMediaId] = useState<string | null>(null);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [selectedDay, setSelectedDay] = useState<number>(1);
@@ -241,18 +494,192 @@ export default function DailyActivitiesPage() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const cid = params.get('courseId');
+      const cat = params.get('category');
+      const freq = params.get('freq');
+      const monthParam = Number(params.get('month'));
+      const dayParam = Number(params.get('day'));
+      const tabParam = params.get('tab');
+
       if (cid && COURSE_LIST.some((c) => c.id === cid)) {
         setSelectedCourse(cid);
-        if (cid === 'beej_sanskar') {
-          setCourseActForm((p) => ({ ...p, moduleName: BEEJ_SANSKAR_MODULES[0] }));
+        const firstCat = (COURSE_CATEGORIES_MAP[cid] || [])[0]?.category;
+        if (cat) {
+          setSelectedCategoryFilter(cat);
+          setCourseActForm((p) => ({ ...p, moduleName: cat }));
+          setZoomForm((z) => ({ ...z, category: cat }));
+        } else if (cid === 'beej_sanskar') {
+          setCourseActForm((p) => ({ ...p, moduleName: firstCat || BEEJ_SANSKAR_MODULES[0] }));
+        } else if (firstCat) {
+          setCourseActForm((p) => ({ ...p, moduleName: firstCat }));
         }
+      } else if (cat) {
+        setSelectedCategoryFilter(cat);
+        setCourseActForm((p) => ({ ...p, moduleName: cat }));
+        setZoomForm((z) => ({ ...z, category: cat }));
       }
+
+      if (freq === 'daily' || freq === 'weekly' || freq === 'monthly' || freq === 'all') {
+        setActivityFilter(freq);
+      }
+      if (monthParam >= 1 && monthParam <= 9) {
+        setSelectedMonth(monthParam);
+        setCourseActForm((p) => ({ ...p, monthNumber: String(monthParam) }));
+      }
+      if (dayParam >= 1 && dayParam <= 30) {
+        setSelectedDay(dayParam);
+        setSelectedWeek(Math.floor((dayParam - 1) / 7) + 1);
+        setCourseActForm((p) => ({ ...p, dayNumber: String(dayParam) }));
+      }
+      const viewParam = params.get('view');
+      if (viewParam === 'daily' || viewParam === 'weekly' || viewParam === 'monthly') {
+        setCalendarViewMode(viewParam);
+        setCourseActForm((p) => ({ ...p, scheduleType: viewParam }));
+        setApplyScope(viewParam === 'weekly' ? 'week' : viewParam === 'monthly' ? 'month' : 'day');
+      }
+      if (tabParam === 'zoom' || tabParam === 'media') {
+        setBuilderTab(tabParam);
+      }
+      setUrlHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    fetchSchedule(selectedMonth, selectedDay);
-  }, [selectedMonth, selectedDay]);
+    if (!urlHydrated || typeof window === 'undefined') return;
+    const qs = new URLSearchParams();
+    qs.set('courseId', selectedCourse);
+    if (selectedCategoryFilter && selectedCategoryFilter !== 'all') {
+      qs.set('category', selectedCategoryFilter);
+    }
+    if (activityFilter && activityFilter !== 'all') {
+      qs.set('freq', activityFilter);
+    }
+    qs.set('month', String(selectedMonth));
+    qs.set('day', String(selectedDay));
+    qs.set('view', calendarViewMode);
+    if (builderTab === 'zoom') {
+      qs.set('tab', 'zoom');
+    }
+    const nextUrl = `${window.location.pathname}?${qs.toString()}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [urlHydrated, selectedCourse, selectedCategoryFilter, activityFilter, selectedMonth, selectedDay, calendarViewMode, builderTab]);
+
+  useEffect(() => {
+    fetchSchedule(selectedMonth, selectedDay, selectedCourse);
+  }, [selectedMonth, selectedDay, selectedCourse]);
+
+  const loadZoomClasses = () => {
+    api
+      .listClasses()
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setAllZoomClasses(res.data);
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadZoomClasses();
+  }, []);
+
+  const handleScheduleMonthlyZoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!zoomForm.title.trim() || !zoomForm.meetingUrl.trim()) return;
+    setSavingZoom(true);
+    try {
+      if (editingZoomId) {
+        await api.deleteClass(editingZoomId);
+      }
+      const combinedStart =
+        zoomForm.meetingDate && zoomForm.startTime && !zoomForm.startTime.includes('T')
+          ? `${zoomForm.meetingDate}T${zoomForm.startTime}`
+          : zoomForm.startTime || new Date(Date.now() + 86400000).toISOString();
+      await api.createClass({
+        title: zoomForm.title.trim(),
+        subtitle: `${COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse} • ${zoomForm.category}`,
+        description: zoomForm.description.trim() || undefined,
+        coverImageUrl: zoomForm.coverImageUrl.trim() || undefined,
+        mentorName: zoomForm.mentorName.trim() || 'AstroBaby Expert',
+        startTime: combinedStart,
+        durationMinutes: Number(zoomForm.durationMinutes) || 45,
+        meetingUrl: zoomForm.meetingUrl.trim(),
+        programId: selectedCourse,
+        category: zoomForm.category,
+      });
+      setEditingZoomId(null);
+      setZoomForm({
+        title: '',
+        description: '',
+        coverImageUrl: '',
+        category: courseActForm.moduleName || 'Yoga',
+        mentorName: 'Dr. Kavita Sharma',
+        meetingDate: '',
+        startTime: '',
+        endTime: '',
+        timeZone: 'Asia/Kolkata',
+        platform: 'Zoom',
+        durationMinutes: '45',
+        meetingUrl: '',
+        recordingUrl: '',
+        status: 'scheduled',
+        tags: [],
+      });
+      loadZoomClasses();
+      setCourseSavedMsg(true);
+      setTimeout(() => setCourseSavedMsg(false), 3000);
+    } finally {
+      setSavingZoom(false);
+    }
+  };
+
+  const handleEditZoomClass = (cls: any) => {
+    const joinLink = cls.meetingUrl || cls.zoomLink || cls.joinUrl || '';
+    const startStr = cls.startTime ? String(cls.startTime) : '';
+    setEditingZoomId(cls.id);
+    setBuilderTab('zoom');
+    setZoomForm({
+      title: cls.title || '',
+      description: cls.description || '',
+      coverImageUrl: cls.coverImageUrl || '',
+      category: cls.category || selectedCategoryFilter || 'Yoga',
+      mentorName: cls.mentorName || 'Dr. Kavita Sharma',
+      meetingDate: startStr.slice(0, 10),
+      startTime: startStr.includes('T') ? startStr.slice(11, 16) : startStr.slice(0, 16),
+      endTime: '',
+      timeZone: cls.timeZone || 'Asia/Kolkata',
+      platform: cls.platform || 'Zoom',
+      durationMinutes: String(cls.durationMinutes || '45'),
+      meetingUrl: joinLink,
+      recordingUrl: cls.recordingUrl || '',
+      status: cls.status || 'scheduled',
+      tags: Array.isArray(cls.tags) ? cls.tags : [],
+    });
+    if (typeof document !== 'undefined') {
+      document.getElementById('activity-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleDeleteZoomClass = async (classId: string) => {
+    try {
+      await api.deleteClass(classId);
+      if (editingZoomId === classId) setEditingZoomId(null);
+      loadZoomClasses();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to delete Zoom session');
+    }
+  };
+
+  const handleCopyZoomLink = async (cls: any) => {
+    const joinLink = cls.meetingUrl || cls.zoomLink || cls.joinUrl;
+    if (!joinLink) return;
+    try {
+      await navigator.clipboard.writeText(joinLink);
+      setCopiedZoomId(cls.id);
+      setTimeout(() => setCopiedZoomId(null), 2000);
+    } catch {
+      // Fallback
+    }
+  };
 
   useEffect(() => {
     api
@@ -267,128 +694,400 @@ export default function DailyActivitiesPage() {
       .catch(() => setCourseActivities([]));
   }, [selectedCourse]);
 
-  const handleAddCourseModuleActivity = async () => {
-    if (!courseActForm.title.trim()) return;
-    const steps = courseActForm.stepsText
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const nextList = [
-      ...courseActivities,
-      {
-        id: `act_custom_${selectedCourse}_${Date.now()}`,
-        programId: selectedCourse,
-        moduleName:
-          selectedCourse === 'parenting' || selectedCourse === 'beej_sanskar'
-            ? courseActForm.moduleName
-            : undefined,
-        title: courseActForm.title.trim(),
-        type: `${courseActForm.scheduleType} • ${
-          selectedCourse === 'parenting' ? courseActForm.moduleName : 'Yoga & Wellness'
-        }`,
-        time: courseActForm.time || '09:00 AM',
-        duration: courseActForm.duration || '15m',
-        icon: courseActForm.icon || '🧘‍♀️',
-        description: courseActForm.description.trim(),
-        bannerUrl: courseActForm.bannerUrl.trim() || undefined,
-        mediaUrl: courseActForm.mediaUrls[0] || courseActForm.mediaUrl.trim(),
-        mediaUrls:
-          courseActForm.mediaUrls.length > 0
-            ? courseActForm.mediaUrls
-            : courseActForm.mediaUrl.trim()
-            ? [courseActForm.mediaUrl.trim()]
-            : [],
-        ...(courseActForm.audioUrl.trim() ? { audioUrl: courseActForm.audioUrl.trim() } : {}),
-        steps,
-        ...(courseActForm.quizQuestion.trim()
-          ? {
-              quiz: {
-                question: courseActForm.quizQuestion.trim(),
-                options: [
-                  courseActForm.quizOptionA.trim() || 'Option A',
-                  courseActForm.quizOptionB.trim() || 'Option B',
-                ],
-                correctIndex: Number(courseActForm.quizCorrectIndex) || 0,
-              },
-            }
-          : {}),
-      },
-    ];
-    setCourseActivities(nextList);
-    setCourseActForm({
-      title: '',
-      moduleName: selectedCourse === 'beej_sanskar' ? BEEJ_SANSKAR_MODULES[0] : PARENTING_MODULES[0],
-      scheduleType: 'Daily',
-      time: '09:00 AM',
-      duration: '15m',
-      icon: '🧘‍♀️',
-      description: '',
-      bannerUrl: '',
-      mediaUrl: '',
-      mediaUrls: [],
-      audioUrl: '',
-      stepsText: '',
-      quizQuestion: '',
-      quizOptionA: '',
-      quizOptionB: '',
-      quizCorrectIndex: 0,
-    });
-    await api.saveCourseActivities(selectedCourse, nextList);
-    setCourseSavedMsg(true);
-    setTimeout(() => setCourseSavedMsg(false), 2500);
+  const handleAddMediaDraftToActivity = () => {
+    const targetUrl = mediaDraft.url.trim();
+    const targetTitle = mediaDraft.title.trim();
+    if (!targetUrl || !targetTitle) {
+      setMediaDraftError('Please enter a Photo/Video Title and upload or paste a Media URL first.');
+      return;
+    }
+    setMediaDraftError(null);
+    const item = {
+      id: `med_${Date.now()}`,
+      mediaType: mediaDraft.mediaType,
+      title: targetTitle,
+      description: mediaDraft.description.trim(),
+      url: targetUrl,
+    };
+    setCourseActForm((p) => ({
+      ...p,
+      mediaItems: [...p.mediaItems, item],
+      mediaUrl: p.mediaUrl || targetUrl,
+    }));
+    setMediaDraft({ mediaType: mediaDraft.mediaType, title: '', description: '', url: '' });
   };
 
-  const handleSaveEditedActivity = async () => {
-    if (!editingAct) return;
-    const steps = String(editingAct.stepsText || '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const updated = courseActivities.map((item) =>
-      item.id === editingAct.id
-        ? {
-            ...item,
-            title: editingAct.title,
-            type: editingAct.type,
-            time: editingAct.time,
-            duration: editingAct.duration,
-            description: editingAct.description,
-            bannerUrl: editingAct.bannerUrl?.trim() || undefined,
-            mediaUrl: (editingAct.mediaUrls && editingAct.mediaUrls[0]) || editingAct.mediaUrl,
-            mediaUrls: Array.isArray(editingAct.mediaUrls) ? editingAct.mediaUrls : [],
-            audioUrl: editingAct.audioUrl?.trim() || undefined,
-            steps,
-            ...(editingAct.quizQuestion?.trim()
-              ? {
-                  quiz: {
-                    question: editingAct.quizQuestion.trim(),
-                    options: [
-                      editingAct.quizOptionA?.trim() || 'Option A',
-                      editingAct.quizOptionB?.trim() || 'Option B',
-                    ],
-                    correctIndex: Number(editingAct.quizCorrectIndex) || 0,
-                  },
-                }
-              : { quiz: undefined }),
-          }
-        : item
-    );
-    setCourseActivities(updated);
-    setEditingAct(null);
-    await api.saveCourseActivities(selectedCourse, updated);
+  const resetCourseActFormInputs = () => {
+    setCourseActForm((prev) => ({
+      ...prev,
+      title: '',
+      time: '09:00 AM',
+      duration: '15m',
+      icon: '🌟',
+      description: '',
+      thumbnailUrl: '',
+      tags: [],
+      galleryPhotos: [],
+      mediaUrl: '',
+      mediaItems: [],
+      readingPages: [
+        { id: `pg_${Date.now()}`, pageNumber: 1, heading: 'Page 1: Introduction', body: '', imageUrl: '' },
+      ],
+    }));
+    setMediaDraft({ mediaType: 'video', title: '', description: '', url: '' });
+  };
+
+  const buildCurrentModuleRecord = (idOverride?: string) => {
+    const schedType = courseActForm.scheduleType || 'daily';
+    const pendingDraftUrl = mediaDraft.url.trim();
+    const finalMediaItems = [...courseActForm.mediaItems];
+    if (pendingDraftUrl && mediaDraft.title.trim()) {
+      finalMediaItems.push({
+        id: `med_${Date.now()}`,
+        mediaType: mediaDraft.mediaType,
+        title: mediaDraft.title.trim(),
+        description: mediaDraft.description.trim(),
+        url: pendingDraftUrl,
+      });
+    }
+    const baseDay = Math.max(1, Math.min(30, Number(courseActForm.dayNumber) || selectedDay || 1));
+    const baseWeek = Math.max(1, Math.min(5, Number(courseActForm.weekNumber) || selectedWeek || 1));
+    const baseMonth = Number(courseActForm.monthNumber) || selectedMonth || 1;
+    const baseMediaUrl = finalMediaItems[0]?.url || courseActForm.mediaUrl.trim();
+    const baseModuleName =
+      courseActForm.moduleName ||
+      (schedType === 'monthly'
+        ? `Month ${baseMonth}`
+        : schedType === 'weekly'
+        ? `Week ${baseWeek}`
+        : 'Daily Routine');
+
+    return {
+      id: idOverride || editingActivityId || `act_custom_${selectedCourse}_${schedType}_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      programId: selectedCourse,
+      contentType: activeContentType,
+      status: courseActForm.status || 'published',
+      scheduleType: schedType,
+      monthNumber: baseMonth,
+      weekNumber: schedType === 'weekly' ? baseWeek : undefined,
+      dayNumber: schedType === 'daily' ? baseDay : undefined,
+      scheduledDate: courseActForm.scheduledDate || undefined,
+      moduleName: baseModuleName,
+      title: courseActForm.title.trim(),
+      type:
+        schedType === 'monthly'
+          ? 'Monthly Programme'
+          : schedType === 'weekly'
+          ? 'Weekly Programme'
+          : 'Daily Programme',
+      time: courseActForm.time || '09:00 AM',
+      duration: courseActForm.duration || '15m',
+      icon: courseActForm.icon || '🌟',
+      description: courseActForm.description.trim(),
+      thumbnailUrl: courseActForm.thumbnailUrl.trim() || undefined,
+      bannerUrl: courseActForm.thumbnailUrl.trim() || undefined,
+      tags: courseActForm.tags || [],
+      galleryPhotos: activeContentType === 'photo' ? courseActForm.galleryPhotos : undefined,
+      readingPages: activeContentType === 'reading' ? courseActForm.readingPages : undefined,
+      quizConfig: activeContentType === 'quiz' ? courseActForm.quizConfig : undefined,
+      mediaUrl: baseMediaUrl,
+      mediaItems: finalMediaItems,
+    };
+  };
+
+  const handleQueueCurrentItem = () => {
+    if (!courseActForm.title.trim()) return;
+    const rec = buildCurrentModuleRecord();
+    setQueuedBundle((prev) => [...prev, rec]);
+    resetCourseActFormInputs();
+  };
+
+  const handleAddCourseModuleActivity = async () => {
+    if (editingActivityId) {
+      if (!courseActForm.title.trim()) return;
+      const builtRecord = buildCurrentModuleRecord(editingActivityId);
+      const nextList = courseActivities.map((a) => (a.id === editingActivityId ? builtRecord : a));
+      setEditingActivityId(null);
+      setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
+      setCourseActivities(nextList);
+      resetCourseActFormInputs();
+      await api.saveCourseActivities(selectedCourse, nextList);
+      setCourseSavedMsg(true);
+      setTimeout(() => setCourseSavedMsg(false), 2500);
+      return;
+    }
+
+    const itemsToPublish = [...queuedBundle];
+    if (courseActForm.title.trim()) {
+      itemsToPublish.push(buildCurrentModuleRecord());
+    }
+    if (itemsToPublish.length === 0) return;
+
+    const nextList = [...courseActivities, ...itemsToPublish];
+    setQueuedBundle([]);
+    setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
+    setCourseActivities(nextList);
+    resetCourseActFormInputs();
+    await api.saveCourseActivities(selectedCourse, nextList);
     setCourseSavedMsg(true);
     setTimeout(() => setCourseSavedMsg(false), 2500);
   };
 
   const handleDeleteCourseModuleActivity = async (id: string) => {
     const nextList = courseActivities.filter((a) => a.id !== id);
+    if (editingActivityId === id) setEditingActivityId(null);
     setCourseActivities(nextList);
     await api.saveCourseActivities(selectedCourse, nextList);
   };
 
-  const fetchSchedule = async (m: number, d: number) => {
+  const handleCloneActivityToScope = async (act: any, scope: 'week' | 'month') => {
+    const baseDay = Math.max(1, Math.min(30, Number(act.dayNumber) || selectedDay || 1));
+    const baseMonth = Number(act.monthNumber) || selectedMonth || 1;
+    let targetDays: number[] = [];
+    if (scope === 'week') {
+      const weekStart = Math.floor((baseDay - 1) / 7) * 7 + 1;
+      const weekEnd = Math.min(30, weekStart + 6);
+      targetDays = Array.from({ length: weekEnd - weekStart + 1 }, (_, i) => weekStart + i);
+    } else {
+      targetDays = Array.from({ length: 30 }, (_, i) => i + 1);
+    }
+
+    const existingDays = new Set(
+      courseActivities
+        .filter(
+          (a) =>
+            String(a.moduleName || '').toLowerCase() === String(act.moduleName || '').toLowerCase() &&
+            String(a.title || '').toLowerCase() === String(act.title || '').toLowerCase() &&
+            (a.monthNumber ? Number(a.monthNumber) === baseMonth : baseMonth === 1)
+        )
+        .map((a) => Number(a.dayNumber))
+    );
+
+    const nowTs = Date.now();
+    const cloned = targetDays
+      .filter((d) => !existingDays.has(d))
+      .map((d, idx) => ({
+        ...act,
+        id: `act_custom_${selectedCourse}_${nowTs}_clone_m${baseMonth}_d${d}_${idx}`,
+        monthNumber: baseMonth,
+        dayNumber: d,
+        mediaItems: Array.isArray(act.mediaItems)
+          ? act.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_c${d}_${mIdx}` }))
+          : [],
+      }));
+
+    if (cloned.length === 0) return;
+    const nextList = [...courseActivities, ...cloned];
+    setCourseActivities(nextList);
+    await api.saveCourseActivities(selectedCourse, nextList);
+    setCourseSavedMsg(true);
+    setTimeout(() => setCourseSavedMsg(false), 2500);
+  };
+
+  const handleExecuteCopySchedule = async () => {
+    const srcM = Number(copyConfig.srcMonth) || selectedMonth || 1;
+    const srcW = Number(copyConfig.srcWeek) || selectedWeek || 1;
+    const srcD = Number(copyConfig.srcDay) || selectedDay || 1;
+    const dstM = Number(copyConfig.dstMonth) || srcM;
+    const dstW = Number(copyConfig.dstWeek) || srcW;
+    const dstD = Number(copyConfig.dstDay) || srcD;
+
+    const catMatches = (a: any) =>
+      selectedCategoryFilter === 'all'
+        ? true
+        : String(a.moduleName || '').toLowerCase() === selectedCategoryFilter.toLowerCase();
+
+    const makeKey = (a: any) =>
+      `${a.scheduleType || 'daily'}|${String(a.moduleName || '').toLowerCase()}|${String(a.title || '').toLowerCase()}|${a.monthNumber || 1}|${a.weekNumber || ''}|${a.dayNumber || ''}`;
+
+    const existingKeys = new Set(courseActivities.map(makeKey));
+    const additions: any[] = [];
+    const nowTs = Date.now();
+
+    if (copyConfig.mode === 'day') {
+      const sourceItems = courseActivities.filter(
+        (a) =>
+          catMatches(a) &&
+          (!a.scheduleType || a.scheduleType === 'daily') &&
+          (a.monthNumber ? Number(a.monthNumber) === srcM : srcM === 1) &&
+          Number(a.dayNumber) === srcD
+      );
+      let targets: Array<{ m: number; d: number }> = [];
+      if (copyConfig.dayTarget === 'next6') {
+        for (let d = srcD + 1; d <= Math.min(30, srcD + 6); d++) targets.push({ m: srcM, d });
+      } else if (copyConfig.dayTarget === 'rest_of_month') {
+        for (let d = srcD + 1; d <= 30; d++) targets.push({ m: srcM, d });
+      } else {
+        targets = [{ m: dstM, d: dstD }];
+      }
+
+      sourceItems.forEach((src, sIdx) => {
+        targets.forEach((t, tIdx) => {
+          const copyObj = {
+            ...src,
+            id: `act_copy_${selectedCourse}_${nowTs}_d_${sIdx}_${tIdx}`,
+            scheduleType: 'daily',
+            monthNumber: t.m,
+            dayNumber: t.d,
+            weekNumber: undefined,
+            mediaItems: Array.isArray(src.mediaItems)
+              ? src.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_cp_${tIdx}_${mIdx}` }))
+              : [],
+          };
+          const key = makeKey(copyObj);
+          if (!existingKeys.has(key)) {
+            existingKeys.add(key);
+            additions.push(copyObj);
+          }
+        });
+      });
+    } else if (copyConfig.mode === 'week') {
+      const srcStart = (srcW - 1) * 7 + 1;
+      const srcEnd = Math.min(30, srcW * 7);
+      const dstStart = (dstW - 1) * 7 + 1;
+      const dstEnd = Math.min(30, dstW * 7);
+
+      const weeklySources = courseActivities.filter(
+        (a) =>
+          catMatches(a) &&
+          a.scheduleType === 'weekly' &&
+          (a.monthNumber ? Number(a.monthNumber) === srcM : srcM === 1) &&
+          Number(a.weekNumber) === srcW
+      );
+      weeklySources.forEach((src, sIdx) => {
+        const copyObj = {
+          ...src,
+          id: `act_copy_${selectedCourse}_${nowTs}_w_${sIdx}`,
+          scheduleType: 'weekly',
+          monthNumber: dstM,
+          weekNumber: dstW,
+          dayNumber: undefined,
+          mediaItems: Array.isArray(src.mediaItems)
+            ? src.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_cpw_${mIdx}` }))
+            : [],
+        };
+        const key = makeKey(copyObj);
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          additions.push(copyObj);
+        }
+      });
+
+      if (copyConfig.includeDailyInWeek === 'weekly_and_daily') {
+        const dailySources = courseActivities.filter(
+          (a) =>
+            catMatches(a) &&
+            (!a.scheduleType || a.scheduleType === 'daily') &&
+            (a.monthNumber ? Number(a.monthNumber) === srcM : srcM === 1) &&
+            Number(a.dayNumber) >= srcStart &&
+            Number(a.dayNumber) <= srcEnd
+        );
+        dailySources.forEach((src, sIdx) => {
+          const offset = Number(src.dayNumber) - srcStart;
+          const targetDay = dstStart + offset;
+          if (targetDay <= dstEnd) {
+            const copyObj = {
+              ...src,
+              id: `act_copy_${selectedCourse}_${nowTs}_wd_${sIdx}`,
+              scheduleType: 'daily',
+              monthNumber: dstM,
+              dayNumber: targetDay,
+              weekNumber: undefined,
+              mediaItems: Array.isArray(src.mediaItems)
+                ? src.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_cpwd_${mIdx}` }))
+                : [],
+            };
+            const key = makeKey(copyObj);
+            if (!existingKeys.has(key)) {
+              existingKeys.add(key);
+              additions.push(copyObj);
+            }
+          }
+        });
+      }
+    } else if (copyConfig.mode === 'month') {
+      const monthSources = courseActivities.filter((a) => {
+        if (!catMatches(a)) return false;
+        const mMatches = a.monthNumber ? Number(a.monthNumber) === srcM : srcM === 1;
+        if (!mMatches) return false;
+        if (copyConfig.includeWeeklyDailyInMonth === 'monthly_only') {
+          return a.scheduleType === 'monthly';
+        }
+        return true;
+      });
+      monthSources.forEach((src, sIdx) => {
+        const copyObj = {
+          ...src,
+          id: `act_copy_${selectedCourse}_${nowTs}_m_${sIdx}`,
+          monthNumber: dstM,
+          mediaItems: Array.isArray(src.mediaItems)
+            ? src.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_cpm_${mIdx}` }))
+            : [],
+        };
+        const key = makeKey(copyObj);
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          additions.push(copyObj);
+        }
+      });
+    }
+
+    if (additions.length === 0) {
+      setCopyStatusMsg('No new items to copy (source is empty or target already has identical items).');
+      setTimeout(() => setCopyStatusMsg(null), 3500);
+      return;
+    }
+
+    const nextList = [...courseActivities, ...additions];
+    setCourseActivities(nextList);
+    setCopyStatusMsg(`✓ Copied ${additions.length} item${additions.length > 1 ? 's' : ''} successfully!`);
+    await api.saveCourseActivities(selectedCourse, nextList);
+    setTimeout(() => setCopyStatusMsg(null), 6000);
+  };
+
+  const handleEditCourseModuleActivity = (act: any) => {
+    const st: 'daily' | 'weekly' | 'monthly' =
+      act.scheduleType === 'monthly'
+        ? 'monthly'
+        : act.scheduleType === 'weekly'
+        ? 'weekly'
+        : 'daily';
+    setEditingActivityId(act.id);
+    setBuilderTab('media');
+    setCalendarViewMode(st);
+    if (act.contentType && ['audio', 'video', 'photo', 'reading', 'quiz'].includes(act.contentType)) {
+      setActiveContentType(act.contentType);
+    }
+    setCourseActForm((prev) => ({
+      ...prev,
+      title: act.title || '',
+      moduleName: act.moduleName || (COURSE_CATEGORIES_MAP[selectedCourse] || [])[0]?.category || PARENTING_MODULES[0],
+      scheduleType: st,
+      monthNumber: String(act.monthNumber || selectedMonth || 1),
+      weekNumber: String(act.weekNumber || selectedWeek || 1),
+      dayNumber: String(act.dayNumber || selectedDay || 1),
+      scheduledDate: act.scheduledDate || '',
+      time: act.time || '09:00 AM',
+      duration: act.duration || '15m',
+      icon: act.icon || '🌟',
+      description: act.description || '',
+      thumbnailUrl: act.thumbnailUrl || act.bannerUrl || '',
+      status: act.status === 'draft' ? 'draft' : 'published',
+      tags: Array.isArray(act.tags) ? act.tags : [],
+      galleryPhotos: Array.isArray(act.galleryPhotos) ? act.galleryPhotos : [],
+      readingPages: Array.isArray(act.readingPages) && act.readingPages.length > 0 ? act.readingPages : prev.readingPages,
+      quizConfig: act.quizConfig ? act.quizConfig : prev.quizConfig,
+      mediaUrl: act.mediaUrl || '',
+      mediaItems: Array.isArray(act.mediaItems) ? act.mediaItems : [],
+    }));
+    if (typeof document !== 'undefined') {
+      document.getElementById('activity-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const fetchSchedule = async (m: number, d: number, progId = selectedCourse) => {
     try {
-      const res = await api.getDailySchedule(m, d);
+      const res = await api.getDailySchedule(m, d, progId);
       if (res.success && res.data) {
         setSchedule(res.data);
       }
@@ -413,8 +1112,13 @@ export default function DailyActivitiesPage() {
 
   const handleDaySelect = (dayNum: number) => {
     setSelectedDay(dayNum);
+    setCourseActForm((p) => ({
+      ...p,
+      dayNumber: String(dayNum),
+      monthNumber: String(selectedMonth),
+    }));
     setSavedSuccess(false);
-    fetchSchedule(selectedMonth, dayNum);
+    fetchSchedule(selectedMonth, dayNum, selectedCourse);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -422,6 +1126,7 @@ export default function DailyActivitiesPage() {
     try {
       await api.saveDailySchedule({
         ...schedule,
+        programId: selectedCourse,
         month: selectedMonth,
         day: selectedDay,
       });
@@ -431,6 +1136,8 @@ export default function DailyActivitiesPage() {
       alert(err.message || 'Failed to save daily schedule');
     }
   };
+
+  const pillarLabels = COURSE_PILLAR_LABELS[selectedCourse] || COURSE_PILLAR_LABELS.garbh_sanskar;
 
   return (
     <div className="flex-1 pb-16">
@@ -457,37 +1164,43 @@ export default function DailyActivitiesPage() {
                 <span>Course &amp; Module Activity Builder (Live Sync to Mobile App)</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Create dynamic activities for Parenting&apos;s 10 modules or any other course. They sync immediately to the mobile Activity screen.
+                Select a course from the dropdown to view only its activities and add Daily or Monthly activities.
               </p>
             </div>
-            {courseSavedMsg && (
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                ✓ Synced to Mobile App
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {COURSE_LIST.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => {
-                  setSelectedCourse(c.id);
-                  if (c.id === 'parenting') {
+            <div className="flex flex-wrap items-center gap-2">
+              {courseSavedMsg && (
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                  ✓ Synced to Mobile App
+                </span>
+              )}
+              <label htmlFor="course-select-dropdown" className="text-xs font-bold text-slate-600">
+                Course:
+              </label>
+              <select
+                id="course-select-dropdown"
+                name="selectedCourse"
+                value={selectedCourse}
+                onChange={(e) => {
+                  const cid = e.target.value;
+                  setSelectedCourse(cid);
+                  setActivityFilter('all');
+                  setSelectedCategoryFilter('all');
+                  const firstCat = (COURSE_CATEGORIES_MAP[cid] || [])[0]?.category;
+                  if (cid === 'parenting') {
                     setCourseActForm((p) => ({ ...p, moduleName: PARENTING_MODULES[0] }));
-                  } else if (c.id === 'beej_sanskar') {
-                    setCourseActForm((p) => ({ ...p, moduleName: BEEJ_SANSKAR_MODULES[0] }));
+                  } else if (firstCat) {
+                    setCourseActForm((p) => ({ ...p, moduleName: firstCat }));
                   }
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  selectedCourse === c.id
-                    ? 'bg-teal-700 text-white border-teal-700'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
+                className="px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50/60 text-xs font-extrabold text-teal-900 focus:ring-2 focus:ring-teal-500 outline-none"
               >
-                {c.label}
-              </button>
-            ))}
+                {COURSE_LIST.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Beej Sanskar Tools Panel */}
@@ -536,580 +1249,1680 @@ export default function DailyActivitiesPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          {/* Pending Actions Queue Banner (Checks daily media & monthly Zoom readiness) */}
+          {(() => {
+            const rows = COURSE_CATEGORIES_MAP[selectedCourse] || [];
+            const courseClasses = allZoomClasses.filter(
+              (cls: any) => !cls.programId || cls.programId === 'all' || cls.programId === selectedCourse
+            );
+            const rowStatuses = rows.map((row) => {
+              const catLower = row.category.toLowerCase();
+              const actLower = row.activities.toLowerCase();
+              const needsZoom =
+                actLower.includes('monthly') ||
+                actLower.includes('one-to-one') ||
+                actLower.includes('live') ||
+                actLower.includes('consultation') ||
+                actLower.includes('session');
+              const catActs = courseActivities.filter(
+                (a) => String(a.moduleName || '').toLowerCase() === catLower
+              );
+              const hasMedia = catActs.length > 0;
+              const currentYm = new Date().toISOString().slice(0, 7);
+              const hasZoom = courseClasses.some((cls: any) => {
+                const matchesCategory =
+                  String(cls.category || '').toLowerCase().includes(catLower) ||
+                  String(cls.title || '').toLowerCase().includes(catLower) ||
+                  String(cls.subtitle || '').toLowerCase().includes(catLower);
+                const clsYm = String(cls.startTime || '').slice(0, 7);
+                return matchesCategory && (!clsYm || clsYm === currentYm);
+              });
+              return {
+                ...row,
+                count: catActs.length,
+                needsZoom,
+                hasMedia,
+                hasZoom,
+              };
+            });
+
+            const pendingList = rowStatuses.filter((r) => !r.hasMedia || (r.needsZoom && !r.hasZoom));
+
+            return (
+              <>
+                {pendingList.length > 0 ? (
+                  <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-2.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-extrabold text-amber-950 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>
+                          {pendingList.length} Pending Actions for{' '}
+                          {COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse}
+                        </span>
+                        <span className="hidden sm:inline text-[11px] font-medium text-amber-800">
+                          • Missing media or monthly 1-on-1 Zoom links
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPendingDetails((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100/60"
+                      >
+                        {showPendingDetails ? 'Hide Details ▲' : `View ${pendingList.length} Pending ▼`}
+                      </button>
+                    </div>
+                    {showPendingDetails && (
+                      <div className="flex flex-wrap gap-2 pt-1 border-t border-amber-200/70">
+                        {pendingList.map((p) => (
+                          <div
+                            key={p.category}
+                            className="flex items-center gap-2 bg-white border border-amber-200 rounded-xl px-3 py-1.5 text-[11px]"
+                          >
+                            <span className="font-bold text-slate-800">{p.category}:</span>
+                            {!p.hasMedia && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCategoryFilter(p.category);
+                                  setCourseActForm((f) => ({ ...f, moduleName: p.category }));
+                                  setBuilderTab('media');
+                                  document.getElementById('activity-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold"
+                              >
+                                + Upload Media
+                              </button>
+                            )}
+                            {p.needsZoom && !p.hasZoom && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCategoryFilter(p.category);
+                                  setZoomForm((z) => ({
+                                    ...z,
+                                    category: p.category,
+                                    title: `${p.category} Monthly 1-on-1 Session`,
+                                  }));
+                                  setBuilderTab('zoom');
+                                  document.getElementById('activity-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold"
+                              >
+                                + Schedule Zoom
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>All categories have uploaded content and scheduled Zoom sessions for this course!</span>
+                  </div>
+                )}
+
+                {/* Course Programme Categories Table (Click any activity row to select & upload daily data) */}
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold text-slate-900">
+                      Daily Programme Categories — {COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-500">Click any category row to upload daily data or schedule Zoom</span>
+                      {selectedCategoryFilter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCategoryFilter('all')}
+                          className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[10px] font-bold"
+                        >
+                          Show All Categories
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/70 text-[10.5px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="px-4 py-2.5">Category</th>
+                          <th className="px-4 py-2.5">Activities</th>
+                          <th className="px-4 py-2.5">Readiness Status</th>
+                          <th className="px-4 py-2.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {rowStatuses.map((row) => {
+                          const isSelected = selectedCategoryFilter === row.category;
+                          return (
+                            <tr
+                              key={row.category}
+                              onClick={() => {
+                                setSelectedCategoryFilter(isSelected ? 'all' : row.category);
+                                setCourseActForm((p) => ({ ...p, moduleName: row.category }));
+                                setZoomForm((z) => ({ ...z, category: row.category }));
+                              }}
+                              className={`cursor-pointer transition ${
+                                isSelected ? 'bg-teal-50/80' : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <td className="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">
+                                {row.category}
+                                {row.count > 0 && (
+                                  <span className="ml-2 px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold">
+                                    {row.count}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5 text-slate-600">{row.activities}</td>
+                              <td className="px-4 py-2.5 whitespace-nowrap">
+                                <div className="flex flex-wrap gap-1">
+                                  {row.hasMedia ? (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                      ✓ Media Uploaded
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                                      ⚠ Pending Media
+                                    </span>
+                                  )}
+                                  {row.needsZoom &&
+                                    (row.hasZoom ? (
+                                      <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                                        ✓ Zoom Scheduled
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                        ⚠ Pending Monthly Zoom
+                                      </span>
+                                    ))}
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                <span
+                                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
+                                    isSelected
+                                      ? 'bg-teal-700 text-white'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {isSelected ? '✓ Selected' : 'Select & Upload →'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+        </div>
+
+        {/* Unified Interactive Schedule Planner (Daily | Weekly | Monthly) */}
+        {(() => {
+          const catMatches = (a: any) =>
+            selectedCategoryFilter === 'all'
+              ? true
+              : String(a.moduleName || '').toLowerCase() === selectedCategoryFilter.toLowerCase();
+
+          const dayStatusList = Array.from({ length: 30 }, (_, i) => {
+            const d = i + 1;
+            const dayActs = courseActivities.filter(
+              (a) =>
+                catMatches(a) &&
+                (!a.scheduleType || a.scheduleType === 'daily') &&
+                Number(a.dayNumber) === d &&
+                (a.monthNumber ? Number(a.monthNumber) === selectedMonth : selectedMonth === 1)
+            );
+            return { day: d, isDone: dayActs.length > 0, count: dayActs.length };
+          });
+          const doneCount = dayStatusList.filter((x) => x.isDone).length;
+
+          const monthWeeklyActs = courseActivities.filter(
+            (a) =>
+              catMatches(a) &&
+              a.scheduleType === 'weekly' &&
+              (a.monthNumber ? Number(a.monthNumber) === selectedMonth : selectedMonth === 1)
+          );
+          const monthMonthlyActs = courseActivities.filter(
+            (a) =>
+              catMatches(a) &&
+              a.scheduleType === 'monthly' &&
+              (a.monthNumber ? Number(a.monthNumber) === selectedMonth : selectedMonth === 1)
+          );
+
+          const weeksList = [
+            { week: 1, start: 1, end: 7 },
+            { week: 2, start: 8, end: 14 },
+            { week: 3, start: 15, end: 21 },
+            { week: 4, start: 22, end: 28 },
+            { week: 5, start: 29, end: 30 },
+          ].map((w) => {
+            const weeklyItems = monthWeeklyActs.filter((a) => Number(a.weekNumber) === w.week);
+            const daysInWeek = dayStatusList.filter((d) => d.day >= w.start && d.day <= w.end);
+            const doneInWeek = daysInWeek.filter((d) => d.isDone).length;
+            return {
+              ...w,
+              weeklyCount: weeklyItems.length,
+              hasWeekly: weeklyItems.length > 0,
+              daysInWeek,
+              doneInWeek,
+              totalInWeek: daysInWeek.length,
+            };
+          });
+
+          const courseLabel = COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse;
+
+          return (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+              {/* Top Header + Daily / Weekly / Monthly Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4 text-saffron-600" />
+                    <span>
+                      Schedule Planner — {courseLabel}
+                      {selectedCategoryFilter !== 'all' ? ` • ${selectedCategoryFilter}` : ''}
+                    </span>
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Switch between Daily, Weekly, or Monthly view to pick your target slot and publish below.
+                  </p>
+                </div>
+
+                {/* 3-Mode Granularity Tabs + Copy Schedule Button */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCopyConfig((c) => ({
+                        ...c,
+                        mode: calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day',
+                        srcMonth: String(selectedMonth),
+                        srcWeek: String(selectedWeek),
+                        srcDay: String(selectedDay),
+                        dstMonth: String(selectedMonth < 9 ? selectedMonth + 1 : 1),
+                        dstWeek: String(selectedWeek < 5 ? selectedWeek + 1 : 1),
+                      }));
+                      setShowCopyPanel((v) => !v);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      showCopyPanel
+                        ? 'bg-indigo-700 text-white border-indigo-700'
+                        : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                    }`}
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                    <span>Copy / Replicate Schedule</span>
+                  </button>
+                  <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  {(
+                    [
+                      { id: 'daily', label: 'Daily (Days 1–30)' },
+                      { id: 'weekly', label: 'Weekly (Weeks 1–5)' },
+                      { id: 'monthly', label: 'Monthly (Months 1–9)' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        setCalendarViewMode(mode.id);
+                        if (mode.id === 'daily') {
+                          setApplyScope('day');
+                          setCourseActForm((p) => ({ ...p, scheduleType: 'daily' }));
+                        } else if (mode.id === 'weekly') {
+                          const wStart = (selectedWeek - 1) * 7 + 1;
+                          setSelectedDay(wStart);
+                          setApplyScope('week');
+                          setCourseActForm((p) => ({
+                            ...p,
+                            scheduleType: 'weekly',
+                            weekNumber: String(selectedWeek),
+                            dayNumber: String(wStart),
+                            monthNumber: String(selectedMonth),
+                          }));
+                        } else {
+                          setApplyScope('month');
+                          setCourseActForm((p) => ({
+                            ...p,
+                            scheduleType: 'monthly',
+                            monthNumber: String(selectedMonth),
+                          }));
+                        }
+                      }}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                        calendarViewMode === mode.id
+                          ? 'bg-white text-teal-800 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Collapsible Copy / Replicate Schedule Panel (Day -> Days, Week -> Week/Month, Month -> Month) */}
+              {showCopyPanel && (
+                <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h5 className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        <Repeat className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Copy / Replicate Schedule Across Days, Weeks, or Months</span>
+                      </h5>
+                      <p className="text-[11px] text-indigo-800/80">
+                        Scope: {selectedCategoryFilter === 'all' ? 'All Categories' : selectedCategoryFilter} • Existing identical items are skipped automatically.
+                      </p>
+                    </div>
+                    <div className="inline-flex bg-white p-1 rounded-xl border border-indigo-200">
+                      {(
+                        [
+                          { id: 'day', label: 'Copy Day' },
+                          { id: 'week', label: 'Copy Week' },
+                          { id: 'month', label: 'Copy Month' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setCopyConfig((c) => ({ ...c, mode: m.id }))}
+                          className={`px-3 py-1 rounded-lg text-[11px] font-bold ${
+                            copyConfig.mode === m.id ? 'bg-indigo-600 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                    <div>
+                      <label htmlFor="copy-src-month" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                        Source Month
+                      </label>
+                      <select
+                        id="copy-src-month"
+                        name="copySrcMonth"
+                        value={copyConfig.srcMonth}
+                        onChange={(e) => setCopyConfig((c) => ({ ...c, srcMonth: e.target.value }))}
+                        className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                          <option key={m} value={String(m)}>
+                            Month {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {copyConfig.mode === 'day' && (
+                      <>
+                        <div>
+                          <label htmlFor="copy-src-day" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Source Day (1–30)
+                          </label>
+                          <input
+                            id="copy-src-day"
+                            name="copySrcDay"
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={copyConfig.srcDay}
+                            onChange={(e) => setCopyConfig((c) => ({ ...c, srcDay: e.target.value }))}
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="copy-day-target" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Copy To
+                          </label>
+                          <select
+                            id="copy-day-target"
+                            name="copyDayTarget"
+                            value={copyConfig.dayTarget}
+                            onChange={(e) =>
+                              setCopyConfig((c) => ({
+                                ...c,
+                                dayTarget: e.target.value as 'next6' | 'rest_of_month' | 'specific',
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          >
+                            <option value="next6">Next 6 Days (Week)</option>
+                            <option value="rest_of_month">Rest of Month (Up to Day 30)</option>
+                            <option value="specific">Specific Month &amp; Day</option>
+                          </select>
+                        </div>
+                        {copyConfig.dayTarget === 'specific' && (
+                          <div className="flex gap-2">
+                            <div className="flex-1">
+                              <label htmlFor="copy-dst-month-day" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                                Target Month
+                              </label>
+                              <select
+                                id="copy-dst-month-day"
+                                name="copyDstMonthDay"
+                                value={copyConfig.dstMonth}
+                                onChange={(e) => setCopyConfig((c) => ({ ...c, dstMonth: e.target.value }))}
+                                className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                              >
+                                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                                  <option key={m} value={String(m)}>
+                                    M{m}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="flex-1">
+                              <label htmlFor="copy-dst-day" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                                Target Day
+                              </label>
+                              <input
+                                id="copy-dst-day"
+                                name="copyDstDay"
+                                type="number"
+                                min={1}
+                                max={30}
+                                value={copyConfig.dstDay}
+                                onChange={(e) => setCopyConfig((c) => ({ ...c, dstDay: e.target.value }))}
+                                className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {copyConfig.mode === 'week' && (
+                      <>
+                        <div>
+                          <label htmlFor="copy-src-week" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Source Week
+                          </label>
+                          <select
+                            id="copy-src-week"
+                            name="copySrcWeek"
+                            value={copyConfig.srcWeek}
+                            onChange={(e) => setCopyConfig((c) => ({ ...c, srcWeek: e.target.value }))}
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          >
+                            {[1, 2, 3, 4, 5].map((w) => (
+                              <option key={w} value={String(w)}>
+                                Week {w}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="flex-1">
+                            <label htmlFor="copy-dst-month-wk" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                              Target Month
+                            </label>
+                            <select
+                              id="copy-dst-month-wk"
+                              name="copyDstMonthWk"
+                              value={copyConfig.dstMonth}
+                              onChange={(e) => setCopyConfig((c) => ({ ...c, dstMonth: e.target.value }))}
+                              className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                            >
+                              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                                <option key={m} value={String(m)}>
+                                  M{m}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="flex-1">
+                            <label htmlFor="copy-dst-week" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                              Target Week
+                            </label>
+                            <select
+                              id="copy-dst-week"
+                              name="copyDstWeek"
+                              value={copyConfig.dstWeek}
+                              onChange={(e) => setCopyConfig((c) => ({ ...c, dstWeek: e.target.value }))}
+                              className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                            >
+                              {[1, 2, 3, 4, 5].map((w) => (
+                                <option key={w} value={String(w)}>
+                                  W{w}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label htmlFor="copy-week-layers" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Items to Copy
+                          </label>
+                          <select
+                            id="copy-week-layers"
+                            name="copyWeekLayers"
+                            value={copyConfig.includeDailyInWeek}
+                            onChange={(e) =>
+                              setCopyConfig((c) => ({
+                                ...c,
+                                includeDailyInWeek: e.target.value as 'weekly_only' | 'weekly_and_daily',
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          >
+                            <option value="weekly_and_daily">Weekly + Daily Items</option>
+                            <option value="weekly_only">Weekly Programme Only</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    {copyConfig.mode === 'month' && (
+                      <>
+                        <div>
+                          <label htmlFor="copy-dst-month" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Target Month
+                          </label>
+                          <select
+                            id="copy-dst-month"
+                            name="copyDstMonth"
+                            value={copyConfig.dstMonth}
+                            onChange={(e) => setCopyConfig((c) => ({ ...c, dstMonth: e.target.value }))}
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                              <option key={m} value={String(m)}>
+                                Month {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="copy-month-layers" className="block text-[10.5px] font-bold text-indigo-900 mb-1">
+                            Items to Copy
+                          </label>
+                          <select
+                            id="copy-month-layers"
+                            name="copyMonthLayers"
+                            value={copyConfig.includeWeeklyDailyInMonth}
+                            onChange={(e) =>
+                              setCopyConfig((c) => ({
+                                ...c,
+                                includeWeeklyDailyInMonth: e.target.value as 'monthly_only' | 'all_layers',
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                          >
+                            <option value="monthly_only">Monthly Programme Only</option>
+                            <option value="all_layers">All (Monthly + Weekly + Daily)</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleExecuteCopySchedule}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+                      >
+                        Copy Now
+                      </button>
+                      {copyStatusMsg && (
+                        <span className="text-[11px] font-bold text-emerald-700">{copyStatusMsg}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Month Tabs Strip (shown in Daily & Weekly modes) */}
+              {calendarViewMode !== 'monthly' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {VEDIC_MONTH_MILESTONES.map((m) => {
+                      const monthActs = courseActivities.filter(
+                        (a) =>
+                          catMatches(a) &&
+                          (a.monthNumber ? Number(a.monthNumber) === m.month : m.month === 1)
+                      );
+                      const doneDaysSet = new Set(
+                        monthActs.map((a) => Number(a.dayNumber)).filter((n) => n >= 1 && n <= 30)
+                      );
+                      const hasMonthlyDone = monthActs.some((a) => a.scheduleType === 'monthly');
+                      const isSelected = selectedMonth === m.month;
+                      const isAnyDone = doneDaysSet.size > 0 || hasMonthlyDone;
+                      return (
+                        <button
+                          key={m.month}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMonth(m.month);
+                            setCourseActForm((p) => ({ ...p, monthNumber: String(m.month) }));
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
+                            isSelected
+                              ? 'bg-saffron-600 text-white border-saffron-600 shadow-sm'
+                              : isAnyDone
+                              ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                              : 'bg-amber-50/50 text-slate-700 border-amber-200 hover:bg-amber-100/60'
+                          }`}
+                        >
+                          <span>
+                            M{m.month} • {m.sanskritName.split(' ')[0]}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                              isSelected
+                                ? 'bg-white/25 text-white'
+                                : isAnyDone
+                                ? 'bg-emerald-200/80 text-emerald-900'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {doneDaysSet.size > 0 ? `✓ ${doneDaysSet.size}/30` : hasMonthlyDone ? '✓' : 'Pending'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Compact Milestone Context Strip */}
+                  <div className="px-4 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10.5px] font-extrabold uppercase text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded">
+                        Trimester {activeMilestone.trimester} • {activeMilestone.weeksRange}
+                      </span>
+                      <span className="font-bold text-slate-900">{activeMilestone.sanskritName}</span>
+                      <span className="text-amber-900">({activeMilestone.hindiTitle})</span>
+                    </div>
+                    <span className="text-[11px] text-slate-600">
+                      <strong className="text-slate-800">Focus:</strong> {activeMilestone.primaryPractice}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 1: DAILY CALENDAR (30 Days) */}
+              {calendarViewMode === 'daily' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Month {selectedMonth} — Click any day to edit or upload content
+                    </span>
+                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                        ✓ Done ({doneCount}/30)
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+                        Pending ({30 - doneCount}/30)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2">
+                    {dayStatusList.map(({ day: d, isDone, count }) => {
+                      const isSel = selectedDay === d;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            handleDaySelect(d);
+                            setSelectedWeek(Math.floor((d - 1) / 7) + 1);
+                            setApplyScope('day');
+                          }}
+                          className={`py-2 px-1.5 rounded-xl border transition flex flex-col items-center justify-center gap-0.5 ${
+                            isDone
+                              ? 'bg-emerald-50 text-emerald-900 border-emerald-400 hover:bg-emerald-100'
+                              : 'bg-amber-50/40 text-slate-700 border-amber-200 hover:bg-amber-50'
+                          } ${isSel ? 'ring-2 ring-purple-700 ring-offset-1 shadow-sm' : ''}`}
+                        >
+                          <span className="text-xs font-extrabold">Day {d}</span>
+                          <span className={`text-[9.5px] font-bold ${isDone ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            {isDone ? `✓ Done (${count})` : 'Pending'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 2: WEEKLY CALENDAR (Week 1 to Week 5 — Independent Weekly Programme) */}
+              {calendarViewMode === 'weekly' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Month {selectedMonth} Weekly Programme — Content that stays active for the full week (alongside Daily &amp; Monthly content)
+                    </span>
+                    <span className="text-[11px] font-semibold text-teal-700">
+                      Week {selectedWeek} selected (Days {(selectedWeek - 1) * 7 + 1}–{Math.min(30, selectedWeek * 7)})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    {weeksList.map((w) => {
+                      const isSelWeek = selectedWeek === w.week;
+                      return (
+                        <button
+                          key={w.week}
+                          type="button"
+                          onClick={() => {
+                            setSelectedWeek(w.week);
+                            setSelectedDay(w.start);
+                            setApplyScope('week');
+                            setCourseActForm((p) => ({
+                              ...p,
+                              scheduleType: 'weekly',
+                              monthNumber: String(selectedMonth),
+                              weekNumber: String(w.week),
+                              dayNumber: String(w.start),
+                            }));
+                          }}
+                          className={`p-4 rounded-2xl border text-left transition flex flex-col justify-between gap-3 ${
+                            w.hasWeekly
+                              ? 'bg-emerald-50/90 border-emerald-400 hover:bg-emerald-100/70'
+                              : 'bg-amber-50/40 border-amber-200 hover:bg-amber-50'
+                          } ${isSelWeek ? 'ring-2 ring-purple-700 ring-offset-1 shadow-md' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-extrabold text-slate-900">Week {w.week}</div>
+                              <div className="text-[11px] font-semibold text-slate-500">
+                                Days {w.start}–{w.end}
+                              </div>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                w.hasWeekly
+                                  ? 'bg-emerald-200 text-emerald-900'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {w.hasWeekly ? `✓ ${w.weeklyCount} Weekly` : 'Pending'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/60">
+                            <span>Daily items in week:</span>
+                            <span className="font-bold text-slate-700">
+                              {w.doneInWeek}/{w.totalInWeek} days
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* VIEW 3: MONTHLY CALENDAR (Month 1 to Month 9 — Independent Monthly Programme) */}
+              {calendarViewMode === 'monthly' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Monthly Programme (Months 1–9) — Content that stays active for the whole month (independent of Weekly &amp; Daily)
+                    </span>
+                    <span className="text-[11px] font-semibold text-teal-700">
+                      Month {selectedMonth} selected
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {VEDIC_MONTH_MILESTONES.map((m) => {
+                      const monthActs = courseActivities.filter(
+                        (a) =>
+                          catMatches(a) &&
+                          (a.monthNumber ? Number(a.monthNumber) === m.month : m.month === 1)
+                      );
+                      const monthlyCount = monthActs.filter((a) => a.scheduleType === 'monthly').length;
+                      const weeklyCount = monthActs.filter((a) => a.scheduleType === 'weekly').length;
+                      const dailyDaysSet = new Set(
+                        monthActs
+                          .filter((a) => !a.scheduleType || a.scheduleType === 'daily')
+                          .map((a) => Number(a.dayNumber))
+                          .filter((n) => n >= 1 && n <= 30)
+                      );
+                      const isSelected = selectedMonth === m.month;
+                      const hasMonthly = monthlyCount > 0;
+
+                      return (
+                        <button
+                          key={m.month}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMonth(m.month);
+                            setApplyScope('month');
+                            setCourseActForm((p) => ({
+                              ...p,
+                              scheduleType: 'monthly',
+                              monthNumber: String(m.month),
+                            }));
+                          }}
+                          className={`p-4 rounded-2xl border text-left transition space-y-2.5 ${
+                            hasMonthly
+                              ? 'bg-emerald-50/90 border-emerald-400 hover:bg-emerald-100/70'
+                              : 'bg-amber-50/40 border-amber-200 hover:bg-amber-50'
+                          } ${isSelected ? 'ring-2 ring-purple-700 ring-offset-1 shadow-md' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-[10px] font-extrabold uppercase text-amber-800">
+                                Trimester {m.trimester} • {m.weeksRange}
+                              </div>
+                              <div className="text-sm font-extrabold text-slate-900 mt-0.5">
+                                Month {m.month} • {m.sanskritName.split(' ')[0]}
+                              </div>
+                              <div className="text-[11px] text-slate-600 truncate max-w-[210px]">{m.hindiTitle}</div>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                                hasMonthly
+                                  ? 'bg-emerald-200 text-emerald-900'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {hasMonthly ? `✓ ${monthlyCount} Monthly` : 'Pending'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10.5px] text-slate-500 pt-1.5 border-t border-slate-200/60">
+                            <span>Weekly: <strong className="text-slate-700">{weeklyCount}</strong></span>
+                            <span>Daily: <strong className="text-slate-700">{dailyDaysSet.size}/30 days</strong></span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Activity Upload / Monthly Zoom Form & Published Items (After Calendar) */}
+        <div id="activity-upload-form" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+          {/* 6-Module Content Type Switcher + Target Context Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl gap-1">
+              {(
+                [
+                  { id: 'audio', label: 'Audio', icon: Music },
+                  { id: 'video', label: 'Video', icon: Video },
+                  { id: 'photo', label: 'Photo Gallery', icon: ImageIcon },
+                  { id: 'reading', label: 'Reading (Pages)', icon: BookOpen },
+                  { id: 'quiz', label: 'Brainopedia (Quiz)', icon: HelpCircle },
+                  { id: 'meeting', label: 'Meetings (Zoom)', icon: Video },
+                ] as const
+              ).map((mod) => {
+                const IconComp = mod.icon;
+                const isActive =
+                  mod.id === 'meeting'
+                    ? builderTab === 'zoom'
+                    : builderTab === 'media' && activeContentType === mod.id;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    onClick={() => {
+                      if (mod.id === 'meeting') {
+                        setBuilderTab('zoom');
+                        setActiveContentType('meeting');
+                      } else {
+                        setBuilderTab('media');
+                        setActiveContentType(mod.id);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 ${
+                      isActive
+                        ? mod.id === 'meeting'
+                          ? 'bg-white text-indigo-800 shadow-sm'
+                          : 'bg-white text-teal-800 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <IconComp className="w-3.5 h-3.5" />
+                    <span>{mod.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-[11px] font-bold text-teal-900">
+              Target:{' '}
+              <span className="text-teal-700">
+                {courseActForm.moduleName} • Month {courseActForm.monthNumber || selectedMonth}
+                {courseActForm.scheduleType === 'monthly'
+                  ? ' • Monthly Programme (Whole Month)'
+                  : courseActForm.scheduleType === 'weekly'
+                  ? ` • Weekly Programme (Week ${courseActForm.weekNumber || selectedWeek}: Days ${(Number(courseActForm.weekNumber || selectedWeek) - 1) * 7 + 1}–${Math.min(30, Number(courseActForm.weekNumber || selectedWeek) * 7)})`
+                  : ` • Daily Programme (Day ${courseActForm.dayNumber || selectedDay})`}
+              </span>
+            </div>
+          </div>
+
+          {builderTab === 'zoom' ? (
+            <form
+              onSubmit={handleScheduleMonthlyZoom}
+              className="space-y-3 bg-indigo-50/60 p-4 rounded-xl border border-indigo-200"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="zoom-session-title" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting Title *
+                  </label>
+                  <input
+                    id="zoom-session-title"
+                    name="zoomTitle"
+                    type="text"
+                    required
+                    placeholder="e.g. Monthly Yoga Discussion *"
+                    value={zoomForm.title}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, title: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zoom-category" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Category *
+                  </label>
+                  <select
+                    id="zoom-category"
+                    name="zoomCategory"
+                    value={zoomForm.category}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, category: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                  >
+                    {(COURSE_CATEGORIES_MAP[selectedCourse] || []).map((row) => (
+                      <option key={row.category} value={row.category}>
+                        {row.category}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="zoom-mentor-name" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Instructor / Mentor
+                  </label>
+                  <input
+                    id="zoom-mentor-name"
+                    name="zoomMentorName"
+                    type="text"
+                    placeholder="Instructor / Mentor Name"
+                    value={zoomForm.mentorName}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, mentorName: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="zoom-description" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting Description / Agenda
+                  </label>
+                  <input
+                    id="zoom-description"
+                    name="zoomDescription"
+                    type="text"
+                    placeholder="Enter meeting agenda and details..."
+                    value={zoomForm.description}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, description: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zoom-cover-url" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting Cover Image
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="zoom-cover-url"
+                      name="zoomCoverUrl"
+                      type="text"
+                      placeholder="https://.../cover.jpg"
+                      value={zoomForm.coverImageUrl}
+                      onChange={(e) => setZoomForm((z) => ({ ...z, coverImageUrl: e.target.value }))}
+                      className="flex-1 px-2.5 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                    />
+                    <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-white border border-indigo-200 text-[10.5px] font-bold text-indigo-900">
+                      <Upload className="w-3 h-3" /> Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const res = await api.uploadMedia(f);
+                          if (res?.success && res?.url) {
+                            setZoomForm((z) => ({ ...z, coverImageUrl: res.url }));
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="zoom-meeting-date" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting Date *
+                  </label>
+                  <input
+                    id="zoom-meeting-date"
+                    name="zoomMeetingDate"
+                    type="date"
+                    value={zoomForm.meetingDate}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, meetingDate: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="zoom-start-time" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                      Start Time *
+                    </label>
+                    <input
+                      id="zoom-start-time"
+                      name="zoomStartTime"
+                      type="time"
+                      value={zoomForm.startTime}
+                      onChange={(e) => setZoomForm((z) => ({ ...z, startTime: e.target.value }))}
+                      className="w-full px-2.5 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="zoom-end-time" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                      End Time *
+                    </label>
+                    <input
+                      id="zoom-end-time"
+                      name="zoomEndTime"
+                      type="time"
+                      value={zoomForm.endTime}
+                      onChange={(e) => setZoomForm((z) => ({ ...z, endTime: e.target.value }))}
+                      className="w-full px-2.5 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="zoom-timezone" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                      Time Zone *
+                    </label>
+                    <select
+                      id="zoom-timezone"
+                      name="zoomTimeZone"
+                      value={zoomForm.timeZone}
+                      onChange={(e) => setZoomForm((z) => ({ ...z, timeZone: e.target.value }))}
+                      className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                    >
+                      <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                      <option value="UTC">UTC</option>
+                      <option value="America/New_York">America/New_York</option>
+                      <option value="Europe/London">Europe/London</option>
+                      <option value="Asia/Dubai">Asia/Dubai</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="zoom-platform" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                      Platform
+                    </label>
+                    <select
+                      id="zoom-platform"
+                      name="zoomPlatform"
+                      value={zoomForm.platform}
+                      onChange={(e) => setZoomForm((z) => ({ ...z, platform: e.target.value }))}
+                      className="w-full px-2.5 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                    >
+                      <option value="Zoom">Zoom</option>
+                      <option value="Google Meet">Google Meet</option>
+                      <option value="Microsoft Teams">Microsoft Teams</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="zoom-meeting-url" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting URL *
+                  </label>
+                  <input
+                    id="zoom-meeting-url"
+                    name="zoomMeetingUrl"
+                    type="url"
+                    required
+                    placeholder="https://zoom.us/j/... *"
+                    value={zoomForm.meetingUrl}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, meetingUrl: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zoom-recording-url" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Recording URL (Optional)
+                  </label>
+                  <input
+                    id="zoom-recording-url"
+                    name="zoomRecordingUrl"
+                    type="url"
+                    placeholder="Add recording after meeting..."
+                    value={zoomForm.recordingUrl}
+                    onChange={(e) => setZoomForm((z) => ({ ...z, recordingUrl: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-white"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zoom-status" className="block text-[10.5px] font-bold text-indigo-950 mb-1">
+                    Meeting Status
+                  </label>
+                  <select
+                    id="zoom-status"
+                    name="zoomStatus"
+                    value={zoomForm.status}
+                    onChange={(e) =>
+                      setZoomForm((z) => ({
+                        ...z,
+                        status: e.target.value as 'scheduled' | 'live' | 'completed' | 'cancelled',
+                      }))
+                    }
+                    className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-indigo-200 bg-white"
+                  >
+                    <option value="scheduled">Scheduled</option>
+                    <option value="live">Live</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+
+              <TagSelector
+                selectedTags={zoomForm.tags}
+                onChange={(tags) => setZoomForm((z) => ({ ...z, tags }))}
+              />
+
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={savingZoom}
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
+                >
+                  {savingZoom
+                    ? 'Saving...'
+                    : editingZoomId
+                    ? 'Save Meeting Changes'
+                    : '+ Schedule Meeting'}
+                </button>
+                {editingZoomId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingZoomId(null);
+                      setZoomForm({
+                        title: '',
+                        description: '',
+                        coverImageUrl: '',
+                        category: courseActForm.moduleName || 'Yoga',
+                        mentorName: 'Dr. Kavita Sharma',
+                        meetingDate: '',
+                        startTime: '',
+                        endTime: '',
+                        timeZone: 'Asia/Kolkata',
+                        platform: 'Zoom',
+                        durationMinutes: '45',
+                        meetingUrl: '',
+                        recordingUrl: '',
+                        status: 'scheduled',
+                        tags: [],
+                      });
+                    }}
+                    className="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          ) : (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div>
+              <label htmlFor="activity-title-input" className="sr-only">Activity Title</label>
               <input
+                id="activity-title-input"
+                name="activityTitle"
                 type="text"
                 placeholder="Activity Title (e.g. Gratitude Bedtime Circle)"
                 value={courseActForm.title}
                 onChange={(e) => setCourseActForm((p) => ({ ...p, title: e.target.value }))}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
               />
-            <div className="flex gap-2 items-center md:col-span-3">
-              <input
-                type="text"
-                placeholder="Activity Card Banner Image URL (shown on Home Dashboard)"
-                value={courseActForm.bannerUrl}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, bannerUrl: e.target.value }))}
-                className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-              <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploadingMediaId === 'new_banner' ? '...' : 'Upload Banner'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingMediaId('new_banner');
-                    try {
-                      const res = await api.uploadMedia(file);
-                      if (res?.url) setCourseActForm((p) => ({ ...p, bannerUrl: res.url }));
-                    } finally {
-                      setUploadingMediaId(null);
-                    }
-                  }}
-                />
-              </label>
             </div>
-            {selectedCourse === 'parenting' || selectedCourse === 'beej_sanskar' ? (
+            <div className="flex gap-2">
+              <label htmlFor="activity-frequency-select" className="sr-only">Programme Frequency</label>
               <select
-                value={courseActForm.moduleName}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+                id="activity-frequency-select"
+                name="scheduleType"
+                aria-label="Activity Frequency"
+                value={courseActForm.scheduleType}
+                onChange={(e) => {
+                  const val = e.target.value as 'daily' | 'weekly' | 'monthly';
+                  setCalendarViewMode(val);
+                  setCourseActForm((p) => ({
+                    ...p,
+                    scheduleType: val,
+                  }));
+                }}
+                className="flex-1 px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-white"
               >
-                {(selectedCourse === 'beej_sanskar' ? BEEJ_SANSKAR_MODULES : PARENTING_MODULES).map((m) => (
+                <option value="daily">Daily Programme</option>
+                <option value="weekly">Weekly Programme</option>
+                <option value="monthly">Monthly Programme</option>
+              </select>
+              {courseActForm.scheduleType === 'monthly' && (
+                <select
+                  aria-label="Select Month"
+                  value={courseActForm.monthNumber}
+                  onChange={(e) => {
+                    setSelectedMonth(Number(e.target.value) || 1);
+                    setCourseActForm((p) => ({ ...p, monthNumber: e.target.value }));
+                  }}
+                  className="px-2.5 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-white"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                    <option key={m} value={String(m)}>
+                      Month {m}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {courseActForm.scheduleType === 'weekly' && (
+                <select
+                  aria-label="Select Week"
+                  value={courseActForm.weekNumber}
+                  onChange={(e) => {
+                    const wNum = Number(e.target.value) || 1;
+                    setSelectedWeek(wNum);
+                    setCourseActForm((p) => ({ ...p, weekNumber: e.target.value }));
+                  }}
+                  className="px-2.5 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-white"
+                >
+                  {[1, 2, 3, 4, 5].map((w) => (
+                    <option key={w} value={String(w)}>
+                      Week {w}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <select
+              id="activity-category-select"
+              name="moduleName"
+              aria-label="Activity Category"
+              value={courseActForm.moduleName}
+              onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
+              className="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 bg-white"
+            >
+              {(COURSE_CATEGORIES_MAP[selectedCourse] || []).map((row) => (
+                <option key={row.category} value={row.category}>
+                  {row.category}
+                </option>
+              ))}
+              {selectedCourse === 'parenting' &&
+                PARENTING_MODULES.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
                 ))}
-              </select>
-            ) : selectedCourse === 'beej_sanskar' ? (
-              <select
-                value={BEEJ_CATEGORIES.includes(courseActForm.moduleName) ? courseActForm.moduleName : BEEJ_CATEGORIES[0]}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              >
-                {BEEJ_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            ) : (
+            </select>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <label htmlFor="activity-icon-input" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                Icon:
+              </label>
               <input
+                id="activity-icon-input"
+                name="activityIcon"
+                aria-label="Activity Icon"
                 type="text"
-                placeholder="Time (e.g. 09:00 AM)"
-                value={courseActForm.time}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, time: e.target.value }))}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-            )}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Duration (15m)"
-                value={courseActForm.duration}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, duration: e.target.value }))}
-                className="w-24 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-              <input
-                type="text"
-                placeholder="Icon (🌟)"
+                placeholder="🌟"
                 value={courseActForm.icon}
                 onChange={(e) => setCourseActForm((p) => ({ ...p, icon: e.target.value }))}
-                className="w-16 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white text-center"
+                className="w-12 text-xs rounded bg-transparent text-center outline-none"
               />
-              <button
-                onClick={handleAddCourseModuleActivity}
-                className="flex-1 inline-flex items-center justify-center gap-1 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-lg px-3 py-2"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add &amp; Publish
-              </button>
             </div>
             <input
+              id="activity-description-input"
+              name="activityDescription"
+              aria-label="Activity Description"
               type="text"
               placeholder="Step-by-step guidance / description..."
               value={courseActForm.description}
               onChange={(e) => setCourseActForm((p) => ({ ...p, description: e.target.value }))}
               className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
             />
-            <div className="flex gap-2 items-center">
-              <input
-                type="text"
-                placeholder="Photo / Video URL (Cloudinary)"
-                value={courseActForm.mediaUrl}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, mediaUrl: e.target.value }))}
-                className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-              <label className="cursor-pointer px-2.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploadingMediaId === 'new' ? '...' : 'Upload +'}</span>
+            {courseActForm.scheduleType === 'daily' && (
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Course Day #:</span>
                 <input
-                  type="file"
-                  multiple
-                  accept="image/*,video/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const files = Array.from(e.target.files || []);
-                    if (files.length === 0) return;
-                    setUploadingMediaId('new');
-                    try {
-                      const uploaded: string[] = [];
-                      for (const file of files) {
-                        const res = await api.uploadMedia(file);
-                        if (res?.url) uploaded.push(res.url);
-                      }
-                      if (uploaded.length > 0) {
-                        setCourseActForm((p) => ({
-                          ...p,
-                          mediaUrl: p.mediaUrl || uploaded[0],
-                          mediaUrls: [...p.mediaUrls, ...uploaded],
-                        }));
-                      }
-                    } finally {
-                      setUploadingMediaId(null);
-                    }
-                  }}
+                  id="activity-day-number-input"
+                  name="dayNumber"
+                  type="number"
+                  min={1}
+                  max={30}
+                  placeholder="1"
+                  aria-label="Course Day Number"
+                  value={courseActForm.dayNumber}
+                  onChange={(e) => setCourseActForm((p) => ({ ...p, dayNumber: e.target.value }))}
+                  className="w-16 text-xs font-extrabold text-slate-900 bg-transparent outline-none"
                 />
-              </label>
-            </div>
-            {courseActForm.mediaUrls.length > 0 && (
-              <div className="md:col-span-3 flex flex-wrap gap-2">
-                {courseActForm.mediaUrls.map((u, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-[11px] font-semibold text-teal-800"
-                  >
-                    {/\.(mp4|mov|webm|m3u8)/i.test(u) ? `🎬 Video ${idx + 1}` : `🖼️ Photo ${idx + 1}`}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCourseActForm((p) => ({
-                          ...p,
-                          mediaUrls: p.mediaUrls.filter((_, i) => i !== idx),
-                        }))
-                      }
-                      className="text-rose-600 font-bold"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
               </div>
             )}
-            <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <label htmlFor="activity-status-select" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                Status:
+              </label>
               <select
-                value={courseActForm.scheduleType}
+                id="activity-status-select"
+                name="status"
+                value={courseActForm.status}
                 onChange={(e) =>
-                  setCourseActForm((p) => ({ ...p, scheduleType: e.target.value as 'Daily' | 'Weekly' }))
+                  setCourseActForm((p) => ({ ...p, status: e.target.value as 'published' | 'draft' }))
                 }
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white font-semibold"
+                className="text-xs font-extrabold text-slate-900 bg-transparent outline-none"
               >
-                <option value="Daily">Daily Yoga / Routine</option>
-                <option value="Weekly">Weekly Yoga / Routine</option>
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
               </select>
-              <textarea
-                rows={2}
-                placeholder="Posture Instructions / Checklist (one step per line, e.g. Lie down comfortably...)"
-                value={courseActForm.stepsText}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, stepsText: e.target.value }))}
-                className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
             </div>
-            <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-4 gap-2 pt-1 border-t border-slate-200">
-              <input
-                type="text"
-                placeholder="Brainopedia / Story Quiz Question (optional)"
-                value={courseActForm.quizQuestion}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, quizQuestion: e.target.value }))}
-                className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-              <input
-                type="text"
-                placeholder="Option A"
-                value={courseActForm.quizOptionA}
-                onChange={(e) => setCourseActForm((p) => ({ ...p, quizOptionA: e.target.value }))}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-              />
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  placeholder="Option B"
-                  value={courseActForm.quizOptionB}
-                  onChange={(e) => setCourseActForm((p) => ({ ...p, quizOptionB: e.target.value }))}
-                  className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+            <ModuleForms
+              contentType={activeContentType}
+              thumbnailUrl={courseActForm.thumbnailUrl}
+              onThumbnailChange={(url) => setCourseActForm((p) => ({ ...p, thumbnailUrl: url }))}
+              mediaUrl={courseActForm.mediaUrl}
+              onMediaUrlChange={(url) => setCourseActForm((p) => ({ ...p, mediaUrl: url }))}
+              duration={courseActForm.duration}
+              onDurationChange={(val) => setCourseActForm((p) => ({ ...p, duration: val }))}
+              tags={courseActForm.tags}
+              onTagsChange={(tags) => setCourseActForm((p) => ({ ...p, tags }))}
+              galleryPhotos={courseActForm.galleryPhotos}
+              onGalleryPhotosChange={(galleryPhotos) => setCourseActForm((p) => ({ ...p, galleryPhotos }))}
+              readingPages={courseActForm.readingPages}
+              onReadingPagesChange={(readingPages) => setCourseActForm((p) => ({ ...p, readingPages }))}
+              quizConfig={courseActForm.quizConfig}
+              onQuizConfigChange={(quizConfig) => setCourseActForm((p) => ({ ...p, quizConfig }))}
+            />
+            {activeContentType !== 'quiz' && (
+              <div className="md:col-span-4">
+                <TagSelector
+                  selectedTags={courseActForm.tags}
+                  onChange={(tags) => setCourseActForm((p) => ({ ...p, tags }))}
                 />
-                <select
-                  value={courseActForm.quizCorrectIndex}
-                  onChange={(e) =>
-                    setCourseActForm((p) => ({ ...p, quizCorrectIndex: Number(e.target.value) }))
-                  }
-                  className="px-2 py-2 text-xs rounded-lg border border-slate-200 bg-white font-semibold"
-                  title="Correct Option"
-                >
-                  <option value={0}>Ans: A</option>
-                  <option value={1}>Ans: B</option>
-                </select>
               </div>
-            </div>
-          </div>
-
-          {courseActivities.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {courseActivities.map((act) => (
-                <div
-                  key={act.id}
-                  className="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      {act.icon || '✨'} {act.title}
-                    </p>
-                    {act.moduleName && (
-                      <p className="text-[11px] font-semibold text-teal-700 truncate">{act.moduleName}</p>
-                    )}
-                    <p className="text-[11px] text-slate-500">
-                      {act.time || '09:00 AM'} • {act.duration || '15m'}
-                      {act.mediaUrl ? (/\.(mp4|mov|webm|m3u8)/i.test(act.mediaUrl) ? ' • 🎬 Video' : ' • 🖼️ Photo') : ''}
-                    </p>
-                    <label className="mt-1.5 inline-flex items-center gap-1 cursor-pointer text-[10.5px] font-bold text-teal-700 hover:text-teal-900">
-                      <Upload className="w-3 h-3" />
-                      <span>
-                        {uploadingMediaId === act.id
-                          ? 'Uploading...'
-                          : act.mediaUrl
-                          ? 'Change Photo / Video'
-                          : 'Attach Photo / Video'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingMediaId(act.id);
-                          try {
-                            const res = await api.uploadMedia(file);
-                            if (res?.url) {
-                              const updated = courseActivities.map((item) =>
-                                item.id === act.id ? { ...item, mediaUrl: res.url } : item
-                              );
-                              setCourseActivities(updated);
-                              await api.saveCourseActivities(selectedCourse, updated);
-                              setCourseSavedMsg(true);
-                              setTimeout(() => setCourseSavedMsg(false), 3000);
-                            }
-                          } finally {
-                            setUploadingMediaId(null);
-                          }
-                        }}
-                      />
-                    </label>
-                    <button
-                      onClick={() =>
-                        setEditingAct({
-                          ...act,
-                          mediaUrls:
-                            Array.isArray(act.mediaUrls) && act.mediaUrls.length > 0
-                              ? act.mediaUrls
-                              : act.mediaUrl
-                              ? [act.mediaUrl]
-                              : [],
-                          stepsText: Array.isArray(act.steps) ? act.steps.join('\n') : '',
-                          quizQuestion: act.quiz?.question || '',
-                          quizOptionA: act.quiz?.options?.[0] || '',
-                          quizOptionB: act.quiz?.options?.[1] || '',
-                          quizCorrectIndex: act.quiz?.correctIndex ?? 0,
-                        })
-                      }
-                      className="mt-1.5 ml-3 text-[10.5px] font-bold text-amber-700 hover:text-amber-900"
-                    >
-                      Edit Instructions
-                    </button>
-                  </div>
+            )}
+            {queuedBundle.length > 0 && (
+              <div className="md:col-span-4 p-3.5 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-teal-950">
+                    Queued Items to Publish Together ({queuedBundle.length})
+                  </span>
                   <button
-                    onClick={() => handleDeleteCourseModuleActivity(act.id)}
-                    className="text-rose-500 hover:text-rose-700 p-1"
-                    title="Delete activity"
+                    type="button"
+                    onClick={() => setQueuedBundle([])}
+                    className="text-[11px] font-bold text-rose-600 hover:underline"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    Clear Queue
                   </button>
                 </div>
-              ))}
-            </div>
-          )}
-          {editingAct && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-extrabold text-amber-900">
-                  Edit Yoga Posture / Activity: {editingAct.title}
-                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {queuedBundle.map((q) => (
+                    <div
+                      key={q.id}
+                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-teal-200 text-[11px]"
+                    >
+                      <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9.5px] font-extrabold uppercase">
+                        {q.contentType || 'item'}
+                      </span>
+                      <span className="font-bold text-slate-900">{q.title}</span>
+                      <span className="text-slate-500">
+                        ({q.scheduleType === 'monthly' ? `M${q.monthNumber}` : q.scheduleType === 'weekly' ? `M${q.monthNumber} W${q.weekNumber}` : `M${q.monthNumber} D${q.dayNumber}`})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQueuedBundle((prev) => prev.filter((x) => x.id !== q.id))}
+                        className="text-rose-600 font-bold hover:text-rose-800"
+                        title="Remove from queue"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] text-slate-500">
+                Saves this {activeContentType.toUpperCase()} item into{' '}
+                <strong className="text-slate-700">{courseActForm.moduleName}</strong> (
+                {courseActForm.scheduleType === 'monthly'
+                  ? `Month ${courseActForm.monthNumber || selectedMonth} Monthly Programme`
+                  : courseActForm.scheduleType === 'weekly'
+                  ? `Month ${courseActForm.monthNumber || selectedMonth} • Week ${courseActForm.weekNumber || selectedWeek} Weekly Programme`
+                  : `Month ${courseActForm.monthNumber || selectedMonth} • Day ${courseActForm.dayNumber || selectedDay} Daily Programme`}
+                ).
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {editingActivityId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingActivityId(null);
+                      resetCourseActFormInputs();
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold"
+                  >
+                    Cancel
+                  </button>
+                )}
+                {!editingActivityId && (
+                  <button
+                    type="button"
+                    disabled={!courseActForm.title.trim()}
+                    onClick={handleQueueCurrentItem}
+                    className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-xs font-bold rounded-lg px-4 py-2.5 shadow-sm whitespace-nowrap disabled:opacity-40"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Add Another Item (Queue)</span>
+                  </button>
+                )}
                 <button
-                  onClick={() => setEditingAct(null)}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                  type="button"
+                  onClick={handleAddCourseModuleActivity}
+                  className="inline-flex items-center justify-center gap-1.5 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-lg px-5 py-2.5 shadow-sm whitespace-nowrap"
                 >
-                  Cancel
+                  <Plus className="w-4 h-4" />
+                  <span>
+                    {editingActivityId
+                      ? 'Save Changes'
+                      : queuedBundle.length > 0
+                      ? `Save & Publish All (${queuedBundle.length + (courseActForm.title.trim() ? 1 : 0)} Items)`
+                      : courseActForm.status === 'draft'
+                      ? 'Save as Draft'
+                      : courseActForm.scheduleType === 'monthly'
+                      ? `Save & Publish Monthly (Month ${courseActForm.monthNumber || selectedMonth})`
+                      : courseActForm.scheduleType === 'weekly'
+                      ? `Save & Publish Weekly (Week ${courseActForm.weekNumber || selectedWeek})`
+                      : `Save & Publish Daily (Day ${courseActForm.dayNumber || selectedDay})`}
+                  </span>
                 </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input
-                  value={editingAct.title || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, title: e.target.value }))}
-                  placeholder="Title"
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.type || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, type: e.target.value }))}
-                  placeholder="Type (e.g. Daily • Yoga)"
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.duration || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, duration: e.target.value }))}
-                  placeholder="Duration (15m)"
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.description || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, description: e.target.value }))}
-                  placeholder="Intro guidance text"
-                  className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                  <div className="md:col-span-3 flex gap-2 items-center">
-                    <input
-                      value={editingAct.bannerUrl || ''}
-                      onChange={(e) => setEditingAct((p: any) => ({ ...p, bannerUrl: e.target.value }))}
-                      placeholder="Activity Card Banner Image URL (Home Dashboard)"
-                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                    />
-                    <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{uploadingMediaId === `${editingAct.id}_banner` ? '...' : 'Upload Banner'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingMediaId(`${editingAct.id}_banner`);
-                          try {
-                            const res = await api.uploadMedia(file);
-                            if (res?.url) setEditingAct((p: any) => ({ ...p, bannerUrl: res.url }));
-                          } finally {
-                            setUploadingMediaId(null);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                <div className="flex gap-2 items-center">
-                  <input
-                    value={editingAct.mediaUrl || ''}
-                    onChange={(e) => setEditingAct((p: any) => ({ ...p, mediaUrl: e.target.value }))}
-                    placeholder="Photo / Video URL"
-                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                  />
-                  <label className="cursor-pointer px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingMediaId === `${editingAct.id}_multi` ? '...' : 'Add +'}</span>
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/*,video/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const files = Array.from(e.target.files || []);
-                        if (files.length === 0) return;
-                        setUploadingMediaId(`${editingAct.id}_multi`);
-                        try {
-                          const uploaded: string[] = [];
-                          for (const file of files) {
-                            const res = await api.uploadMedia(file);
-                            if (res?.url) uploaded.push(res.url);
-                          }
-                          if (uploaded.length > 0) {
-                            setEditingAct((p: any) => ({
-                              ...p,
-                              mediaUrl: p.mediaUrl || uploaded[0],
-                              mediaUrls: [...(p.mediaUrls || []), ...uploaded],
-                            }));
-                          }
-                        } finally {
-                          setUploadingMediaId(null);
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                {Array.isArray(editingAct.mediaUrls) && editingAct.mediaUrls.length > 0 && (
-                  <div className="md:col-span-3 flex flex-wrap gap-2">
-                    {editingAct.mediaUrls.map((u: string, idx: number) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-semibold text-amber-900"
-                      >
-                        {/\.(mp4|mov|webm|m3u8)/i.test(u) ? `🎬 Video ${idx + 1}` : `🖼️ Photo ${idx + 1}`}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingAct((p: any) => ({
-                              ...p,
-                              mediaUrls: (p.mediaUrls || []).filter((_: string, i: number) => i !== idx),
-                            }))
-                          }
-                          className="text-rose-600 font-bold"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="md:col-span-3 flex gap-2 items-center">
-                  <input
-                    value={editingAct.audioUrl || ''}
-                    onChange={(e) => setEditingAct((p: any) => ({ ...p, audioUrl: e.target.value }))}
-                    placeholder="Optional Story / Activity Audio URL (.mp3/.m4a)"
-                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                  />
-                  <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingMediaId === `${editingAct.id}_audio` ? 'Uploading...' : 'Upload Audio'}</span>
-                    <input
-                      type="file"
-                      accept="audio/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        setUploadingMediaId(`${editingAct.id}_audio`);
-                        try {
-                          const res = await api.uploadMedia(file);
-                          if (res?.url) {
-                            setEditingAct((p: any) => ({ ...p, audioUrl: res.url }));
-                          }
-                        } finally {
-                          setUploadingMediaId(null);
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                <textarea
-                  rows={4}
-                  value={editingAct.stepsText || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, stepsText: e.target.value }))}
-                  placeholder="Step-by-step yoga instructions (one per line)..."
-                  className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.quizQuestion || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizQuestion: e.target.value }))}
-                  placeholder="Brainopedia / Story Quiz Question (optional)"
-                  className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.quizOptionA || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizOptionA: e.target.value }))}
-                  placeholder="Quiz Option A"
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <input
-                  value={editingAct.quizOptionB || ''}
-                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizOptionB: e.target.value }))}
-                  placeholder="Quiz Option B"
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
-                />
-                <select
-                  value={editingAct.quizCorrectIndex ?? 0}
-                  onChange={(e) =>
-                    setEditingAct((p: any) => ({ ...p, quizCorrectIndex: Number(e.target.value) }))
-                  }
-                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white font-semibold"
-                >
-                  <option value={0}>Correct Answer: A</option>
-                  <option value={1}>Correct Answer: B</option>
-                </select>
-              </div>
-              <button
-                onClick={handleSaveEditedActivity}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
-              >
-                Save Posture &amp; Instructions
-              </button>
             </div>
+          </div>
           )}
 
-        </div>
+          <div className="space-y-3">
+            {(() => {
+              const visibleActivities = courseActivities.filter((a) => {
+                const matchFreq =
+                  activityFilter === 'all' ? true : (a.scheduleType || 'daily') === activityFilter;
+                const matchCat =
+                  selectedCategoryFilter === 'all'
+                    ? true
+                    : String(a.moduleName || '').toLowerCase() === selectedCategoryFilter.toLowerCase();
+                const matchDay = onlySelectedDayList
+                  ? (!a.monthNumber || Number(a.monthNumber) === selectedMonth) &&
+                    (!a.dayNumber || Number(a.dayNumber) === selectedDay)
+                  : true;
+                return matchFreq && matchCat && matchDay;
+              });
 
-        {/* Month Selector Tabs */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-            Select Gestational Month:
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {VEDIC_MONTH_MILESTONES.map((m) => (
-              <button
-                key={m.month}
-                onClick={() => setSelectedMonth(m.month)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                  selectedMonth === m.month
-                    ? 'bg-saffron-600 text-white shadow-md shadow-saffron-900/20'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Month {m.month} • {m.sanskritName.split(' ')[0]}
-              </button>
-            ))}
+              return (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-600">
+                      Showing {visibleActivities.length} activities for{' '}
+                      <strong className="text-teal-700">
+                        {COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse}
+                      </strong>
+                      {selectedCategoryFilter !== 'all' && (
+                        <span className="ml-1 text-purple-700">• {selectedCategoryFilter}</span>
+                      )}
+                      {onlySelectedDayList && (
+                        <span className="ml-1 text-amber-700">
+                          • Month {selectedMonth} Day {selectedDay}
+                        </span>
+                      )}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOnlySelectedDayList((v) => !v)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+                          onlySelectedDayList
+                            ? 'bg-amber-100 text-amber-900 border-amber-300'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900'
+                        }`}
+                      >
+                        {onlySelectedDayList ? `✓ Month ${selectedMonth} Day ${selectedDay} Only` : `Filter: Day ${selectedDay} Only`}
+                      </button>
+                      <div className="inline-flex bg-slate-100 p-1 rounded-xl">
+                        {(['all', 'daily', 'weekly', 'monthly'] as const).map((tab) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            onClick={() => setActivityFilter(tab)}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold capitalize ${
+                              activityFilter === tab
+                                ? 'bg-white text-teal-800 shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {tab === 'all' ? 'All' : tab}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {visibleActivities.length === 0 ? (
+                    <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                      No {activityFilter === 'all' ? '' : activityFilter} activities added for this selection yet. Select any category row above and click Add &amp; Publish to upload daily data.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {visibleActivities.map((act) => (
+                        <div
+                          key={act.id}
+                          className="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs font-bold text-slate-900 truncate">
+                                {act.icon || '✨'} {act.title}
+                              </p>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                                  act.scheduleType === 'monthly'
+                                    ? 'bg-purple-100 text-purple-800'
+                                    : act.scheduleType === 'weekly'
+                                    ? 'bg-indigo-100 text-indigo-800'
+                                    : 'bg-teal-100 text-teal-800'
+                                }`}
+                              >
+                                {act.scheduleType === 'monthly'
+                                  ? `Monthly${act.monthNumber ? ` M${act.monthNumber}` : ''}`
+                                  : act.scheduleType === 'weekly'
+                                  ? `Weekly${act.weekNumber ? ` W${act.weekNumber}` : ''}`
+                                  : 'Daily'}
+                              </span>
+                            </div>
+                            {act.moduleName && (
+                              <p className="text-[11px] font-semibold text-teal-700 truncate">{act.moduleName}</p>
+                            )}
+                            <p className="text-[11px] text-slate-500">
+                              {act.monthNumber ? `M${act.monthNumber} • ` : ''}
+                              {act.scheduleType === 'weekly' && act.weekNumber ? `Week ${act.weekNumber} • ` : ''}
+                              {(!act.scheduleType || act.scheduleType === 'daily') && act.dayNumber ? `Day ${act.dayNumber} • ` : ''}
+                              {act.time || '09:00 AM'} • {act.duration || '15m'}
+                            </p>
+                            {Array.isArray(act.mediaItems) && act.mediaItems.length > 0 && (
+                              <div className="pt-1 space-y-1">
+                                {act.mediaItems.map((mi: any, idx: number) => (
+                                  <div
+                                    key={mi.id || idx}
+                                    className="px-2 py-1 rounded bg-white border border-slate-200 text-[10px] text-slate-700"
+                                  >
+                                    <span className="font-bold text-teal-700">
+                                      [{(mi.mediaType || 'media').toUpperCase()}]
+                                    </span>{' '}
+                                    <span className="font-semibold">{mi.title}</span>
+                                    {mi.description ? ` — ${mi.description}` : ''}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {act.scheduleType !== 'monthly' && (
+                              <div className="pt-1.5 flex flex-wrap gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCloneActivityToScope(act, 'week')}
+                                  className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-teal-400 text-[10px] font-bold text-slate-700 hover:text-teal-800"
+                                  title="Duplicate this activity to all 7 days of its week"
+                                >
+                                  + Apply Week
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCloneActivityToScope(act, 'month')}
+                                  className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-teal-400 text-[10px] font-bold text-slate-700 hover:text-teal-800"
+                                  title="Duplicate this activity to all 30 days of its month"
+                                >
+                                  + Apply Month
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleEditCourseModuleActivity(act)}
+                              className="text-slate-500 hover:text-teal-700 p-1"
+                              title="Edit activity"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCourseModuleActivity(act.id)}
+                              className="text-rose-500 hover:text-rose-700 p-1"
+                              title="Delete activity"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
-          {/* Active Month Banner */}
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start justify-between">
-            <div>
-              <span className="text-[11px] font-bold uppercase text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded">
-                Trimester {activeMilestone.trimester} • {activeMilestone.weeksRange}
-              </span>
-              <h4 className="text-base font-bold text-slate-900 mt-1">{activeMilestone.sanskritName}</h4>
-              <p className="text-xs text-amber-900 font-medium">{activeMilestone.hindiTitle}</p>
-              <p className="text-xs text-slate-600 mt-1.5">{activeMilestone.fetalDevelopment}</p>
-            </div>
-            <div className="text-right max-w-xs text-xs text-slate-500">
-              <span className="font-semibold text-slate-700 block">Primary Focus:</span>
-              <span>{activeMilestone.primaryPractice}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 30-Day Quick Selector Grid */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h4 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
-              <CalendarDays className="w-4 h-4 text-saffron-600" />
-              <span>Days of Month {selectedMonth} (1 to 30)</span>
-            </h4>
-            <span className="text-xs text-slate-400">Click any day to edit its daily activities</span>
-          </div>
-
-          <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-15 gap-2">
-            {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
-              <button
-                key={d}
-                onClick={() => handleDaySelect(d)}
-                className={`py-2 text-xs font-bold rounded-lg border transition ${
-                  selectedDay === d
-                    ? 'bg-purple-900 text-white border-purple-900 shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                Day {d}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Save Confirmation Toast */}
@@ -1122,7 +2935,322 @@ export default function DailyActivitiesPage() {
           </div>
         )}
 
-        {/* Day's 5 Core Pillars Form */}
+        {/* Focused Selected Category View OR Full 6-Pillar Day Schedule */}
+        {selectedCategoryFilter !== 'all' ? (
+          <div className="bg-white rounded-2xl border border-teal-200 p-6 shadow-sm space-y-4">
+            {(() => {
+              const catMeta = (COURSE_CATEGORIES_MAP[selectedCourse] || []).find(
+                (r) => r.category === selectedCategoryFilter
+              );
+              const currentWeek = Math.floor((selectedDay - 1) / 7) + 1;
+              const catActivitiesForDay = courseActivities.filter(
+                (a) =>
+                  String(a.moduleName || '').toLowerCase() === selectedCategoryFilter.toLowerCase() &&
+                  (!a.monthNumber || Number(a.monthNumber) === selectedMonth) &&
+                  (((!a.scheduleType || a.scheduleType === 'daily') && (!a.dayNumber || Number(a.dayNumber) === selectedDay)) ||
+                    (a.scheduleType === 'weekly' && Number(a.weekNumber) === currentWeek) ||
+                    a.scheduleType === 'monthly')
+              );
+              const catLower = selectedCategoryFilter.toLowerCase();
+              const needsZoom = String(catMeta?.activities || '')
+                .toLowerCase()
+                .match(/monthly|one-to-one|live|consultation|session/);
+              const catZooms = allZoomClasses.filter(
+                (cls: any) =>
+                  (!cls.programId || cls.programId === 'all' || cls.programId === selectedCourse) &&
+                  (String(cls.category || '').toLowerCase().includes(catLower) ||
+                    String(cls.title || '').toLowerCase().includes(catLower))
+              );
+
+              return (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                        {COURSE_LIST.find((c) => c.id === selectedCourse)?.label || selectedCourse} • Month{' '}
+                        {selectedMonth} • Day {selectedDay}
+                      </div>
+                      <h4 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                        {selectedCategoryFilter}
+                      </h4>
+                      {catMeta?.activities && (
+                        <p className="text-xs text-slate-500 mt-0.5">{catMeta.activities}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryFilter('all')}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      Show All Pillars for Day {selectedDay}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-slate-900">
+                          Uploaded Items for {selectedCategoryFilter} (Day {selectedDay})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBuilderTab('media');
+                            setCourseActForm((p) => ({
+                              ...p,
+                              moduleName: selectedCategoryFilter,
+                              dayNumber: String(selectedDay),
+                            }));
+                            document.getElementById('activity-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                          className="text-[11px] font-bold text-teal-700 hover:underline"
+                        >
+                          + Upload Day {selectedDay} Media
+                        </button>
+                      </div>
+                      {catActivitiesForDay.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          No daily video/photo/instructions uploaded yet for {selectedCategoryFilter} on Day{' '}
+                          {selectedDay}. Click <strong>+ Upload Day {selectedDay} Media</strong> above.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {catActivitiesForDay.map((act) => (
+                            <div
+                              key={act.id}
+                              className="p-3 rounded-xl bg-white border border-slate-200 flex items-start justify-between gap-2"
+                            >
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-bold text-slate-900">
+                                    {act.icon || '✨'} {act.title}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                                      act.scheduleType === 'monthly'
+                                        ? 'bg-purple-100 text-purple-800'
+                                        : act.scheduleType === 'weekly'
+                                        ? 'bg-indigo-100 text-indigo-800'
+                                        : 'bg-teal-100 text-teal-800'
+                                    }`}
+                                  >
+                                    {act.scheduleType === 'monthly'
+                                      ? `Monthly (Month ${act.monthNumber || selectedMonth})`
+                                      : act.scheduleType === 'weekly'
+                                      ? `Weekly (Week ${act.weekNumber || currentWeek})`
+                                      : `Daily (Day ${act.dayNumber || selectedDay})`}
+                                  </span>
+                                  {act.contentType && (
+                                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9.5px] font-extrabold uppercase">
+                                      {act.contentType}
+                                    </span>
+                                  )}
+                                  {act.status === 'draft' && (
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold">
+                                      DRAFT
+                                    </span>
+                                  )}
+                                </div>
+                                {act.description && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5">{act.description}</div>
+                                )}
+                                {Array.isArray(act.tags) && act.tags.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {act.tags.map((t: string) => (
+                                      <span
+                                        key={t}
+                                        className="px-1.5 py-0.5 rounded bg-teal-50 border border-teal-200 text-[9.5px] font-bold text-teal-800"
+                                      >
+                                        #{t}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                <ModulePreviewCard act={act} />
+                                {Array.isArray(act.mediaItems) && act.mediaItems.length > 0 ? (
+                                  <div className="mt-3 grid grid-cols-1 gap-3">
+                                    {act.mediaItems.map((mi: any, idx: number) => {
+                                      const url = String(mi.url || '');
+                                      const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/);
+                                      return (
+                                        <div
+                                          key={mi.id || idx}
+                                          className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden shadow-sm"
+                                        >
+                                          <div className="px-3 py-2 bg-white border-b border-slate-100 flex items-center justify-between text-[11px]">
+                                            <span className="font-extrabold text-slate-900">
+                                              {selectedCategoryFilter} • Day {selectedDay}
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold">
+                                              {(mi.mediaType || 'media').toUpperCase()}
+                                            </span>
+                                          </div>
+                                          {mi.mediaType === 'image' && url ? (
+                                            <img
+                                              src={url}
+                                              alt={mi.title || 'Activity Photo'}
+                                              className="w-full h-52 object-cover bg-slate-200"
+                                            />
+                                          ) : mi.mediaType === 'audio' && url ? (
+                                            <div className="p-3 bg-indigo-50">
+                                              <audio controls className="w-full" src={url} />
+                                            </div>
+                                          ) : ytMatch ? (
+                                            <iframe
+                                              className="w-full aspect-video bg-black"
+                                              src={`https://www.youtube.com/embed/${ytMatch[1]}`}
+                                              title={mi.title || 'YouTube Video'}
+                                              allowFullScreen
+                                            />
+                                          ) : url ? (
+                                            <video controls className="w-full max-h-60 bg-black" src={url} />
+                                          ) : null}
+                                          <div className="p-3 bg-white space-y-0.5">
+                                            <div className="text-xs font-extrabold text-slate-900">{mi.title}</div>
+                                            {mi.description && (
+                                              <p className="text-[11px] text-slate-600">{mi.description}</p>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : act.mediaUrl ? (
+                                  <a
+                                    href={act.mediaUrl}
+                                    target="_blank"
+                                    className="text-[10.5px] font-semibold text-teal-700 underline mt-1 inline-block"
+                                  >
+                                    View Uploaded Media →
+                                  </a>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditCourseModuleActivity(act)}
+                                  className="text-slate-500 hover:text-teal-700 p-1"
+                                  title="Edit activity"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCourseModuleActivity(act.id)}
+                                  className="text-rose-500 hover:text-rose-700 p-1"
+                                  title="Delete activity"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {needsZoom && (
+                      <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-indigo-950">
+                            Monthly 1-on-1 / Live Zoom Sessions ({catZooms.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBuilderTab('zoom');
+                              setZoomForm((z) => ({
+                                ...z,
+                                category: selectedCategoryFilter,
+                                title: `${selectedCategoryFilter} Monthly 1-on-1 Session`,
+                              }));
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="text-[11px] font-bold text-indigo-700 hover:underline"
+                          >
+                            + Schedule Zoom
+                          </button>
+                        </div>
+                        {catZooms.length === 0 ? (
+                          <p className="text-xs text-indigo-900/70">
+                            No Zoom meeting scheduled yet for {selectedCategoryFilter}. Click{' '}
+                            <strong>+ Schedule Zoom</strong> to publish a meeting link.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {catZooms.map((cls: any) => {
+                              const joinLink = cls.meetingUrl || cls.zoomLink || cls.joinUrl || '';
+                              return (
+                              <div
+                                key={cls.id}
+                                className="p-3 rounded-xl bg-white border border-indigo-200 space-y-1.5"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-900">{cls.title}</div>
+                                    <div className="text-[11px] text-slate-500">
+                                      {cls.mentorName} • {cls.startTime ? String(cls.startTime).slice(0, 16).replace('T', ' ') : ''}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {joinLink && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyZoomLink(cls)}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold"
+                                        title="Copy Zoom meeting link"
+                                      >
+                                        {copiedZoomId === cls.id ? (
+                                          <>
+                                            <Check className="w-3 h-3" /> Copied
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy className="w-3 h-3" /> Copy Link
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditZoomClass(cls)}
+                                      className="p-1 text-slate-500 hover:text-indigo-700"
+                                      title="Edit Zoom session"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteZoomClass(cls.id)}
+                                      className="p-1 text-rose-500 hover:text-rose-700"
+                                      title="Delete Zoom session"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                                {joinLink && (
+                                  <a
+                                    href={joinLink}
+                                    target="_blank"
+                                    className="text-[10.5px] font-bold text-indigo-700 underline inline-block break-all"
+                                  >
+                                    {joinLink}
+                                  </a>
+                                )}
+                              </div>
+                            );})}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        ) : (
+        /* Day's 5 Core Pillars Form */
         <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Pillar 1: Morning Mantra & Shloka */}
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -1131,8 +3259,8 @@ export default function DailyActivitiesPage() {
                 <Music className="w-5 h-5" />
               </div>
               <div>
-                <h5 className="font-bold text-slate-900 text-sm">1. Morning Mantra & Shloka</h5>
-                <p className="text-xs text-slate-400">Dawn spiritual vibration</p>
+                <h5 className="font-bold text-slate-900 text-sm">{pillarLabels.p1}</h5>
+                <p className="text-xs text-slate-400">{pillarLabels.p1Sub}</p>
               </div>
             </div>
 
@@ -1174,8 +3302,8 @@ export default function DailyActivitiesPage() {
                 <Heart className="w-5 h-5" />
               </div>
               <div>
-                <h5 className="font-bold text-slate-900 text-sm">2. Garbh Samvad (Womb Talk)</h5>
-                <p className="text-xs text-slate-400">Mother & Father bonding script</p>
+                <h5 className="font-bold text-slate-900 text-sm">{pillarLabels.p2}</h5>
+                <p className="text-xs text-slate-400">{pillarLabels.p2Sub}</p>
               </div>
             </div>
 
@@ -1207,8 +3335,8 @@ export default function DailyActivitiesPage() {
                 <Gamepad2 className="w-5 h-5" />
               </div>
               <div>
-                <h5 className="font-bold text-slate-900 text-sm">3. Brain Stimulation Game</h5>
-                <p className="text-xs text-slate-400">Cognitive development challenge</p>
+                <h5 className="font-bold text-slate-900 text-sm">{pillarLabels.p3}</h5>
+                <p className="text-xs text-slate-400">{pillarLabels.p3Sub}</p>
               </div>
             </div>
 
@@ -1244,8 +3372,8 @@ export default function DailyActivitiesPage() {
                 <Layers className="w-5 h-5" />
               </div>
               <div>
-                <h5 className="font-bold text-slate-900 text-sm">4. Prenatal Yoga & Breathing</h5>
-                <p className="text-xs text-slate-400">Safe trimester movement</p>
+                <h5 className="font-bold text-slate-900 text-sm">{pillarLabels.p4}</h5>
+                <p className="text-xs text-slate-400">{pillarLabels.p4Sub}</p>
               </div>
             </div>
 
@@ -1416,6 +3544,7 @@ export default function DailyActivitiesPage() {
             )}
           </div>
         </form>
+        )}
       </div>
     </div>
   );

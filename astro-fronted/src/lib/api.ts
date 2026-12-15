@@ -251,8 +251,9 @@ class ApiClient {
   // ==========================
   // 4. Daily Activities & Care Notes
   // ==========================
-  async getDailySchedule(month: number, day: number) {
-    return this.request<{ success: boolean; data: any }>(`/admin/activities/daily?month=${month}&day=${day}`);
+  async getDailySchedule(month: number, day: number, programId?: string) {
+    const q = programId ? `&programId=${encodeURIComponent(programId)}` : '';
+    return this.request<{ success: boolean; data: any }>(`/admin/activities/daily?month=${month}&day=${day}${q}`);
   }
 
   async saveDailySchedule(data: any) {

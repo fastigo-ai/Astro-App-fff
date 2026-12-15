@@ -978,40 +978,123 @@ export const activityService = {
     );
   },
 
-  getDailySchedule(month: number, day: number): IDailyActivityRecord {
+  getDailySchedule(month: number, day: number, programId?: string): IDailyActivityRecord {
     const m = Number(month) || 4;
     const d = Number(day) || 1;
+    const prog = programId || 'garbh_sanskar';
     const all = DailyActivitiesCollection.read();
-    const found = all.find((item) => Number(item.month) === m && Number(item.day) === d);
+    const found =
+      all.find((item: any) => Number(item.month) === m && Number(item.day) === d && item.programId === prog) ||
+      (prog === 'garbh_sanskar'
+        ? all.find((item: any) => Number(item.month) === m && Number(item.day) === d && !item.programId)
+        : undefined);
 
     if (found) return found;
 
+    const COURSE_DEFAULTS: Record<string, Partial<IDailyActivityRecord>> = {
+      beej_sanskar: {
+        mantraTitle: `Day ${d} Sandhya Prarthana & Stotra Recitation`,
+        mantraText: 'ॐ नमः शिवाय॥',
+        samvadTopic: `Day ${d} Couple Bonding & Sankalpa Exercise`,
+        gameType: 'Brainopedia & Remedies',
+        gameTitle: `Day ${d} Brainopedia & Astrology Affirmation`,
+        yogaPose: 'Fertility Yoga, Pranayama & Kumbhaka Therapy',
+        dietTip: 'Shatavari Kesar Milk, soaked almonds & Satvik fertility diet.',
+        bedtimeRaaga: '432Hz Raga Yaman & Yoga Nidra',
+      },
+      garbhdhaan_sanskar: {
+        mantraTitle: `Day ${d} Garbhadhan Vedic Mantra & Evening Prayer`,
+        mantraText: 'ॐ हिरण्यगर्भाय नमः॥',
+        samvadTopic: `Day ${d} Live Sankalp & Auspicious Muhurat Focus`,
+        gameType: 'Astro & Satsang',
+        gameTitle: `Day ${d} Satsang & Sahayata Sakhi Check-in`,
+        yogaPose: 'Conception Yoga & Garbhadhan Meditation',
+        dietTip: 'Fertility-enhancing Satvik meals & hydration.',
+        bedtimeRaaga: 'Special Garbhadhan Soothing Music',
+      },
+      post_natal: {
+        mantraTitle: `Day ${d} Ishta Mantra & Evening Prayer`,
+        mantraText: 'ॐ शान्तिः शान्तिः शान्तिः॥',
+        samvadTopic: `Day ${d} Infant Massage, Loi & Baby Care`,
+        gameType: 'Mother Self-Care',
+        gameTitle: `Day ${d} Relaxing Zone: Hobby, Reading & Rest`,
+        yogaPose: 'Gentle Postpartum Recovery & Pranayama',
+        dietTip: 'Lactation-boosting ajwain, gond laddu & warm ghee khichdi.',
+        bedtimeRaaga: 'Soothing Baby Lullaby & Yoga Nidra',
+      },
+      prodigy: {
+        mantraTitle: `Day ${d} Language & Phonetics Sounds`,
+        mantraText: 'Rhythmic vowel & Sanskrit sound play',
+        samvadTopic: `Day ${d} Emotional & Social Bonding Activity`,
+        gameType: 'Cognitive & Sensory',
+        gameTitle: `Day ${d} Sensory & Cognitive Stimulation Video`,
+        yogaPose: 'Age-Slab Motor Development Movement',
+        dietTip: 'Brain-boosting DHA & iron-rich toddler/infant nutrition.',
+        bedtimeRaaga: 'Calm Bedtime Melody for 0–6 Yrs',
+      },
+      parenting: {
+        mantraTitle: `Day ${d} Santan Values & Moral Task`,
+        mantraText: 'Gratitude, truthfulness & kindness reflection',
+        samvadTopic: `Day ${d} Active Listening & Positive Parenting`,
+        gameType: 'Learning Through Play',
+        gameTitle: `Day ${d} Screen-Free Cognitive & Creative Play`,
+        yogaPose: 'Parent-Child Calm Breathing & Stretching',
+        dietTip: 'Balanced child nutrition, hydration & sleep hygiene.',
+        bedtimeRaaga: 'Santan Values Bedtime Story & Calm Audio',
+      },
+      bal_sanskar: {
+        mantraTitle: `Day ${d} Morning Shloka & Gayatri Chanting`,
+        mantraText: 'ॐ भूर्भुवः स्वः॥',
+        samvadTopic: `Day ${d} Vedic Knowledge & Sanskar Story`,
+        gameType: 'IQ Activities',
+        gameTitle: `Day ${d} Visual Memory & Pattern Puzzle`,
+        yogaPose: 'Kids Suryanamaskar & Concentration Pranayama',
+        dietTip: 'Fresh fruits, soaked walnuts & warm milk.',
+        bedtimeRaaga: 'Flute & Tanpura Sleep Audio',
+      },
+      astrology: {
+        mantraTitle: `Day ${d} Planetary Remedy & Mantra`,
+        mantraText: 'Personalized Nakshatra & Ishta Mantra',
+        samvadTopic: `Day ${d} Couple Birth Chart & Muhurat Guidance`,
+        gameType: 'Jyotish Remedy',
+        gameTitle: `Day ${d} Gemstone & Sankalpa Affirmation`,
+        yogaPose: 'Nadi Shodhana & Mindful Meditation',
+        dietTip: 'Tridosha-balancing Satvik meal.',
+        bedtimeRaaga: '432Hz Peaceful Evening Raga',
+      },
+    };
+
+    const preset = COURSE_DEFAULTS[prog] || {};
+
     return {
-      id: `act_m${m}_d${d}`,
+      id: `act_${prog}_m${m}_d${d}`,
+      programId: prog,
       month: m,
       day: d,
-      mantraTitle: `Day ${d} Vedic Shloka & Chanting`,
-      mantraText: 'ॐ नमो भगवते वासुदेवाय॥',
+      mantraTitle: preset.mantraTitle || `Day ${d} Vedic Shloka & Chanting`,
+      mantraText: preset.mantraText || 'ॐ नमो भगवते वासुदेवाय॥',
       mantraAudioUrl: 'https://cdn.pixabay.com/download/audio/2022/05/16/audio_c89013e896.mp3',
-      samvadTopic: `Day ${d} Womb Talk: Gratitude & Love`,
+      samvadTopic: preset.samvadTopic || `Day ${d} Womb Talk: Gratitude & Love`,
       samvadAudioUrl: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_2492161f52.mp3',
-      gameType: 'Brain Game',
-      gameTitle: `Day ${d} Cognitive Stimulation Challenge`,
-      yogaPose: 'Tadasana & Gentle Breathwork',
+      gameType: preset.gameType || 'Brain Game',
+      gameTitle: preset.gameTitle || `Day ${d} Cognitive Stimulation Challenge`,
+      yogaPose: preset.yogaPose || 'Tadasana & Gentle Breathwork',
       yogaVideoUrl: 'https://www.youtube.com/watch?v=sample1',
-      dietTip: 'High-fiber seasonal fruits & iron-rich spinach soup.',
-      bedtimeRaaga: 'Raag Bageshri Classical Lullaby',
+      dietTip: preset.dietTip || 'High-fiber seasonal fruits & iron-rich spinach soup.',
+      bedtimeRaaga: preset.bedtimeRaaga || 'Raag Bageshri Classical Lullaby',
       updatedAt: new Date().toISOString(),
     };
   },
 
-  async saveDailySchedule(body: Partial<IDailyActivityRecord> & { month: number; day: number }) {
+  async saveDailySchedule(body: Partial<IDailyActivityRecord> & { month: number; day: number; programId?: string }) {
     const m = Number(body.month);
     const d = Number(body.day);
-    const id = `act_m${m}_d${d}`;
+    const prog = body.programId || 'garbh_sanskar';
+    const id = `act_${prog}_m${m}_d${d}`;
 
-    const record: IDailyActivityRecord = {
+    const record: any = {
       id,
+      programId: prog,
       month: m,
       day: d,
       mantraTitle: body.mantraTitle || `Day ${d} Shloka`,
@@ -1029,7 +1112,7 @@ export const activityService = {
       updatedAt: new Date().toISOString(),
     };
 
-    return DailyActivitiesCollection.upsert({ month: m, day: d }, record);
+    return DailyActivitiesCollection.upsert({ id } as any, record);
   },
 
   getCareNotes(month: number, day: number, programId = 'garbh_sanskar'): IDailyCareNoteRecord {
