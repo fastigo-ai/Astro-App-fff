@@ -1476,7 +1476,7 @@ export default function DailyActivitiesPage() {
               (a) =>
                 catMatches(a) &&
                 (!a.scheduleType || a.scheduleType === 'daily') &&
-                Number(a.dayNumber) === d &&
+                Number(a.dayNumber || 1) === d &&
                 (a.monthNumber ? Number(a.monthNumber) === selectedMonth : selectedMonth === 1)
             );
             return { day: d, isDone: dayActs.length > 0, count: dayActs.length };
@@ -1893,7 +1893,10 @@ export default function DailyActivitiesPage() {
                           (a.monthNumber ? Number(a.monthNumber) === m.month : m.month === 1)
                       );
                       const doneDaysSet = new Set(
-                        monthActs.map((a) => Number(a.dayNumber)).filter((n) => n >= 1 && n <= 30)
+                        monthActs
+                          .filter((a) => !a.scheduleType || a.scheduleType === 'daily')
+                          .map((a) => Number(a.dayNumber || 1))
+                          .filter((n) => n >= 1 && n <= 30)
                       );
                       const hasMonthlyDone = monthActs.some((a) => a.scheduleType === 'monthly');
                       const isSelected = selectedMonth === m.month;
@@ -2854,9 +2857,12 @@ export default function DailyActivitiesPage() {
                               <p className="text-[11px] font-semibold text-teal-700 truncate">{act.moduleName}</p>
                             )}
                             <p className="text-[11px] text-slate-500">
-                              {act.monthNumber ? `M${act.monthNumber} • ` : ''}
-                              {act.scheduleType === 'weekly' && act.weekNumber ? `Week ${act.weekNumber} • ` : ''}
-                              {(!act.scheduleType || act.scheduleType === 'daily') && act.dayNumber ? `Day ${act.dayNumber} • ` : ''}
+                              Month {act.monthNumber || 1} •{' '}
+                              {act.scheduleType === 'monthly'
+                                ? 'Whole Month • '
+                                : act.scheduleType === 'weekly'
+                                ? `Week ${act.weekNumber || 1} • `
+                                : `Day ${act.dayNumber || 1} • `}
                               {act.time || '09:00 AM'} • {act.duration || '15m'}
                             </p>
                             {Array.isArray(act.mediaItems) && act.mediaItems.length > 0 && (
