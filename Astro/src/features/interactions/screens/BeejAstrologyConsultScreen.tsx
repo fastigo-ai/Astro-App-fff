@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { Video, Phone, Send } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Video, Phone, Send, Sparkles } from 'lucide-react-native';
 import { api } from '~/shared/api';
 import { BeejConsultationShell } from '../components/BeejConsultationShell';
 
@@ -20,6 +21,7 @@ const FALLBACK_PLAN = {
 const SLOTS = ['Morning (10–1)', 'Afternoon (2–5)', 'Evening (6–9)'];
 
 export const BeejAstrologyConsultScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
   const [p1Name, setP1Name] = useState('');
   const [p1Dob, setP1Dob] = useState('');
   const [p1Pob, setP1Pob] = useState('');
@@ -86,6 +88,15 @@ export const BeejAstrologyConsultScreen: React.FC = () => {
 
         return (
           <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.portalBtn}
+              onPress={() => navigation.navigate('Astrology')}
+              activeOpacity={0.85}
+            >
+              <Sparkles size={16} color="#7C3AED" />
+              <Text style={styles.portalBtnTxt}>Open Full Kundali &amp; Astrologer Chat Portal →</Text>
+            </TouchableOpacity>
+
             <Text style={styles.cardTitle}>Couple Birth Details (Jyotish)</Text>
             <Text style={styles.cardSub}>
               Enter Name, Date of Birth (DOB), Place of Birth (POB) and Time of Birth (TOB) for both partners.
@@ -295,4 +306,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   submitTxt: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  portalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#F3E8FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    borderRadius: 12,
+    paddingVertical: 11,
+  },
+  portalBtnTxt: { fontSize: 13, fontWeight: '800', color: '#6D28D9' },
 });

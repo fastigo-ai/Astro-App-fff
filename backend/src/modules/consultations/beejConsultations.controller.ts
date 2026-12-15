@@ -151,6 +151,7 @@ export const beejConsultationsController = {
         success: true,
         data: {
           ...order,
+          orderId: (order as any).orderId || (order as any).id,
           amountInPaise,
           plan,
         },

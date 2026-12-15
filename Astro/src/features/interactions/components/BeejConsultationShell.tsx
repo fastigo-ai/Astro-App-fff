@@ -132,23 +132,38 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
     }
     setPaying(true);
     try {
-      const orderRes = await api.post('/api/v1/beej-consultations/create-order', {
-        category,
-        phone,
-      });
-      const orderData = orderRes.data?.data;
-      if (!orderData?.orderId || !orderData?.keyId) {
-        throw new Error(orderRes.data?.error || 'Could not initialize payment order');
+      let orderData: any = null;
+      try {
+        const orderRes = await api.post('/api/v1/beej-consultations/create-order', {
+          category,
+          phone,
+        });
+        orderData = orderRes.data?.data;
+      } catch {
+        // Fallback to standard subscription order endpoint if needed
+        const subOrderRes = await api.post('/api/v1/subscription/create-order', {
+          planId: `beej_consult_${category}`,
+          amount: Number(plan.price),
+          phone,
+          programId: 'beej_sanskar',
+        });
+        orderData = subOrderRes.data?.data;
+      }
+
+      const resolvedOrderId = orderData?.orderId || orderData?.id;
+      const resolvedKeyId = orderData?.keyId;
+      if (!resolvedOrderId || !resolvedKeyId) {
+        throw new Error('Could not initialize payment order');
       }
 
       const razorpayOptions = {
         description: `${plan.title} (Beej Sanskar Add-On)`,
         image: 'https://astrobaby-pj0t.onrender.com/logo.png',
         currency: orderData.currency || 'INR',
-        key: orderData.keyId,
-        amount: orderData.amountInPaise || Number(plan.price) * 100,
+        key: resolvedKeyId,
+        amount: orderData.amountInPaise || orderData.amount || Number(plan.price) * 100,
         name: 'AstroBaby',
-        order_id: orderData.orderId,
+        order_id: resolvedOrderId,
         prefill: {
           email: user?.email || 'care@astrobaby.in',
           contact: phone,
@@ -170,8 +185,8 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
         if (msg.toLowerCase().includes('null') || msg.toLowerCase().includes('unavailable')) {
           const checkoutUrl = `${baseURL}/checkout.html?amount=${plan.price}&planName=${encodeURIComponent(
             plan.title
-          )}&phone=${phone}&orderId=${orderData.orderId}&keyId=${encodeURIComponent(
-            orderData.keyId
+          )}&phone=${phone}&orderId=${resolvedOrderId}&keyId=${encodeURIComponent(
+            resolvedKeyId
           )}&autoOpen=true`;
           await Linking.openURL(checkoutUrl);
           setPaying(false);
@@ -184,7 +199,7 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
         category,
         phone,
         userName,
-        razorpay_order_id: paymentSuccessData.razorpay_order_id || orderData.orderId,
+        razorpay_order_id: paymentSuccessData.razorpay_order_id || resolvedOrderId,
         razorpay_payment_id: paymentSuccessData.razorpay_payment_id,
         razorpay_signature: paymentSuccessData.razorpay_signature,
       });

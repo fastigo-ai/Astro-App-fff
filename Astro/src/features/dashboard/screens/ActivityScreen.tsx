@@ -202,8 +202,8 @@ export const ActivityScreen = () => {
           streak: nextStreak,
         })
       ).catch(() => {});
-    } catch (error) {
-      console.error('Failed to fetch daily journey, using local fallback:', error);
+    } catch {
+      // Offline / local backend unreachable — keep cached & local fallback activities cleanly
     }
   }, [normalizedProgId, selectedDay, userPhone, activeSub?.startDate, todayDateNum, storageKey, courseMeta.color, courseMeta.bgLight]);
 

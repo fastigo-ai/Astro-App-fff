@@ -33,11 +33,19 @@ export const QuickToolsSection = () => {
   const [puzzleSolved, setPuzzleSolved] = useState(false);
 
   useEffect(() => {
-    setActiveProgram(getProgramById(activeProgramId));
+    const localProg = getProgramById(activeProgramId);
+    setActiveProgram(localProg);
     fetchDynamicPrograms()
       .then((catalog) => {
-        if (catalog[activeProgramId]) {
-          setActiveProgram(catalog[activeProgramId]);
+        const remoteProg = catalog[activeProgramId];
+        if (remoteProg) {
+          const remoteTools = Array.isArray(remoteProg.tools) ? remoteProg.tools : [];
+          const remoteIds = new Set(remoteTools.map((t) => t.id));
+          const missingLocalTools = (localProg.tools || []).filter((t) => !remoteIds.has(t.id));
+          setActiveProgram({
+            ...remoteProg,
+            tools: [...remoteTools, ...missingLocalTools],
+          });
         }
       })
       .catch(() => {});
