@@ -674,6 +674,41 @@ class ApiClient {
       };
     }>(`/admin/daily-progress/users${q}`);
   }
+
+  async getAdminToolAnalytics(toolType: string, search?: string) {
+    const q = search ? `?search=${encodeURIComponent(search)}` : '';
+    return this.request<{
+      success: boolean;
+      toolType: string;
+      count: number;
+      summary: Record<string, any>;
+      data: any[];
+    }>(`/admin/tools/${encodeURIComponent(toolType)}/analytics${q}`);
+  }
+
+  async sendToolGuidance(payload: {
+    phone: string;
+    userName?: string;
+    toolType: string;
+    toolTitle: string;
+    issueSummary?: string;
+    message: string;
+  }) {
+    return this.request<{ success: boolean; data: any }>('/admin/tools/send-guidance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listToolGuidance(toolType?: string, phone?: string) {
+    const qs = new URLSearchParams();
+    if (toolType) qs.set('toolType', toolType);
+    if (phone) qs.set('phone', phone);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<{ success: boolean; count: number; data: any[] }>(
+      `/admin/tools/guidance-history${q}`
+    );
+  }
 }
 
 export const api = new ApiClient();

@@ -231,6 +231,26 @@ export default function ToolStudioPage() {
   const [selectedDpUser, setSelectedDpUser] = useState<any | null>(null);
   const [dpSubTab, setDpSubTab] = useState<'users' | 'guidance'>('users');
 
+  // Generic Live Analytics state for remaining specialized tools
+  const [toolAnalytics, setToolAnalytics] = useState<{
+    summary: Record<string, any>;
+    items: any[];
+  }>({ summary: {}, items: [] });
+  const [analyticsSearch, setAnalyticsSearch] = useState('');
+  const [debouncedAnalyticsSearch, setDebouncedAnalyticsSearch] = useState('');
+
+  // Admin-to-User Monitoring & Improvement Guidance state
+  const [guidanceHistory, setGuidanceHistory] = useState<any[]>([]);
+  const [showGuidanceModal, setShowGuidanceModal] = useState(false);
+  const [sendingGuidance, setSendingGuidance] = useState(false);
+  const [guidanceSentToast, setGuidanceSentToast] = useState<string | null>(null);
+  const [guidanceForm, setGuidanceForm] = useState({
+    phone: '',
+    userName: '',
+    issueSummary: '',
+    message: '',
+  });
+
   // Generic Tool Entries state (used for all other tools)
   const [selectedEntry, setSelectedEntry] = useState<any | null>(null);
   const [entrySearch, setEntrySearch] = useState('');
@@ -311,6 +331,7 @@ export default function ToolStudioPage() {
       search: debouncedAudioSearch.trim() || undefined,
       featured: audioFeaturedOnly || undefined,
       category: tool?.toolType === 'shloka_audio' ? 'mantras' : undefined,
+      courseId: tool?.toolType === 'bal_audio' ? 'bal_sanskar' : undefined,
     });
     if (res.success) {
       const incoming = Array.isArray(res.data) ? res.data : [];
@@ -473,12 +494,102 @@ export default function ToolStudioPage() {
   };
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedAnalyticsSearch(analyticsSearch), 300);
+    return () => clearTimeout(t);
+  }, [analyticsSearch]);
+
+  const ANALYTICS_TOOL_TYPES = [
+    'kick_counter',
+    'baby_bump',
+    'mood_calming',
+    'kundali',
+    'astrology_pdf',
+    'baby_weight',
+    'baby_sleep',
+    'feeding_tracker',
+    'vaccination_tracker',
+    'recovery_tracker',
+    'mothers_diary',
+    'moment_capture',
+    'progress_tracker',
+    'discipline_tracker',
+    'dev_videos',
+    'slab_selector',
+    'kit_option',
+    'vedic_knowledge',
+    'iq_activities',
+  ];
+
+  const loadToolAnalytics = async (tType: string) => {
+    const res = await api.getAdminToolAnalytics(
+      tType,
+      debouncedAnalyticsSearch.trim() || undefined
+    );
+    if (res.success) {
+      setToolAnalytics({
+        summary: res.summary || {},
+        items: Array.isArray(res.data) ? res.data : [],
+      });
+    }
+  };
+
+  const loadGuidanceHistory = async (tType: string) => {
+    const res = await api.listToolGuidance(tType).catch(() => null);
+    if (res?.success && Array.isArray(res.data)) {
+      setGuidanceHistory(res.data);
+    }
+  };
+
+  const openGuidanceModal = (target: {
+    phone: string;
+    userName?: string;
+    issueSummary?: string;
+    suggestedMessage?: string;
+  }) => {
+    setGuidanceForm({
+      phone: target.phone || '',
+      userName: target.userName || 'Mother / User',
+      issueSummary: target.issueSummary || '',
+      message: target.suggestedMessage || '',
+    });
+    setShowGuidanceModal(true);
+  };
+
+  const handleSendGuidance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tool || !guidanceForm.phone || !guidanceForm.message.trim()) return;
+    setSendingGuidance(true);
+    try {
+      const res = await api.sendToolGuidance({
+        phone: guidanceForm.phone,
+        userName: guidanceForm.userName,
+        toolType: tool.toolType,
+        toolTitle: tool.title,
+        issueSummary: guidanceForm.issueSummary,
+        message: guidanceForm.message.trim(),
+      });
+      if (res?.success) {
+        setShowGuidanceModal(false);
+        setGuidanceSentToast(`Improvement tip sent to ${guidanceForm.userName} (${guidanceForm.phone})`);
+        setTimeout(() => setGuidanceSentToast(null), 4000);
+        await loadGuidanceHistory(tool.toolType);
+      }
+    } finally {
+      setSendingGuidance(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tool?.toolType) {
+      loadGuidanceHistory(tool.toolType);
+    }
     if (tool?.toolType === 'recipes') {
       loadRecipes(1, false);
     } else if (
       tool?.toolType === 'music' ||
       tool?.toolType === 'shloka_audio' ||
-      tool?.toolType === 'bal_audio'
+      tool?.toolType === 'bal_audio' ||
+      tool?.toolType === 'garbh_samvad'
     ) {
       loadAudios();
     } else if (tool?.toolType === 'story_library') {
@@ -487,6 +598,8 @@ export default function ToolStudioPage() {
       loadFertilityUsers();
     } else if (tool?.toolType === 'daily_progress') {
       loadDailyProgressUsers();
+    } else if (tool?.toolType && ANALYTICS_TOOL_TYPES.includes(tool.toolType)) {
+      loadToolAnalytics(tool.toolType);
     }
   }, [
     tool?.id,
@@ -499,6 +612,7 @@ export default function ToolStudioPage() {
     debouncedFertilitySearch,
     debouncedDpSearch,
     dpCourseFilter,
+    debouncedAnalyticsSearch,
   ]);
 
   const toggleCourseInList = (list: string[], targetId: string): string[] => {
@@ -1200,7 +1314,8 @@ export default function ToolStudioPage() {
   const isMusic =
     tool.toolType === 'music' ||
     tool.toolType === 'shloka_audio' ||
-    tool.toolType === 'bal_audio';
+    tool.toolType === 'bal_audio' ||
+    tool.toolType === 'garbh_samvad';
   const isStories = tool.toolType === 'story_library';
   const isFertility = tool.toolType === 'fertility_tracker';
   const isDailyProgress = tool.toolType === 'daily_progress';
@@ -2553,6 +2668,29 @@ export default function ToolStudioPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
+                            onClick={() =>
+                              openGuidanceModal({
+                                phone: selectedFertilityUser.phone,
+                                userName: selectedFertilityUser.userName,
+                                issueSummary:
+                                  selectedFertilityUser.cycleLength < 24 || selectedFertilityUser.cycleLength > 35
+                                    ? `Irregular Cycle (${selectedFertilityUser.cycleLength}d)`
+                                    : selectedFertilityUser.totalLogsCount === 0
+                                    ? 'No recent BBT/OPK logs'
+                                    : 'Cycle Follow-Up',
+                                suggestedMessage:
+                                  selectedFertilityUser.cycleLength < 24 || selectedFertilityUser.cycleLength > 35
+                                    ? `Namaste ${selectedFertilityUser.userName}, we noticed your cycle length is ${selectedFertilityUser.cycleLength} days. Please log morning BBT at 6:30 AM daily and book an Ayurvedic Consultation for cycle balance.`
+                                    : `Namaste ${selectedFertilityUser.userName}, please continue logging your morning BBT & cervical mucus during Days ${selectedFertilityUser.fertileStartDay}–${selectedFertilityUser.fertileEndDay} for accurate ovulation guidance.`,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-amber-300 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold inline-flex items-center gap-1"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Send Tip</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleExportFertilityCsv(selectedFertilityUser)}
                             className="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold inline-flex items-center gap-1"
                           >
@@ -2985,6 +3123,25 @@ export default function ToolStudioPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
+                            onClick={() =>
+                              openGuidanceModal({
+                                phone: selectedDpUser.phone,
+                                userName: selectedDpUser.userName,
+                                issueSummary: selectedDpUser.isAtRisk
+                                  ? `At-Risk (${selectedDpUser.daysMissed} missed days)`
+                                  : `Streak ${selectedDpUser.streak}d`,
+                                suggestedMessage: selectedDpUser.isAtRisk
+                                  ? `Namaste ${selectedDpUser.userName}, we noticed ${selectedDpUser.daysMissed} missed check-in days. Try a gentle 10-minute Yoga Nidra & Raga Yaman today to get back into your 150-day rhythm!`
+                                  : `Great consistency ${selectedDpUser.userName}! Keep up your ${selectedDpUser.streak}-day streak across Yoga, Diet & Meditation.`,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-amber-300 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold inline-flex items-center gap-1"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Send Tip</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleExportDpCsv(selectedDpUser)}
                             className="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold inline-flex items-center gap-1"
                           >
@@ -3147,6 +3304,118 @@ export default function ToolStudioPage() {
                 >
                   Tool Guidance &amp; Modules ({(tool.entries || []).length})
                 </button>
+              </div>
+            )}
+            {ANALYTICS_TOOL_TYPES.includes(tool.toolType) && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Live User Records &amp; Telemetry ({toolAnalytics.items.length})
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Real-time logs submitted by mothers/parents using {tool.title} in the Mobile App.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="analytics-search"
+                        name="analyticsSearch"
+                        type="text"
+                        placeholder="Filter user logs..."
+                        value={analyticsSearch}
+                        onChange={(e) => setAnalyticsSearch(e.target.value)}
+                        className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => loadToolAnalytics(tool.toolType)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {Object.keys(toolAnalytics.summary || {}).length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {Object.entries(toolAnalytics.summary).map(([k, v]) => (
+                      <div key={k} className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="text-[10px] font-bold uppercase text-slate-500">
+                          {k.replace(/([A-Z])/g, ' $1')}
+                        </div>
+                        <div className="text-base font-black text-slate-900">{String(v)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {toolAnalytics.items.length === 0 ? (
+                  <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    No user logs recorded for {tool.title} yet. Records appear here automatically as mothers use the tool in the Mobile App.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
+                    {toolAnalytics.items.slice(0, 20).map((item: any, idx: number) => (
+                      <div
+                        key={item.id || item._id || idx}
+                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">
+                            {item.userName || item.title || item.name || 'User Record'}
+                          </span>
+                          {item.alertFlag ? (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                              ⚠ {item.alertFlag}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono text-slate-500">
+                              {item.phone || (item.createdAt ? String(item.createdAt).slice(0, 10) : '')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                          {item.totalKicks !== undefined && <span>Kicks: <strong>{item.totalKicks}</strong></span>}
+                          {item.durationSeconds !== undefined && <span>Duration: <strong>{Math.round(item.durationSeconds / 60)}m</strong></span>}
+                          {item.mood && <span>Mood: <strong>{item.mood}</strong></span>}
+                          {item.stars !== undefined && <span>Mera Sitara: <strong>⭐ {item.stars}</strong></span>}
+                          {item.dob && <span>DOB: <strong>{item.dob}</strong></span>}
+                          {item.pob && <span>POB: <strong>{item.pob}</strong></span>}
+                          {item.tob && <span>TOB: <strong>{item.tob}</strong></span>}
+                          {item.weight && <span>Weight: <strong>{item.weight}</strong></span>}
+                          {item.vaccine && <span>Vaccine: <strong>{item.vaccine}</strong></span>}
+                          {item.date && <span>Date: <strong>{String(item.date).slice(0, 10)}</strong></span>}
+                          {item.notes && <span className="w-full text-slate-500">{item.notes}</span>}
+                        </div>
+                        {item.phone && (
+                          <div className="pt-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openGuidanceModal({
+                                  phone: item.phone,
+                                  userName: item.userName || 'Mother / User',
+                                  issueSummary: item.alertFlag || `${tool.title} Monitoring`,
+                                  suggestedMessage: item.alertFlag
+                                    ? `Namaste ${item.userName || ''}, we noticed an alert in your ${tool.title} (${item.alertFlag}). Please rest, hydrate, and consult our care team if needed.`
+                                    : `Namaste ${item.userName || ''}, here is a quick improvement tip from your ${tool.title} coach:`,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold inline-flex items-center gap-1"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>Send Improvement Tip</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -3619,6 +3888,73 @@ export default function ToolStudioPage() {
                 Save Item
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== COACH IMPROVEMENT TIP MODAL ==================== */}
+      {guidanceSentToast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-bold shadow-xl">
+          ✓ {guidanceSentToast}
+        </div>
+      )}
+      {showGuidanceModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Send Improvement Tip to {guidanceForm.userName}
+                </h3>
+                <p className="text-[11px] text-slate-500 font-mono">
+                  {guidanceForm.phone}
+                  {guidanceForm.issueSummary ? ` • ${guidanceForm.issueSummary}` : ''}
+                </p>
+              </div>
+              <button onClick={() => setShowGuidanceModal(false)}>
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+            <form onSubmit={handleSendGuidance} className="space-y-3">
+              <div>
+                <label htmlFor="guidance-msg" className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Personalized Advice / What to Improve *
+                </label>
+                <textarea
+                  id="guidance-msg"
+                  name="guidanceMessage"
+                  required
+                  rows={4}
+                  value={guidanceForm.message}
+                  onChange={(e) => setGuidanceForm({ ...guidanceForm, message: e.target.value })}
+                  placeholder="Write actionable guidance for this user..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={sendingGuidance}
+                className="w-full py-2.5 rounded-xl bg-saffron-600 hover:bg-saffron-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {sendingGuidance ? 'Sending to User App...' : 'Send Tip to User'}
+              </button>
+            </form>
+
+            {guidanceHistory.length > 0 && (
+              <div className="pt-3 border-t border-slate-100 space-y-2 max-h-40 overflow-y-auto">
+                <div className="text-[11px] font-bold text-slate-500 uppercase">
+                  Recently Sent Tips ({guidanceHistory.length})
+                </div>
+                {guidanceHistory.slice(0, 5).map((g: any) => (
+                  <div key={g.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
+                    <div className="font-bold text-slate-800">
+                      {g.userName} ({g.targetPhone})
+                    </div>
+                    <div className="text-slate-600">{g.message}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
