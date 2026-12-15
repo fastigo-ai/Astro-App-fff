@@ -250,6 +250,7 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '06:30 AM',
       duration: '25m',
       icon: '🧘‍♀️',
+      mediaUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?q=80&w=1000&auto=format&fit=crop',
       description: 'Daily group fertility yoga practice with monthly 1-to-1 guidance.',
     },
     {
@@ -261,7 +262,15 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '08:00 AM',
       duration: '10m',
       icon: '🥗',
+      bannerUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=1000&auto=format&fit=crop',
+      mediaUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
       description: 'Satvik & Ayurvedic preconception diet plan for egg and sperm vitality.',
+      steps: [
+        'Prepare fresh, warm Satvik ingredients for today’s meal.',
+        'Follow the portion and meal-timing guidance shown in the video.',
+        'Include soaked almonds, A2 ghee, and warm herbal hydration.',
+        'Mark complete after following today’s nutrition plan.',
+      ],
     },
     {
       id: 'beej_3',
@@ -272,7 +281,8 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '09:00 AM',
       duration: '15m',
       icon: '🕊️',
-      description: 'Mindful meditation and restorative Yoga Nidra for hormonal balance.',
+      mediaUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?q=80&w=1000&auto=format&fit=crop',
+      description: 'Welcome to your meditation practice. Find a comfortable, quiet seated posture where you can rest undisturbed, softly close your eyes, and bring calm awareness to each breath.',
     },
     {
       id: 'beej_4',
@@ -283,6 +293,7 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '11:00 AM',
       duration: '15m',
       icon: '🎵',
+      bannerUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1000&auto=format&fit=crop',
       description: 'Classical Indian ragas and soothing instrumental melodies.',
     },
     {
@@ -294,6 +305,7 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '12:30 PM',
       duration: '10m',
       icon: '📿',
+      bannerUrl: 'https://images.unsplash.com/photo-1545389336-cf090694435e?q=80&w=1000&auto=format&fit=crop',
       description: 'Sacred stotra recitation for calm focus and spiritual harmony.',
     },
     {
@@ -305,7 +317,13 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '03:00 PM',
       duration: '15m',
       icon: '🧠',
-      description: 'Daily Brainopedia preconception and mind-body awareness content.',
+      bannerUrl: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=1000&auto=format&fit=crop',
+      description: 'In ancient India, scholars like Aryabhata and Brahmagupta transformed mathematics. Brahmagupta was the first to formalize zero (shunya) as a number with defined rules of arithmetic, shaping modern science and computing.',
+      quiz: {
+        question: 'Which ancient scholar formalized zero as a number?',
+        options: ['Aryabhata', 'Brahmagupta'],
+        correctIndex: 1,
+      },
     },
     {
       id: 'beej_7',
@@ -316,6 +334,8 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '05:00 PM',
       duration: '10m',
       icon: '🪐',
+      bannerUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?q=80&w=1000&auto=format&fit=crop',
+      mediaUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?q=80&w=1000&auto=format&fit=crop',
       description: 'Astrology-based daily remedies and positive conception affirmations.',
     },
     {
@@ -327,6 +347,7 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '06:30 PM',
       duration: '15m',
       icon: '🕉️',
+      bannerUrl: 'https://images.unsplash.com/photo-1528715471579-d1bcf0ba5e83?q=80&w=1000&auto=format&fit=crop',
       description: 'Beej mantra chanting and evening Sandhya Prarthana.',
     },
     {
@@ -338,6 +359,7 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '07:30 PM',
       duration: '20m',
       icon: '📖',
+      bannerUrl: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=1000&auto=format&fit=crop',
       description: 'Joyful self-care, creative hobbies, and uplifting reading.',
     },
     {
@@ -349,6 +371,8 @@ const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord
       time: '08:30 PM',
       duration: '20m',
       icon: '💑',
+      bannerUrl: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1000&auto=format&fit=crop',
+      mediaUrl: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1000&auto=format&fit=crop',
       description: 'Partner bonding activities and guided couple exercises.',
     },
   ],
@@ -434,7 +458,14 @@ export const activityService = {
               iconName: 'Sparkles',
               description: act.description,
               steps: act.steps,
+              bannerUrl:
+                act.bannerUrl ||
+                (Array.isArray(act.mediaUrls) ? act.mediaUrls[0] : undefined) ||
+                (act.mediaUrl && !/\.(mp4|mov|m4v|webm|m3u8|mp3|wav|m4a)/i.test(act.mediaUrl)
+                  ? act.mediaUrl
+                  : undefined),
               mediaUrl: act.mediaUrl,
+              mediaUrls: act.mediaUrls,
             });
           }
         });
@@ -625,26 +656,65 @@ export const activityService = {
   },
 
   getActivityDetail(id: string) {
+    const classifyMedia = (url?: string): { kind: 'video' | 'audio' | 'image' | null; url?: string } => {
+      if (!url) return { kind: null };
+      const lower = url.toLowerCase();
+      if (
+        /\.(mp4|mov|m4v|webm|m3u8)(\?|$)/.test(lower) ||
+        lower.includes('/video/upload/')
+      ) {
+        return { kind: 'video', url };
+      }
+      if (/\.(mp3|wav|m4a|aac|ogg)(\?|$)/.test(lower)) {
+        return { kind: 'audio', url };
+      }
+      return { kind: 'image', url };
+    };
+
+    const buildMediaBlocks = (match: { mediaUrl?: string; mediaUrls?: string[] }) => {
+      const urls = Array.from(
+        new Set([
+          ...(Array.isArray(match.mediaUrls) ? match.mediaUrls : []),
+          ...(match.mediaUrl ? [match.mediaUrl] : []),
+        ].filter(Boolean))
+      );
+      const blocks: Array<{ type: 'video' | 'image'; url: string }> = [];
+      let firstAudioUrl: string | undefined;
+      for (const u of urls) {
+        const media = classifyMedia(u);
+        if (media.kind === 'video' && media.url) {
+          blocks.push({ type: 'video', url: media.url });
+        } else if (media.kind === 'image' && media.url) {
+          blocks.push({ type: 'image', url: media.url });
+        } else if (media.kind === 'audio' && media.url && !firstAudioUrl) {
+          firstAudioUrl = media.url;
+        }
+      }
+      return { blocks, firstAudioUrl };
+    };
+
     const allSaved = DailyActivitiesCollection.read();
     for (const record of allSaved) {
       if (Array.isArray(record.customActivities)) {
         const match = record.customActivities.find((a) => a.id === id);
         if (match) {
+          const { blocks: mediaBlocks, firstAudioUrl } = buildMediaBlocks(match);
+          const resolvedAudio = firstAudioUrl || match.audioUrl;
           return {
             id: match.id,
             title: match.title,
             type: match.moduleName ? `${match.moduleName} • ${match.type}` : match.type || 'Module Activity',
             duration: match.duration || '15 mins',
             color: '#0F766E',
-            iconName: 'Sparkles',
+            iconName: resolvedAudio ? 'Music' : 'Sparkles',
+            ...(resolvedAudio ? { audioUrl: resolvedAudio } : {}),
+            ...(match.quiz ? { quiz: match.quiz } : {}),
             contentBlocks: [
               {
                 type: 'text',
-                text: match.description || `Guided practice for ${match.title}. Complete this activity mindfully with your child.`,
+                text: match.description || `Guided practice for ${match.title}.`,
               },
-              ...(match.mediaUrl
-                ? [{ type: 'image', url: match.mediaUrl }]
-                : []),
+              ...mediaBlocks,
               {
                 type: 'steps',
                 steps:
@@ -652,8 +722,8 @@ export const activityService = {
                     ? match.steps
                     : [
                         'Set aside calm, screen-free time together.',
-                        `Follow the ${match.title} routine at your child’s pace.`,
-                        'Reflect on your child’s response and mark complete to earn +10 Stars.',
+                        `Follow the ${match.title} routine at your own comfortable pace.`,
+                        'Mark complete when done to earn +10 Stars.',
                       ],
               },
             ],
@@ -664,31 +734,47 @@ export const activityService = {
     for (const list of Object.values(DEFAULT_COURSE_ACTIVITIES)) {
       const match = list.find((a) => a.id === id);
       if (match) {
+        const { blocks: mediaBlocks, firstAudioUrl } = buildMediaBlocks(match);
+        const resolvedAudio = firstAudioUrl || match.audioUrl;
+        const isMeditation =
+          String(match.title || '').toLowerCase().includes('meditation') ||
+          String(match.type || '').toLowerCase().includes('meditation') ||
+          String(match.title || '').toLowerCase().includes('nidra');
         return {
           id: match.id,
           title: match.title,
           type: match.moduleName ? `${match.moduleName} • ${match.type}` : match.type || 'Module Activity',
           duration: match.duration || '15 mins',
           color: '#0F766E',
-          iconName: match.mediaUrl ? 'Music' : 'Sparkles',
-          audioUrl: match.mediaUrl || undefined,
-          contentBlocks: [
-            {
-              type: 'text',
-              text: match.description || `Guided practice for ${match.title}.`,
-            },
-            {
-              type: 'steps',
-              steps:
-                Array.isArray(match.steps) && match.steps.length > 0
-                  ? match.steps
-                  : [
-                      'Set aside calm, screen-free time together.',
-                      `Follow the ${match.title} routine at your child’s pace.`,
-                      'Mark complete when done to earn +10 Stars.',
-                    ],
-            },
-          ],
+          iconName: resolvedAudio ? 'Music' : 'Sparkles',
+          ...(resolvedAudio ? { audioUrl: resolvedAudio } : {}),
+          ...(match.quiz ? { quiz: match.quiz } : {}),
+          contentBlocks: isMeditation
+            ? [
+                ...mediaBlocks,
+                {
+                  type: 'text',
+                  text: match.description || `Guided meditation practice for ${match.title}.`,
+                },
+              ]
+            : [
+                {
+                  type: 'text',
+                  text: match.description || `Guided practice for ${match.title}.`,
+                },
+                ...mediaBlocks,
+                {
+                  type: 'steps',
+                  steps:
+                    Array.isArray(match.steps) && match.steps.length > 0
+                      ? match.steps
+                      : [
+                          'Set aside calm, screen-free time together.',
+                          `Follow the ${match.title} routine at your own comfortable pace.`,
+                          'Mark complete when done to earn +10 Stars.',
+                        ],
+                },
+              ],
         };
       }
     }

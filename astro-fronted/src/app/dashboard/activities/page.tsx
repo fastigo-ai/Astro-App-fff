@@ -15,6 +15,7 @@ import {
   Play,
   Layers,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import Link from 'next/link';
 import Header from '@/components/Header';
@@ -176,13 +177,24 @@ export default function DailyActivitiesPage() {
   const [courseActForm, setCourseActForm] = useState({
     title: '',
     moduleName: PARENTING_MODULES[0],
+    scheduleType: 'Daily' as 'Daily' | 'Weekly',
     time: '09:00 AM',
     duration: '15m',
-    icon: '🌟',
+    icon: '🧘‍♀️',
     description: '',
+    bannerUrl: '',
     mediaUrl: '',
+    mediaUrls: [] as string[],
+    audioUrl: '',
+    stepsText: '',
+    quizQuestion: '',
+    quizOptionA: '',
+    quizOptionB: '',
+    quizCorrectIndex: 0,
   });
+  const [editingAct, setEditingAct] = useState<any | null>(null);
   const [courseSavedMsg, setCourseSavedMsg] = useState(false);
+  const [uploadingMediaId, setUploadingMediaId] = useState<string | null>(null);
 
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [selectedDay, setSelectedDay] = useState<number>(1);
@@ -257,32 +269,113 @@ export default function DailyActivitiesPage() {
 
   const handleAddCourseModuleActivity = async () => {
     if (!courseActForm.title.trim()) return;
+    const steps = courseActForm.stepsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const nextList = [
       ...courseActivities,
       {
         id: `act_custom_${selectedCourse}_${Date.now()}`,
         programId: selectedCourse,
-        moduleName: selectedCourse === 'parenting' ? courseActForm.moduleName : undefined,
+        moduleName:
+          selectedCourse === 'parenting' || selectedCourse === 'beej_sanskar'
+            ? courseActForm.moduleName
+            : undefined,
         title: courseActForm.title.trim(),
-        type: selectedCourse === 'parenting' ? courseActForm.moduleName : 'Course Activity',
+        type: `${courseActForm.scheduleType} • ${
+          selectedCourse === 'parenting' ? courseActForm.moduleName : 'Yoga & Wellness'
+        }`,
         time: courseActForm.time || '09:00 AM',
         duration: courseActForm.duration || '15m',
-        icon: courseActForm.icon || '🌟',
+        icon: courseActForm.icon || '🧘‍♀️',
         description: courseActForm.description.trim(),
-        mediaUrl: courseActForm.mediaUrl.trim(),
+        bannerUrl: courseActForm.bannerUrl.trim() || undefined,
+        mediaUrl: courseActForm.mediaUrls[0] || courseActForm.mediaUrl.trim(),
+        mediaUrls:
+          courseActForm.mediaUrls.length > 0
+            ? courseActForm.mediaUrls
+            : courseActForm.mediaUrl.trim()
+            ? [courseActForm.mediaUrl.trim()]
+            : [],
+        ...(courseActForm.audioUrl.trim() ? { audioUrl: courseActForm.audioUrl.trim() } : {}),
+        steps,
+        ...(courseActForm.quizQuestion.trim()
+          ? {
+              quiz: {
+                question: courseActForm.quizQuestion.trim(),
+                options: [
+                  courseActForm.quizOptionA.trim() || 'Option A',
+                  courseActForm.quizOptionB.trim() || 'Option B',
+                ],
+                correctIndex: Number(courseActForm.quizCorrectIndex) || 0,
+              },
+            }
+          : {}),
       },
     ];
     setCourseActivities(nextList);
     setCourseActForm({
       title: '',
-      moduleName: PARENTING_MODULES[0],
+      moduleName: selectedCourse === 'beej_sanskar' ? BEEJ_SANSKAR_MODULES[0] : PARENTING_MODULES[0],
+      scheduleType: 'Daily',
       time: '09:00 AM',
       duration: '15m',
-      icon: '🌟',
+      icon: '🧘‍♀️',
       description: '',
+      bannerUrl: '',
       mediaUrl: '',
+      mediaUrls: [],
+      audioUrl: '',
+      stepsText: '',
+      quizQuestion: '',
+      quizOptionA: '',
+      quizOptionB: '',
+      quizCorrectIndex: 0,
     });
     await api.saveCourseActivities(selectedCourse, nextList);
+    setCourseSavedMsg(true);
+    setTimeout(() => setCourseSavedMsg(false), 2500);
+  };
+
+  const handleSaveEditedActivity = async () => {
+    if (!editingAct) return;
+    const steps = String(editingAct.stepsText || '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const updated = courseActivities.map((item) =>
+      item.id === editingAct.id
+        ? {
+            ...item,
+            title: editingAct.title,
+            type: editingAct.type,
+            time: editingAct.time,
+            duration: editingAct.duration,
+            description: editingAct.description,
+            bannerUrl: editingAct.bannerUrl?.trim() || undefined,
+            mediaUrl: (editingAct.mediaUrls && editingAct.mediaUrls[0]) || editingAct.mediaUrl,
+            mediaUrls: Array.isArray(editingAct.mediaUrls) ? editingAct.mediaUrls : [],
+            audioUrl: editingAct.audioUrl?.trim() || undefined,
+            steps,
+            ...(editingAct.quizQuestion?.trim()
+              ? {
+                  quiz: {
+                    question: editingAct.quizQuestion.trim(),
+                    options: [
+                      editingAct.quizOptionA?.trim() || 'Option A',
+                      editingAct.quizOptionB?.trim() || 'Option B',
+                    ],
+                    correctIndex: Number(editingAct.quizCorrectIndex) || 0,
+                  },
+                }
+              : { quiz: undefined }),
+          }
+        : item
+    );
+    setCourseActivities(updated);
+    setEditingAct(null);
+    await api.saveCourseActivities(selectedCourse, updated);
     setCourseSavedMsg(true);
     setTimeout(() => setCourseSavedMsg(false), 2500);
   };
@@ -444,13 +537,42 @@ export default function DailyActivitiesPage() {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <input
-              type="text"
-              placeholder="Activity Title (e.g. Gratitude Bedtime Circle)"
-              value={courseActForm.title}
-              onChange={(e) => setCourseActForm((p) => ({ ...p, title: e.target.value }))}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-            />
+              <input
+                type="text"
+                placeholder="Activity Title (e.g. Gratitude Bedtime Circle)"
+                value={courseActForm.title}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, title: e.target.value }))}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+            <div className="flex gap-2 items-center md:col-span-3">
+              <input
+                type="text"
+                placeholder="Activity Card Banner Image URL (shown on Home Dashboard)"
+                value={courseActForm.bannerUrl}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, bannerUrl: e.target.value }))}
+                className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingMediaId === 'new_banner' ? '...' : 'Upload Banner'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingMediaId('new_banner');
+                    try {
+                      const res = await api.uploadMedia(file);
+                      if (res?.url) setCourseActForm((p) => ({ ...p, bannerUrl: res.url }));
+                    } finally {
+                      setUploadingMediaId(null);
+                    }
+                  }}
+                />
+              </label>
+            </div>
             {selectedCourse === 'parenting' || selectedCourse === 'beej_sanskar' ? (
               <select
                 value={courseActForm.moduleName}
@@ -513,13 +635,125 @@ export default function DailyActivitiesPage() {
               onChange={(e) => setCourseActForm((p) => ({ ...p, description: e.target.value }))}
               className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
             />
-            <input
-              type="text"
-              placeholder="Optional Image/Media URL"
-              value={courseActForm.mediaUrl}
-              onChange={(e) => setCourseActForm((p) => ({ ...p, mediaUrl: e.target.value }))}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
-            />
+            <div className="flex gap-2 items-center">
+              <input
+                type="text"
+                placeholder="Photo / Video URL (Cloudinary)"
+                value={courseActForm.mediaUrl}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, mediaUrl: e.target.value }))}
+                className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <label className="cursor-pointer px-2.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingMediaId === 'new' ? '...' : 'Upload +'}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,video/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+                    setUploadingMediaId('new');
+                    try {
+                      const uploaded: string[] = [];
+                      for (const file of files) {
+                        const res = await api.uploadMedia(file);
+                        if (res?.url) uploaded.push(res.url);
+                      }
+                      if (uploaded.length > 0) {
+                        setCourseActForm((p) => ({
+                          ...p,
+                          mediaUrl: p.mediaUrl || uploaded[0],
+                          mediaUrls: [...p.mediaUrls, ...uploaded],
+                        }));
+                      }
+                    } finally {
+                      setUploadingMediaId(null);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            {courseActForm.mediaUrls.length > 0 && (
+              <div className="md:col-span-3 flex flex-wrap gap-2">
+                {courseActForm.mediaUrls.map((u, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-[11px] font-semibold text-teal-800"
+                  >
+                    {/\.(mp4|mov|webm|m3u8)/i.test(u) ? `🎬 Video ${idx + 1}` : `🖼️ Photo ${idx + 1}`}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCourseActForm((p) => ({
+                          ...p,
+                          mediaUrls: p.mediaUrls.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="text-rose-600 font-bold"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-4 gap-3">
+              <select
+                value={courseActForm.scheduleType}
+                onChange={(e) =>
+                  setCourseActForm((p) => ({ ...p, scheduleType: e.target.value as 'Daily' | 'Weekly' }))
+                }
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white font-semibold"
+              >
+                <option value="Daily">Daily Yoga / Routine</option>
+                <option value="Weekly">Weekly Yoga / Routine</option>
+              </select>
+              <textarea
+                rows={2}
+                placeholder="Posture Instructions / Checklist (one step per line, e.g. Lie down comfortably...)"
+                value={courseActForm.stepsText}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, stepsText: e.target.value }))}
+                className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+            </div>
+            <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+              <input
+                type="text"
+                placeholder="Brainopedia / Story Quiz Question (optional)"
+                value={courseActForm.quizQuestion}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, quizQuestion: e.target.value }))}
+                className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                type="text"
+                placeholder="Option A"
+                value={courseActForm.quizOptionA}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, quizOptionA: e.target.value }))}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Option B"
+                  value={courseActForm.quizOptionB}
+                  onChange={(e) => setCourseActForm((p) => ({ ...p, quizOptionB: e.target.value }))}
+                  className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+                />
+                <select
+                  value={courseActForm.quizCorrectIndex}
+                  onChange={(e) =>
+                    setCourseActForm((p) => ({ ...p, quizCorrectIndex: Number(e.target.value) }))
+                  }
+                  className="px-2 py-2 text-xs rounded-lg border border-slate-200 bg-white font-semibold"
+                  title="Correct Option"
+                >
+                  <option value={0}>Ans: A</option>
+                  <option value={1}>Ans: B</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           {courseActivities.length > 0 && (
@@ -529,7 +763,7 @@ export default function DailyActivitiesPage() {
                   key={act.id}
                   className="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-slate-900 truncate">
                       {act.icon || '✨'} {act.title}
                     </p>
@@ -538,7 +772,63 @@ export default function DailyActivitiesPage() {
                     )}
                     <p className="text-[11px] text-slate-500">
                       {act.time || '09:00 AM'} • {act.duration || '15m'}
+                      {act.mediaUrl ? (/\.(mp4|mov|webm|m3u8)/i.test(act.mediaUrl) ? ' • 🎬 Video' : ' • 🖼️ Photo') : ''}
                     </p>
+                    <label className="mt-1.5 inline-flex items-center gap-1 cursor-pointer text-[10.5px] font-bold text-teal-700 hover:text-teal-900">
+                      <Upload className="w-3 h-3" />
+                      <span>
+                        {uploadingMediaId === act.id
+                          ? 'Uploading...'
+                          : act.mediaUrl
+                          ? 'Change Photo / Video'
+                          : 'Attach Photo / Video'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingMediaId(act.id);
+                          try {
+                            const res = await api.uploadMedia(file);
+                            if (res?.url) {
+                              const updated = courseActivities.map((item) =>
+                                item.id === act.id ? { ...item, mediaUrl: res.url } : item
+                              );
+                              setCourseActivities(updated);
+                              await api.saveCourseActivities(selectedCourse, updated);
+                              setCourseSavedMsg(true);
+                              setTimeout(() => setCourseSavedMsg(false), 3000);
+                            }
+                          } finally {
+                            setUploadingMediaId(null);
+                          }
+                        }}
+                      />
+                    </label>
+                    <button
+                      onClick={() =>
+                        setEditingAct({
+                          ...act,
+                          mediaUrls:
+                            Array.isArray(act.mediaUrls) && act.mediaUrls.length > 0
+                              ? act.mediaUrls
+                              : act.mediaUrl
+                              ? [act.mediaUrl]
+                              : [],
+                          stepsText: Array.isArray(act.steps) ? act.steps.join('\n') : '',
+                          quizQuestion: act.quiz?.question || '',
+                          quizOptionA: act.quiz?.options?.[0] || '',
+                          quizOptionB: act.quiz?.options?.[1] || '',
+                          quizCorrectIndex: act.quiz?.correctIndex ?? 0,
+                        })
+                      }
+                      className="mt-1.5 ml-3 text-[10.5px] font-bold text-amber-700 hover:text-amber-900"
+                    >
+                      Edit Instructions
+                    </button>
                   </div>
                   <button
                     onClick={() => handleDeleteCourseModuleActivity(act.id)}
@@ -551,6 +841,210 @@ export default function DailyActivitiesPage() {
               ))}
             </div>
           )}
+          {editingAct && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-extrabold text-amber-900">
+                  Edit Yoga Posture / Activity: {editingAct.title}
+                </h4>
+                <button
+                  onClick={() => setEditingAct(null)}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input
+                  value={editingAct.title || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, title: e.target.value }))}
+                  placeholder="Title"
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.type || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, type: e.target.value }))}
+                  placeholder="Type (e.g. Daily • Yoga)"
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.duration || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, duration: e.target.value }))}
+                  placeholder="Duration (15m)"
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.description || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, description: e.target.value }))}
+                  placeholder="Intro guidance text"
+                  className="md:col-span-2 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                  <div className="md:col-span-3 flex gap-2 items-center">
+                    <input
+                      value={editingAct.bannerUrl || ''}
+                      onChange={(e) => setEditingAct((p: any) => ({ ...p, bannerUrl: e.target.value }))}
+                      placeholder="Activity Card Banner Image URL (Home Dashboard)"
+                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                    />
+                    <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{uploadingMediaId === `${editingAct.id}_banner` ? '...' : 'Upload Banner'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingMediaId(`${editingAct.id}_banner`);
+                          try {
+                            const res = await api.uploadMedia(file);
+                            if (res?.url) setEditingAct((p: any) => ({ ...p, bannerUrl: res.url }));
+                          } finally {
+                            setUploadingMediaId(null);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                <div className="flex gap-2 items-center">
+                  <input
+                    value={editingAct.mediaUrl || ''}
+                    onChange={(e) => setEditingAct((p: any) => ({ ...p, mediaUrl: e.target.value }))}
+                    placeholder="Photo / Video URL"
+                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                  />
+                  <label className="cursor-pointer px-2.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingMediaId === `${editingAct.id}_multi` ? '...' : 'Add +'}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length === 0) return;
+                        setUploadingMediaId(`${editingAct.id}_multi`);
+                        try {
+                          const uploaded: string[] = [];
+                          for (const file of files) {
+                            const res = await api.uploadMedia(file);
+                            if (res?.url) uploaded.push(res.url);
+                          }
+                          if (uploaded.length > 0) {
+                            setEditingAct((p: any) => ({
+                              ...p,
+                              mediaUrl: p.mediaUrl || uploaded[0],
+                              mediaUrls: [...(p.mediaUrls || []), ...uploaded],
+                            }));
+                          }
+                        } finally {
+                          setUploadingMediaId(null);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {Array.isArray(editingAct.mediaUrls) && editingAct.mediaUrls.length > 0 && (
+                  <div className="md:col-span-3 flex flex-wrap gap-2">
+                    {editingAct.mediaUrls.map((u: string, idx: number) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-semibold text-amber-900"
+                      >
+                        {/\.(mp4|mov|webm|m3u8)/i.test(u) ? `🎬 Video ${idx + 1}` : `🖼️ Photo ${idx + 1}`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingAct((p: any) => ({
+                              ...p,
+                              mediaUrls: (p.mediaUrls || []).filter((_: string, i: number) => i !== idx),
+                            }))
+                          }
+                          className="text-rose-600 font-bold"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="md:col-span-3 flex gap-2 items-center">
+                  <input
+                    value={editingAct.audioUrl || ''}
+                    onChange={(e) => setEditingAct((p: any) => ({ ...p, audioUrl: e.target.value }))}
+                    placeholder="Optional Story / Activity Audio URL (.mp3/.m4a)"
+                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                  />
+                  <label className="cursor-pointer px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingMediaId === `${editingAct.id}_audio` ? 'Uploading...' : 'Upload Audio'}</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingMediaId(`${editingAct.id}_audio`);
+                        try {
+                          const res = await api.uploadMedia(file);
+                          if (res?.url) {
+                            setEditingAct((p: any) => ({ ...p, audioUrl: res.url }));
+                          }
+                        } finally {
+                          setUploadingMediaId(null);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                <textarea
+                  rows={4}
+                  value={editingAct.stepsText || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, stepsText: e.target.value }))}
+                  placeholder="Step-by-step yoga instructions (one per line)..."
+                  className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.quizQuestion || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizQuestion: e.target.value }))}
+                  placeholder="Brainopedia / Story Quiz Question (optional)"
+                  className="md:col-span-3 px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.quizOptionA || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizOptionA: e.target.value }))}
+                  placeholder="Quiz Option A"
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <input
+                  value={editingAct.quizOptionB || ''}
+                  onChange={(e) => setEditingAct((p: any) => ({ ...p, quizOptionB: e.target.value }))}
+                  placeholder="Quiz Option B"
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white"
+                />
+                <select
+                  value={editingAct.quizCorrectIndex ?? 0}
+                  onChange={(e) =>
+                    setEditingAct((p: any) => ({ ...p, quizCorrectIndex: Number(e.target.value) }))
+                  }
+                  className="px-3 py-2 text-xs rounded-lg border border-amber-200 bg-white font-semibold"
+                >
+                  <option value={0}>Correct Answer: A</option>
+                  <option value={1}>Correct Answer: B</option>
+                </select>
+              </div>
+              <button
+                onClick={handleSaveEditedActivity}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+              >
+                Save Posture &amp; Instructions
+              </button>
+            </div>
+          )}
+
         </div>
 
         {/* Month Selector Tabs */}

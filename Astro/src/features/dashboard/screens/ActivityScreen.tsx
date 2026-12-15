@@ -437,7 +437,7 @@ export const ActivityScreen = () => {
             <View style={styles.activitiesSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionHeading}>Scheduled Activities</Text>
-                <Text style={styles.sectionHint}>Tap icon to open • Check to complete</Text>
+                <Text style={styles.sectionHint}>Tap icon to open &amp; complete</Text>
               </View>
 
               <View style={styles.activitiesGrid}>
@@ -473,7 +473,7 @@ export const ActivityScreen = () => {
                         onPress={() => handleToggleComplete(activity.id)}
                       >
                         {activity.completed ? (
-                          <CheckCircle2 size={18} color="#059669" fill="#FFFFFF" />
+                          <CheckCircle2 size={20} color="#FFFFFF" fill="#059669" />
                         ) : (
                           <Circle size={18} color="#94A3B8" fill="#FFFFFF" />
                         )}

@@ -266,10 +266,16 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
     }
   };
 
-  const openUrl = (url: string) => {
-    if (!url) return;
-    Linking.openURL(url).catch(() => {
-      Alert.alert('Unable to open link', url);
+  const openUrl = (rawUrl: string) => {
+    if (!rawUrl) return;
+    const trimmed = rawUrl.trim();
+    const resolved = /^https?:\/\//i.test(trimmed) || /^tel:/i.test(trimmed)
+      ? trimmed
+      : trimmed.startsWith('/')
+      ? `${baseURL}${trimmed}`
+      : `https://${trimmed}`;
+    Linking.openURL(resolved).catch(() => {
+      Alert.alert('Unable to open link', resolved);
     });
   };
 

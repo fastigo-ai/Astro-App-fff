@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { api } from '~/shared/api';
+import { ParchmentStoryReader } from '../components/ParchmentStoryReader';
 import { useAuthStore } from '~/store/useAuthStore';
 import {
   ArrowLeft,
@@ -515,103 +516,34 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
       <Modal
         visible={activeStory !== null}
         animationType="slide"
-        transparent={true}
+        transparent={false}
         onRequestClose={() => setActiveStory(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.readerModalCard}>
-            {/* Modal Header */}
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalCategory}>
-                  {activeStory
-                    ? isHindi
-                      ? activeStory.categoryLabelHi
-                      : activeStory.categoryLabel
-                    : ''}
-                </Text>
-                <Text style={styles.modalTitle} numberOfLines={2}>
-                  {activeStory
-                    ? isHindi
-                      ? activeStory.titleHi
-                      : activeStory.title
-                    : ''}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={() => setActiveStory(null)}
-              >
-                <X size={22} color="#0F172A" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Scrollable Story Content */}
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              style={styles.modalScroll}
-              contentContainerStyle={{ paddingBottom: 30 }}
-            >
-              {activeStory && (
-                <>
-                  <Image
-                    source={{ uri: activeStory.imageUrl }}
-                    style={styles.modalHeroImage}
-                    resizeMode="cover"
-                  />
-
-                  {/* Moral / Virtue Banner */}
-                  <View style={styles.moralCard}>
-                    <View style={styles.moralHeader}>
-                      <Heart size={18} color="#EA580C" />
-                      <Text style={styles.moralTitle}>
-                        {isHindi ? 'संस्कार का संदेश (Sanskar Moral)' : 'Sanskar Virtue for Baby'}
-                      </Text>
-                    </View>
-                    <Text style={styles.moralText}>
-                      {isHindi ? activeStory.sanskarMoralHi : activeStory.sanskarMoral}
-                    </Text>
-                  </View>
-
-                  {/* Full Story Paragraph */}
-                  <Text style={styles.fullStoryText}>
-                    {isHindi ? activeStory.fullStoryHi : activeStory.fullStory}
-                  </Text>
-
-                  {/* Neuro & Womb Benefit */}
-                  <View style={styles.benefitCard}>
-                    <View style={styles.moralHeader}>
-                      <Brain size={18} color="#059669" />
-                      <Text style={[styles.moralTitle, { color: '#065F46' }]}>
-                        {isHindi ? 'शिशु के मस्तिष्क को लाभ' : 'Fetal Cognitive Benefit'}
-                      </Text>
-                    </View>
-                    <Text style={styles.benefitText}>
-                      {isHindi
-                        ? activeStory.babyBrainBenefitHi
-                        : activeStory.babyBrainBenefit}
-                    </Text>
-                  </View>
-
-                  {/* Complete Button */}
-                  <TouchableOpacity
-                    style={styles.markReadBtn}
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      if (activeStory) handleMarkAsRead(activeStory.id);
-                      setActiveStory(null);
-                    }}
-                  >
-                    <CheckCircle2 size={18} color="#FFFFFF" />
-                    <Text style={styles.markReadBtnText}>
-                      {isHindi ? 'कथा पूर्ण हुई (Mark as Completed)' : 'Mark as Read'}
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </ScrollView>
-          </View>
-        </View>
+        {activeStory && (
+          <ParchmentStoryReader
+            overline={String(
+              isHindi ? activeStory.categoryLabelHi : activeStory.categoryLabel
+            ).toUpperCase()}
+            title={isHindi ? activeStory.titleHi : activeStory.title}
+            themePill={
+              isHindi
+                ? activeStory.babyBrainBenefitHi
+                : activeStory.babyBrainBenefit
+            }
+            readTimeLabel={`${String(activeStory.readTime || '5 MIN').toUpperCase()} READ`}
+            imageUrl={activeStory.imageUrl}
+            storyHeading={isHindi ? activeStory.titleHi : activeStory.title}
+            storyBody={isHindi ? activeStory.fullStoryHi : activeStory.fullStory}
+            moralText={isHindi ? activeStory.sanskarMoralHi : activeStory.sanskarMoral}
+            completed={Boolean(readStories[activeStory.id])}
+            ctaLabel={isHindi ? 'कथा पूर्ण हुई (Mark as Completed)' : 'Mark Story as Complete'}
+            onComplete={() => {
+              handleMarkAsRead(activeStory.id);
+              setActiveStory(null);
+            }}
+            onBack={() => setActiveStory(null)}
+          />
+        )}
       </Modal>
     </SafeAreaView>
   );

@@ -9,7 +9,7 @@ import {
   Dimensions,
   Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import Video, { VideoRef } from 'react-native-video';
@@ -24,6 +24,11 @@ import {
   Play,
   Pause,
   RotateCcw,
+  RotateCw,
+  Shuffle,
+  Repeat,
+  PlusCircle,
+  MoreHorizontal,
   Volume2,
   X,
   Clock,
@@ -294,6 +299,7 @@ const AUDIO_TRACKS: AudioTrack[] = [
 
 export const GarbhSanskarAudioScreen: React.FC = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const activeProgramId = useAuthStore((s) => s.activeProgramId);
@@ -314,6 +320,10 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isShuffled, setIsShuffled] = useState<boolean>(false);
+  const [isRepeating, setIsRepeating] = useState<boolean>(true);
+  const [isFavTrack, setIsFavTrack] = useState<boolean>(false);
+  const [isSavedTrack, setIsSavedTrack] = useState<boolean>(false);
   const [playbackSeconds, setPlaybackSeconds] = useState<number>(0);
   const [durationSeconds, setDurationSeconds] = useState<number>(300);
   const [streamError, setStreamError] = useState<boolean>(false);
@@ -342,7 +352,7 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
           setTracks(merged.length > 0 ? merged : initialTracks);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [activeProgramId, subscribedPrograms]);
 
   const audioHeaderSubtitle =
@@ -351,16 +361,16 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
         ? 'संतान वैल्यूज, शांत संगीत व शयन लोरी'
         : 'Santan Values, Calm & Bedtime Audio'
       : activeProgramId === 'prodigy'
-      ? isHindi
-        ? '0–36 माह ध्वनि, राग व संज्ञानात्मक नाद'
-        : '0–36m Phonetics, Ragas & Brain Beats'
-      : activeProgramId === 'post_natal'
-      ? isHindi
-        ? 'सूतिका विश्राम व नवजात लोरी'
-        : 'Post-Natal Healing & Newborn Lullabies'
-      : isHindi
-      ? '432Hz पवित्र राग, श्लोक व गर्भ लोरी'
-      : '432Hz Healing Raagas, Shlokas & Lullabies';
+        ? isHindi
+          ? '0–36 माह ध्वनि, राग व संज्ञानात्मक नाद'
+          : '0–36m Phonetics, Ragas & Brain Beats'
+        : activeProgramId === 'post_natal'
+          ? isHindi
+            ? 'सूतिका विश्राम व नवजात लोरी'
+            : 'Post-Natal Healing & Newborn Lullabies'
+          : isHindi
+            ? '432Hz पवित्र राग, श्लोक व गर्भ लोरी'
+            : '432Hz Healing Raagas, Shlokas & Lullabies';
 
   const categories = [
     { id: 'all', label: isHindi ? 'सभी नाद' : 'All Audio' },
@@ -583,138 +593,187 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
         transparent={true}
         onRequestClose={() => setActiveTrack(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.playerModalCard}>
-            {/* Modal Header */}
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalCategory}>
-                  {activeTrack
-                    ? isHindi
-                      ? activeTrack.categoryLabelHi
-                      : activeTrack.categoryLabel
-                    : ''}
-                </Text>
-                <Text style={styles.modalTitle} numberOfLines={2}>
-                  {activeTrack
-                    ? isHindi
-                      ? activeTrack.titleHi
-                      : activeTrack.title
-                    : ''}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.closeBtn}
-                onPress={() => setActiveTrack(null)}
-              >
-                <X size={22} color="#0F172A" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Scrollable Player Content */}
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 24 }}
+        <View style={[styles.darkModalContainer, { paddingTop: Math.max(insets.top, 36) }]}>
+          <View style={styles.darkGlowTopLeft} pointerEvents="none" />
+          <View style={styles.darkGlowTopRight} pointerEvents="none" />
+          <View style={styles.darkTopBar}>
+            <TouchableOpacity
+              style={[styles.darkIconBtn, { zIndex: 20 }]}
+              hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+              onPress={() => {
+                setIsPlaying(false);
+                setActiveTrack(null);
+              }}
             >
-              {activeTrack && (
-                <>
+              <X size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View style={{ alignItems: 'center', flex: 1 }}>
+              <Text style={styles.darkTopOverline}>PLAYING FROM GUIDED AUDIO</Text>
+              <Text style={styles.darkTopSubtitle} numberOfLines={1}>
+                {activeTrack
+                  ? String(isHindi ? activeTrack.categoryLabelHi : activeTrack.categoryLabel).toUpperCase()
+                  : 'RAGAS & MELODIES'}
+              </Text>
+            </View>
+            <View style={styles.darkIconBtn}>
+              <MoreHorizontal size={20} color="#FFFFFF" />
+            </View>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.darkScroll}
+          >
+            {activeTrack && (
+              <>
+                <View style={styles.artworkWrap}>
                   <Image
                     source={{ uri: activeTrack.imageUrl }}
-                    style={styles.modalHeroImage}
+                    style={styles.artworkImg}
                     resizeMode="cover"
                   />
+                </View>
 
-                  {/* Player Controls Card */}
-                  <View style={styles.playerControlsCard}>
-                    {/* Progress Bar */}
-                    <View style={styles.playerProgressRow}>
-                      <Text style={styles.timerText}>{formatSeconds(playbackSeconds)}</Text>
-                      <View style={styles.progressTrack}>
-                        <View style={[styles.progressFill, { width: `${Math.min(100, (playbackSeconds / Math.max(1, durationSeconds)) * 100)}%` }]} />
-                      </View>
-                      <Text style={styles.timerText}>{activeTrack.duration}</Text>
-                    </View>
-
-                    {activeTrack.audioUrl && !streamError && (
-                      <Video
-                        ref={videoRef}
-                        source={{ uri: activeTrack.audioUrl }}
-                        paused={!isPlaying}
-                        playInBackground={false}
-                        ignoreSilentSwitch="ignore"
-                        onLoad={(meta) => {
-                          if (meta?.duration && meta.duration > 0) {
-                            setDurationSeconds(Math.round(meta.duration));
-                          }
-                        }}
-                        onProgress={(prog) => {
-                          if (typeof prog?.currentTime === 'number') {
-                            setPlaybackSeconds(Math.floor(prog.currentTime));
-                          }
-                        }}
-                        onEnd={() => {
-                          setIsPlaying(false);
-                          setPlaybackSeconds(0);
-                        }}
-                        onError={() => {
-                          setStreamError(true);
-                        }}
-                        style={{ width: 0, height: 0, opacity: 0 }}
-                      />
-                    )}
-
-                    {/* Central Play/Pause Controls */}
-                    <View style={styles.mainControlsRow}>
-                      <TouchableOpacity
-                        style={styles.secondaryControlBtn}
-                        onPress={() => handleSeekBy(-15)}
-                      >
-                        <RotateCcw size={18} color="#64748B" />
-                        <Text style={styles.skipText}>-15s</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.mainPlayBtn}
-                        activeOpacity={0.88}
-                        onPress={() => setIsPlaying(!isPlaying)}
-                      >
-                        {isPlaying ? (
-                          <Pause size={24} color="#FFFFFF" />
-                        ) : (
-                          <Play size={24} color="#FFFFFF" fill="#FFFFFF" />
-                        )}
-                      </TouchableOpacity>
-
-                      <View style={styles.instrumentBadge}>
-                        <Volume2 size={16} color="#7C3AED" />
-                        <Text style={styles.instrumentText}>
-                          {isHindi ? activeTrack.instrumentHi : activeTrack.instrument}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Fetal Cognitive Benefit Card */}
-                  <View style={styles.benefitCard}>
-                    <View style={styles.benefitHeader}>
-                      <Brain size={18} color="#7C3AED" />
-                      <Text style={styles.benefitTitle}>
-                        {isHindi ? 'शिशु के मस्तिष्क को लाभ' : 'Fetal Auditory & Cognitive Benefit'}
-                      </Text>
-                    </View>
-                    <Text style={styles.benefitText}>
-                      {isHindi ? activeTrack.fetalBenefitHi : activeTrack.fetalBenefit}
+                <View style={styles.darkTitleRow}>
+                  <View style={{ flex: 1, paddingRight: 12 }}>
+                    <Text style={styles.darkTitle}>
+                      {isHindi ? activeTrack.titleHi : activeTrack.title}
+                    </Text>
+                    <Text style={styles.darkSubtitle}>
+                      {isHindi ? activeTrack.instrumentHi : activeTrack.instrument} • {activeTrack.duration}
                     </Text>
                   </View>
+                  <TouchableOpacity onPress={() => setIsFavTrack((p) => !p)} style={{ padding: 6 }}>
+                    <Heart
+                      size={22}
+                      color={isFavTrack ? '#1DB954' : '#9CA3AF'}
+                      fill={isFavTrack ? '#1DB954' : 'transparent'}
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setIsSavedTrack((p) => !p)} style={{ padding: 6 }}>
+                    <PlusCircle size={22} color={isSavedTrack ? '#1DB954' : '#D1D5DB'} />
+                  </TouchableOpacity>
+                </View>
 
-                  {/* Sacred Description */}
-                  <Text style={styles.fullDescText}>
-                    {isHindi ? activeTrack.fullDescHi : activeTrack.fullDesc}
+                <View style={styles.darkProgressWrap}>
+                  <View style={styles.darkProgressTrack}>
+                    <View
+                      style={[
+                        styles.darkProgressFill,
+                        { width: `${Math.min(100, (playbackSeconds / Math.max(1, durationSeconds)) * 100)}%` },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.darkProgressThumb,
+                        { left: `${Math.min(100, (playbackSeconds / Math.max(1, durationSeconds)) * 100)}%` },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.darkTimeRow}>
+                    <Text style={styles.darkTimeText}>{formatSeconds(playbackSeconds)}</Text>
+                    <Text style={styles.darkTimeText}>{activeTrack.duration}</Text>
+                  </View>
+                </View>
+
+                {activeTrack.audioUrl && !streamError && (
+                  <Video
+                    ref={videoRef}
+                    source={{ uri: activeTrack.audioUrl }}
+                    paused={!isPlaying}
+                    repeat={isRepeating}
+                    playInBackground={false}
+                    ignoreSilentSwitch="ignore"
+                    onLoad={(meta) => {
+                      if (meta?.duration && meta.duration > 0) {
+                        setDurationSeconds(Math.round(meta.duration));
+                      }
+                    }}
+                    onProgress={(prog) => {
+                      if (typeof prog?.currentTime === 'number') {
+                        setPlaybackSeconds(Math.floor(prog.currentTime));
+                      }
+                    }}
+                    onEnd={() => {
+                      if (!isRepeating) {
+                        setIsPlaying(false);
+                        setPlaybackSeconds(0);
+                      }
+                    }}
+                    onError={() => {
+                      setStreamError(true);
+                    }}
+                    style={{ width: 0, height: 0, opacity: 0 }}
+                  />
+                )}
+
+                <View style={styles.darkControlsRow}>
+                  <TouchableOpacity onPress={() => setIsShuffled((p) => !p)} style={{ padding: 8 }}>
+                    <Shuffle size={20} color={isShuffled ? '#1DB954' : '#D1D5DB'} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.darkSkipBtn}
+                    onPress={() => handleSeekBy(-10)}
+                  >
+                    <RotateCcw size={22} color="#FFFFFF" />
+                    <Text style={styles.darkSkipTxt}>-10s</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.darkPlayBtn}
+                    activeOpacity={0.85}
+                    onPress={() => setIsPlaying(!isPlaying)}
+                  >
+                    {isPlaying ? (
+                      <Pause size={26} color="#000000" fill="#000000" />
+                    ) : (
+                      <Play size={26} color="#000000" fill="#000000" />
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.darkSkipBtn}
+                    onPress={() => handleSeekBy(10)}
+                  >
+                    <RotateCw size={22} color="#FFFFFF" />
+                    <Text style={styles.darkSkipTxt}>+10s</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => setIsRepeating((p) => !p)} style={{ padding: 8 }}>
+                    <Repeat size={20} color={isRepeating ? '#1DB954' : '#9CA3AF'} />
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.darkStatusCaption}>
+                  {isPlaying
+                    ? isHindi
+                      ? 'पवित्र नाद चल रहा है • शांत रहें'
+                      : 'Playing Sacred Sound • Stay Mindful'
+                    : isHindi
+                      ? 'सुनने के लिए प्ले दबाएं'
+                      : 'Tap Play to Begin Audio Session'}
+                </Text>
+
+                {/* Dark Benefit & Sacred Description */}
+                <View style={styles.darkBenefitBox}>
+                  <View style={styles.benefitHeader}>
+                    <Brain size={18} color="#1DB954" />
+                    <Text style={styles.darkBenefitTitle}>
+                      {isHindi ? 'शिशु के मस्तिष्क को लाभ' : 'Fetal Auditory & Cognitive Benefit'}
+                    </Text>
+                  </View>
+                  <Text style={styles.darkBenefitText}>
+                    {isHindi ? activeTrack.fetalBenefitHi : activeTrack.fetalBenefit}
                   </Text>
-                </>
-              )}
-            </ScrollView>
-          </View>
+                </View>
+
+                <Text style={styles.darkDescText}>
+                  {isHindi ? activeTrack.fullDescHi : activeTrack.fullDesc}
+                </Text>
+              </>
+            )}
+          </ScrollView>
         </View>
       </Modal>
     </SafeAreaView>
@@ -1118,5 +1177,173 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: '#334155',
     marginBottom: 16,
+  },
+  darkModalContainer: {
+    flex: 1,
+    backgroundColor: '#121212',
+    paddingTop: 18,
+  },
+  darkGlowTopLeft: {
+    position: 'absolute',
+    top: -40,
+    left: -60,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(20, 74, 82, 0.55)',
+  },
+  darkGlowTopRight: {
+    position: 'absolute',
+    top: -20,
+    right: -60,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(130, 68, 28, 0.45)',
+  },
+  darkTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+  },
+  darkIconBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  darkTopOverline: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 1,
+  },
+  darkTopSubtitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginTop: 2,
+  },
+  darkScroll: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  artworkWrap: {
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 22,
+  },
+  artworkImg: {
+    width: 210,
+    height: 210,
+    borderRadius: 16,
+  },
+  darkTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  darkTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 26,
+  },
+  darkSubtitle: {
+    fontSize: 12.5,
+    color: '#9CA3AF',
+    marginTop: 3,
+    fontWeight: '600',
+  },
+  darkProgressWrap: {
+    marginBottom: 14,
+  },
+  darkProgressTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#3E3E3E',
+    marginBottom: 8,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  darkProgressFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: '#1DB954',
+  },
+  darkProgressThumb: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#1DB954',
+    marginLeft: -6,
+  },
+  darkTimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  darkTimeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#9CA3AF',
+  },
+  darkControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: 8,
+  },
+  darkSkipBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  darkSkipTxt: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#D1D5DB',
+  },
+  darkPlayBtn: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#1DB954',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  darkStatusCaption: {
+    textAlign: 'center',
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginTop: 6,
+    marginBottom: 18,
+    fontWeight: '600',
+  },
+  darkBenefitBox: {
+    backgroundColor: '#1E1E1E',
+    borderRadius: 16,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#2E2E2E',
+    marginBottom: 14,
+  },
+  darkBenefitTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  darkBenefitText: {
+    fontSize: 13.5,
+    color: '#D1D5DB',
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  darkDescText: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    lineHeight: 22,
   },
 });

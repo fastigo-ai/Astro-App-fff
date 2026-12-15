@@ -16,6 +16,7 @@ import {
   Video,
   Phone,
   FileText,
+  Upload,
 } from 'lucide-react';
 
 const CATEGORY_META: Record<string, { label: string; icon: any; color: string }> = {
@@ -32,6 +33,7 @@ export default function BeejConsultationsAdminPage() {
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Request edit drafts keyed by request id
@@ -87,6 +89,33 @@ export default function BeejConsultationsAdminPage() {
   const showToast = (msg: string) => {
     setStatusMsg(msg);
     setTimeout(() => setStatusMsg(null), 3500);
+  };
+
+  const handleUploadDoc = async (
+    reqId: string,
+    field: 'prescriptionUrl' | 'dietChartUrl' | 'astrologyReportUrl',
+    file?: File | null
+  ) => {
+    if (!file) return;
+    const key = `${reqId}_${field}`;
+    setUploadingKey(key);
+    try {
+      const res = await api.uploadMedia(file);
+      if (res?.url) {
+        setDrafts((prev) => ({
+          ...prev,
+          [reqId]: { ...(prev[reqId] || {}), [field]: res.url },
+        }));
+        showToast('Uploaded document to Cloudinary! Click "Update & Sync" to send to user.');
+      } else {
+        showToast('Upload failed. Please paste a valid URL.');
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+      showToast('Upload failed. Check backend Cloudinary config.');
+    } finally {
+      setUploadingKey(null);
+    }
   };
 
   const handleSavePlan = async (category: string) => {
@@ -475,15 +504,33 @@ export default function BeejConsultationsAdminPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-600 mb-1">Scheduled Date & Time</label>
-                        <input
-                          placeholder="e.g. 18 Dec, 4:00 PM"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
-                          value={d.scheduledAt || ''}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [req.id]: { ...d, scheduledAt: e.target.value } }))
-                          }
-                        />
+                        <label className="block text-xs font-bold text-slate-600 mb-1">Scheduled Date &amp; Time</label>
+                        <div className="flex gap-2">
+                          <input
+                            placeholder="e.g. 18 Dec, 4:00 PM"
+                            className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+                            value={d.scheduledAt || ''}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [req.id]: { ...d, scheduledAt: e.target.value } }))
+                            }
+                          />
+                          <input
+                            type="datetime-local"
+                            title="Pick Date & Time"
+                            className="w-10 border border-slate-300 rounded-xl px-1.5 py-2 text-xs text-slate-700"
+                            onChange={(e) => {
+                              if (!e.target.value) return;
+                              const formatted = new Date(e.target.value).toLocaleString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              });
+                              setDrafts((prev) => ({ ...prev, [req.id]: { ...d, scheduledAt: formatted } }));
+                            }}
+                          />
+                        </div>
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-600 mb-1">Call / Video Call Link</label>
@@ -501,16 +548,30 @@ export default function BeejConsultationsAdminPage() {
                     {req.category === 'ayurvedic' && (
                       <div>
                         <label className="block text-xs font-bold text-slate-600 mb-1">
-                          Prescription Document URL (PDF / Image)
+                          Prescription Document URL (PDF / Image — Cloudinary)
                         </label>
-                        <input
-                          placeholder="https://res.cloudinary.com/.../prescription.pdf"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
-                          value={d.prescriptionUrl || ''}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [req.id]: { ...d, prescriptionUrl: e.target.value } }))
-                          }
-                        />
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            placeholder="https://res.cloudinary.com/.../prescription.pdf"
+                            className="flex-1 min-w-[220px] border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+                            value={d.prescriptionUrl || ''}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [req.id]: { ...d, prescriptionUrl: e.target.value } }))
+                            }
+                          />
+                          <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>
+                              {uploadingKey === `${req.id}_prescriptionUrl` ? 'Uploading...' : 'Upload to Cloudinary'}
+                            </span>
+                            <input
+                              type="file"
+                              accept=".pdf,image/*"
+                              className="hidden"
+                              onChange={(e) => handleUploadDoc(req.id, 'prescriptionUrl', e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
                       </div>
                     )}
 
@@ -518,16 +579,28 @@ export default function BeejConsultationsAdminPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-bold text-slate-600 mb-1">
-                            Fertility-Based Diet Chart URL (PDF / Image)
+                            Fertility-Based Diet Chart URL (PDF / Image — Cloudinary)
                           </label>
-                          <input
-                            placeholder="https://res.cloudinary.com/.../diet-chart.pdf"
-                            className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
-                            value={d.dietChartUrl || ''}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({ ...prev, [req.id]: { ...d, dietChartUrl: e.target.value } }))
-                            }
-                          />
+                          <div className="flex gap-2">
+                            <input
+                              placeholder="https://res.cloudinary.com/.../diet-chart.pdf"
+                              className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+                              value={d.dietChartUrl || ''}
+                              onChange={(e) =>
+                                setDrafts((prev) => ({ ...prev, [req.id]: { ...d, dietChartUrl: e.target.value } }))
+                              }
+                            />
+                            <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>{uploadingKey === `${req.id}_dietChartUrl` ? '...' : 'Upload'}</span>
+                              <input
+                                type="file"
+                                accept=".pdf,image/*"
+                                className="hidden"
+                                onChange={(e) => handleUploadDoc(req.id, 'dietChartUrl', e.target.files?.[0])}
+                              />
+                            </label>
+                          </div>
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-slate-600 mb-1">Diet Chart Summary</label>
@@ -563,16 +636,30 @@ export default function BeejConsultationsAdminPage() {
                     {req.category === 'astrological' && (
                       <div>
                         <label className="block text-xs font-bold text-slate-600 mb-1">
-                          Astrology Report / Remedies PDF URL (Optional)
+                          Astrology Report / Remedies PDF URL (Optional — Cloudinary)
                         </label>
-                        <input
-                          placeholder="https://res.cloudinary.com/.../astrology-report.pdf"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
-                          value={d.astrologyReportUrl || ''}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [req.id]: { ...d, astrologyReportUrl: e.target.value } }))
-                          }
-                        />
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            placeholder="https://res.cloudinary.com/.../astrology-report.pdf"
+                            className="flex-1 min-w-[220px] border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+                            value={d.astrologyReportUrl || ''}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({ ...prev, [req.id]: { ...d, astrologyReportUrl: e.target.value } }))
+                            }
+                          />
+                          <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>
+                              {uploadingKey === `${req.id}_astrologyReportUrl` ? 'Uploading...' : 'Upload to Cloudinary'}
+                            </span>
+                            <input
+                              type="file"
+                              accept=".pdf,image/*"
+                              className="hidden"
+                              onChange={(e) => handleUploadDoc(req.id, 'astrologyReportUrl', e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
                       </div>
                     )}
 

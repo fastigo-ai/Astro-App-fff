@@ -879,7 +879,15 @@ export interface IDailyActivityRecord {
     icon?: string;
     description?: string;
     steps?: string[];
+    bannerUrl?: string;
     mediaUrl?: string;
+    mediaUrls?: string[];
+    audioUrl?: string;
+    quiz?: {
+      question: string;
+      options: string[];
+      correctIndex: number;
+    };
   }>;
   updatedAt?: string;
 }
