@@ -948,6 +948,10 @@ const SEED_STORIES: IStoryRecord[] = [
 const SEED_AUDIOS: IAudioTrackRecord[] = [
   {
     id: 'a1',
+    programId: 'beej_sanskar',
+    programIds: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
+    isFeatured: true,
     title: 'Raag Yaman & 432Hz Fetal Calm',
     titleHi: 'राग यमन व 432Hz शांति नाद',
     category: 'raagas',
@@ -971,6 +975,10 @@ const SEED_AUDIOS: IAudioTrackRecord[] = [
   },
   {
     id: 'a2',
+    programId: 'beej_sanskar',
+    programIds: ['beej_sanskar', 'garbh_sanskar', 'bal_sanskar'],
+    linkedCourses: ['beej_sanskar', 'garbh_sanskar', 'bal_sanskar'],
+    isFeatured: true,
     title: 'Gayatri Mahamantra & Vedic Sunrise',
     titleHi: 'गायत्री महामंत्र व वैदिक प्रभात',
     category: 'mantras',
@@ -1105,15 +1113,36 @@ router.get('/stories', async (req: Request, res: Response, next: NextFunction) =
     if (category && category !== 'all') {
       items = items.filter(s => s.category === category);
     }
-    const programId = req.query.programId as string | undefined;
+    const programId = (req.query.courseId || req.query.programId) as string | undefined;
     if (programId && programId !== 'all') {
-      const matched = items.filter((s: any) =>
-        s.programId === programId ||
-        (Array.isArray(s.programIds) && s.programIds.includes(programId))
-      );
-      if (matched.length > 0) items = matched;
+      const matched = items.filter((s: any) => {
+        const linked = Array.isArray(s.linkedCourses) ? s.linkedCourses : [];
+        const progIds = Array.isArray(s.programIds) ? s.programIds : [];
+        return (
+          (!s.programId && linked.length === 0 && progIds.length === 0) ||
+          s.programId === 'all' ||
+          s.programId === programId ||
+          linked.includes('all') ||
+          linked.includes(programId) ||
+          progIds.includes('all') ||
+          progIds.includes(programId)
+        );
+      });
+      items = matched;
     }
-    return res.status(200).json({ success: true, data: items });
+    if (req.query.featured === 'true') {
+      items = items.filter((s: any) => Boolean(s.isFeatured));
+    }
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    if (search) {
+      items = items.filter((s: any) =>
+        `${s.title || ''} ${s.titleHi || ''} ${s.categoryLabel || ''} ${s.shortDesc || ''} ${s.sanskarMoral || ''}`
+          .toLowerCase()
+          .includes(search)
+      );
+    }
+    const featured = items.filter((s: any) => Boolean(s.isFeatured));
+    return res.status(200).json({ success: true, data: items, featured });
   } catch (error) {
     next(error);
   }
@@ -1122,9 +1151,18 @@ router.get('/stories', async (req: Request, res: Response, next: NextFunction) =
 router.post('/stories', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
+    const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
+      ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
+      : Array.isArray(req.body.programIds) && req.body.programIds.length > 0
+      ? req.body.programIds.map((c: any) => String(c).trim()).filter(Boolean)
+      : [String(req.body.programId || 'all').trim()];
     const created = await StoriesCollection.insert({
       id: `s_${Date.now()}`,
       ...req.body,
+      programId: linked[0] || req.body.programId || 'all',
+      programIds: linked,
+      linkedCourses: linked,
+      isFeatured: Boolean(req.body.isFeatured),
     });
     return res.status(201).json({ success: true, data: created });
   } catch (error) {
@@ -1134,8 +1172,30 @@ router.post('/stories', authMiddleware, requireAdmin, async (req: Request, res: 
 
 router.put('/stories/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const updated = await StoriesCollection.update(String(req.params.id), req.body);
+    const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
+      ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
+      : Array.isArray(req.body.programIds) && req.body.programIds.length > 0
+      ? req.body.programIds.map((c: any) => String(c).trim()).filter(Boolean)
+      : undefined;
+    const updated = await StoriesCollection.update(String(req.params.id), {
+      ...req.body,
+      ...(linked ? { programId: linked[0], programIds: linked, linkedCourses: linked } : {}),
+      ...(req.body.isFeatured !== undefined ? { isFeatured: Boolean(req.body.isFeatured) } : {}),
+    });
     if (!updated) return res.status(404).json({ success: false, error: 'Story not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/stories/:id/feature', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const existing = StoriesCollection.read().find((s: any) => !s.is_deleted && (s.id === id || s._id === id));
+    if (!existing) return res.status(404).json({ success: false, error: 'Story not found' });
+    const nextFeatured = req.body?.isFeatured !== undefined ? Boolean(req.body.isFeatured) : !(existing as any).isFeatured;
+    const updated = await StoriesCollection.update(id, { isFeatured: nextFeatured } as any);
     return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
@@ -1158,24 +1218,61 @@ router.get('/audios', async (req: Request, res: Response, next: NextFunction) =>
     if (items.length === 0) {
       for (const a of SEED_AUDIOS) await AudioTracksCollection.insert(a);
       items = AudioTracksCollection.read().filter(a => !a.is_deleted);
+    } else {
+      let migrated = false;
+      for (const seed of SEED_AUDIOS) {
+        const existing = items.find((x: any) => x.id === seed.id) as any;
+        if (existing && (!Array.isArray(existing.linkedCourses) || existing.linkedCourses.length === 0)) {
+          await AudioTracksCollection.update(seed.id, {
+            programId: seed.programId,
+            programIds: seed.programIds,
+            linkedCourses: seed.linkedCourses,
+            ...(existing.isFeatured === undefined ? { isFeatured: seed.isFeatured } : {}),
+          } as any);
+          migrated = true;
+        }
+      }
+      if (migrated) items = AudioTracksCollection.read().filter(a => !a.is_deleted);
     }
     const category = req.query.category as string | undefined;
     if (category && category !== 'all') {
       items = items.filter(a => a.category === category);
     }
-    const programId = req.query.programId as string | undefined;
+    const programId = (req.query.courseId || req.query.programId) as string | undefined;
     if (programId && programId !== 'all') {
       const normalizedProgram = programId.startsWith('garbh_sanskar') ? 'garbh_sanskar' : programId;
-      const matched = items.filter((a: any) =>
-        !a.programId ||
-        a.programId === 'all' ||
-        a.programId === programId ||
-        a.programId === normalizedProgram ||
-        (Array.isArray(a.programIds) && (a.programIds.includes(programId) || a.programIds.includes(normalizedProgram)))
-      );
+      const matched = items.filter((a: any) => {
+        const linked = Array.isArray(a.linkedCourses) ? a.linkedCourses : [];
+        const progIds = Array.isArray(a.programIds) ? a.programIds : [];
+        return (
+          (!a.programId && linked.length === 0 && progIds.length === 0) ||
+          a.programId === 'all' ||
+          a.programId === programId ||
+          a.programId === normalizedProgram ||
+          linked.includes('all') ||
+          linked.includes(programId) ||
+          linked.includes(normalizedProgram) ||
+          progIds.includes('all') ||
+          progIds.includes(programId) ||
+          progIds.includes(normalizedProgram)
+        );
+      });
       items = matched;
     }
-    return res.status(200).json({ success: true, data: items });
+    const featuredOnly = req.query.featured === 'true';
+    if (featuredOnly) {
+      items = items.filter((a: any) => Boolean(a.isFeatured));
+    }
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    if (search) {
+      items = items.filter((a: any) =>
+        `${a.title || ''} ${a.titleHi || ''} ${a.categoryLabel || ''} ${a.shortDesc || ''} ${a.instrument || ''} ${a.frequency || ''}`
+          .toLowerCase()
+          .includes(search)
+      );
+    }
+    const featured = items.filter((a: any) => Boolean(a.isFeatured));
+    return res.status(200).json({ success: true, data: items, featured });
   } catch (error) {
     next(error);
   }
@@ -1184,10 +1281,18 @@ router.get('/audios', async (req: Request, res: Response, next: NextFunction) =>
 router.post('/audios', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
+    const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
+      ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
+      : Array.isArray(req.body.programIds) && req.body.programIds.length > 0
+      ? req.body.programIds.map((c: any) => String(c).trim()).filter(Boolean)
+      : [String(req.body.programId || 'all').trim()];
     const created = await AudioTracksCollection.insert({
       id: `a_${Date.now()}`,
-      programId: req.body.programId || 'all',
       ...req.body,
+      programId: linked[0] || req.body.programId || 'all',
+      programIds: linked,
+      linkedCourses: linked,
+      isFeatured: Boolean(req.body.isFeatured),
     });
     return res.status(201).json({ success: true, data: created });
   } catch (error) {
@@ -1197,8 +1302,30 @@ router.post('/audios', authMiddleware, requireAdmin, async (req: Request, res: R
 
 router.put('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const updated = await AudioTracksCollection.update(String(req.params.id), req.body);
+    const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
+      ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
+      : Array.isArray(req.body.programIds) && req.body.programIds.length > 0
+      ? req.body.programIds.map((c: any) => String(c).trim()).filter(Boolean)
+      : undefined;
+    const updated = await AudioTracksCollection.update(String(req.params.id), {
+      ...req.body,
+      ...(linked ? { programId: linked[0], programIds: linked, linkedCourses: linked } : {}),
+      ...(req.body.isFeatured !== undefined ? { isFeatured: Boolean(req.body.isFeatured) } : {}),
+    });
     if (!updated) return res.status(404).json({ success: false, error: 'Audio track not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/audios/:id/feature', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const existing = AudioTracksCollection.read().find((a: any) => !a.is_deleted && (a.id === id || a._id === id));
+    if (!existing) return res.status(404).json({ success: false, error: 'Audio track not found' });
+    const nextFeatured = req.body?.isFeatured !== undefined ? Boolean(req.body.isFeatured) : !(existing as any).isFeatured;
+    const updated = await AudioTracksCollection.update(id, { isFeatured: nextFeatured } as any);
     return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);

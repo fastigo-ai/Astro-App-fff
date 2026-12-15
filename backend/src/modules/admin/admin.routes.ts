@@ -5,6 +5,8 @@ import { classesController } from '../classes/classes.controller';
 import { coursesController } from '../courses/courses.controller';
 import { activityController } from '../activity/activity.controller';
 import { beejConsultationsController } from '../consultations/beejConsultations.controller';
+import { activityService } from '../activity/activity.service';
+import { momService } from '../mom/mom.service';
 import {
   authMiddleware,
   requireAdmin,
@@ -40,6 +42,25 @@ router.get('/stats', adminController.getStats);
 router.get('/users', adminController.getUsers);
 router.get('/payments', adminController.getPayments);
 router.get('/kicks', adminController.listKicks);
+router.get('/fertility/users', async (req, res, next) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const data = await momService.listAllFertilityTrackers(search);
+    return res.status(200).json({ success: true, count: data.users.length, data: data.users, summary: data.summary });
+  } catch (error) {
+    next(error);
+  }
+});
+router.get('/daily-progress/users', async (req, res, next) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const courseId = typeof req.query.courseId === 'string' ? req.query.courseId : undefined;
+    const data = activityService.listAllDailyProgress(search, courseId);
+    return res.status(200).json({ success: true, count: data.users.length, data: data.users, summary: data.summary });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Course Programs Management
 router.post('/courses', coursesController.adminCreateCourse);

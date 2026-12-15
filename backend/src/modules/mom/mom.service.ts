@@ -5,7 +5,13 @@ import {
   waterLogRepository,
   weightLogRepository,
 } from './mom.repository';
-import { PreconceiveCollection, UserJourneysCollection, GameScoresCollection } from '../../shared/db/dbStore';
+import {
+  PreconceiveCollection,
+  UserJourneysCollection,
+  GameScoresCollection,
+  SubscriptionsCollection,
+} from '../../shared/db/dbStore';
+import { adminRepository } from '../admin/admin.repository';
 import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 
 function sortNewestFirst<T extends { createdAt?: string }>(items: T[]): T[] {
@@ -487,6 +493,82 @@ export const momService = {
   async getGameScore(phone: string) {
     const rec = await GameScoresCollection.findOne({ phone } as any);
     return rec || { phone, totalPoints: 120 };
+  },
+
+  async listAllFertilityTrackers(search?: string) {
+    const preconceiveList = PreconceiveCollection.read().filter((r: any) => !r.is_deleted && r.phone) as any[];
+    const journeyList = UserJourneysCollection.read().filter(
+      (j: any) => !j.is_deleted && j.phone && (j.lmp_date || j.stage === 'preconception')
+    ) as any[];
+    const allUsers = adminRepository.getAllUsers().filter((u: any) => !u.is_deleted);
+    const allSubs = SubscriptionsCollection.read().filter((s: any) => !s.is_deleted && s.status === 'active');
+
+    const phoneMap = new Map<string, string>();
+    for (const r of preconceiveList) {
+      const p = normalizePhoneNumber(r.phone) || String(r.phone);
+      if (p) phoneMap.set(p, r.phone);
+    }
+    for (const j of journeyList) {
+      const p = normalizePhoneNumber(j.phone) || String(j.phone);
+      if (p && !phoneMap.has(p)) phoneMap.set(p, j.phone);
+    }
+
+    const results: any[] = [];
+    for (const [normPhone, rawPhone] of phoneMap.entries()) {
+      const profile = await this.getFertilityProfile(normPhone);
+      const user = allUsers.find(
+        (u: any) => (normalizePhoneNumber(u.phone) || u.phone) === normPhone || u.phone === rawPhone
+      ) as any;
+      const userSubs = allSubs.filter(
+        (s: any) => (normalizePhoneNumber(s.phone) || s.phone) === normPhone || s.phone === rawPhone
+      );
+      const enrolledCourses = Array.from(
+        new Set(userSubs.map((s: any) => s.programId || s.courseId || s.planName).filter(Boolean))
+      );
+
+      const logsObj = profile.dailyLogs || {};
+      const logsList = Object.values(logsObj).sort((a: any, b: any) =>
+        String(b.date || '').localeCompare(String(a.date || ''))
+      );
+
+      results.push({
+        ...profile,
+        phone: normPhone,
+        userName: user?.name || user?.fullName || 'Mother / User',
+        partnerName: user?.husbandName || user?.fatherName || '',
+        email: user?.email || '',
+        enrolledCourses,
+        logsList,
+        totalLogsCount: logsList.length,
+        lastActiveDate: (logsList[0] as any)?.date || profile.lmpDate || null,
+      });
+    }
+
+    // Sort by most recently logged / highest fertility score
+    results.sort((a, b) => {
+      const da = String(a.lastActiveDate || '');
+      const db = String(b.lastActiveDate || '');
+      if (db !== da) return db.localeCompare(da);
+      return (b.fertilityScore || 0) - (a.fertilityScore || 0);
+    });
+
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = q
+      ? results.filter((u) =>
+          `${u.userName} ${u.phone} ${u.partnerName} ${u.currentPhase} ${(u.enrolledCourses || []).join(' ')}`
+            .toLowerCase()
+            .includes(q)
+        )
+      : results;
+
+    return {
+      users: filtered,
+      summary: {
+        totalUsers: results.length,
+        ovulatingCount: results.filter((u) => u.isOvulating).length,
+        totalDailyLogs: results.reduce((sum, u) => sum + (u.totalLogsCount || 0), 0),
+      },
+    };
   },
 };
 

@@ -4,9 +4,11 @@ import {
   IDailyActivityRecord,
   IDailyCareNoteRecord,
   UserJourneysCollection,
+  SubscriptionsCollection,
 } from '../../shared/db/dbStore';
 import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 import { activityRepository } from './activity.repository';
+import { adminRepository } from '../admin/admin.repository';
 
 const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord['customActivities']>> = {
   parenting: [
@@ -1017,6 +1019,114 @@ export const activityService = {
     };
 
     return DailyCareNotesCollection.upsert({ month: m, day: d, programId: prog } as any, record);
+  },
+
+  listAllDailyProgress(search?: string, courseId?: string) {
+    const journeys = UserJourneysCollection.read().filter((j: any) => !j.is_deleted && j.phone) as any[];
+    const allUsers = adminRepository.getAllUsers().filter((u: any) => !u.is_deleted);
+    const allSubs = SubscriptionsCollection.read().filter((s: any) => !s.is_deleted && s.status === 'active');
+
+    const TARGET_DAYS: Record<string, number> = {
+      beej_sanskar: 150,
+      garbhdhaan_sanskar: 90,
+      garbh_sanskar: 270,
+      post_natal: 150,
+    };
+
+    const todayMs = new Date(new Date().toISOString().slice(0, 10)).getTime();
+    const entries: any[] = [];
+
+    for (const j of journeys) {
+      const dailyProgress = j.dailyProgress || {};
+      const progKeys = Object.keys(dailyProgress);
+      if (progKeys.length === 0) continue;
+
+      const normPhone = normalizePhoneNumber(j.phone) || String(j.phone);
+      const user = allUsers.find(
+        (u: any) => (normalizePhoneNumber(u.phone) || u.phone) === normPhone || u.phone === j.phone
+      ) as any;
+      const userSubs = allSubs.filter(
+        (s: any) => (normalizePhoneNumber(s.phone) || s.phone) === normPhone || s.phone === j.phone
+      );
+      const enrolledCourses = Array.from(
+        new Set(userSubs.map((s: any) => s.programId || s.courseId || s.planName).filter(Boolean))
+      );
+
+      for (const progId of progKeys) {
+        if (courseId && courseId !== 'all' && progId !== courseId) continue;
+        const p = dailyProgress[progId] || {};
+        const completedDates: string[] = Array.isArray(p.completedDates)
+          ? [...p.completedDates].sort((a, b) => b.localeCompare(a))
+          : [];
+        const byDate: Record<string, string[]> = p.completedActivityIdsByDate || {};
+        const allDates = Array.from(new Set([...completedDates, ...Object.keys(byDate)])).sort((a, b) =>
+          b.localeCompare(a)
+        );
+
+        const lastDate = p.lastCompletedDate || allDates[0] || null;
+        let daysMissed = 0;
+        if (lastDate) {
+          const lastMs = new Date(String(lastDate).slice(0, 10)).getTime();
+          if (!isNaN(lastMs)) {
+            daysMissed = Math.max(0, Math.floor((todayMs - lastMs) / 86400000));
+          }
+        }
+
+        const targetDays = TARGET_DAYS[progId] || 150;
+        const totalDaysCompleted = completedDates.length;
+        const completionPct = Math.min(100, Math.round((totalDaysCompleted / targetDays) * 100));
+
+        const dailyHistory = allDates.map((d) => ({
+          date: d,
+          dayCompleted: completedDates.includes(d),
+          activityIds: Array.isArray(byDate[d]) ? byDate[d] : [],
+          activityCount: Array.isArray(byDate[d]) ? byDate[d].length : 0,
+        }));
+
+        const totalActivitiesCompleted = dailyHistory.reduce((sum, h) => sum + h.activityCount, 0);
+
+        entries.push({
+          id: `${normPhone}_${progId}`,
+          phone: normPhone,
+          userName: user?.name || user?.fullName || 'Mother / User',
+          partnerName: user?.husbandName || user?.fatherName || '',
+          programId: progId,
+          enrolledCourses,
+          streak: Number(p.streak) || 0,
+          lastCompletedDate: lastDate,
+          lastDay: p.lastDay || totalDaysCompleted || 1,
+          totalDaysCompleted,
+          targetDays,
+          completionPct,
+          daysMissed,
+          isAtRisk: daysMissed >= 2,
+          totalActivitiesCompleted,
+          dailyHistory,
+        });
+      }
+    }
+
+    entries.sort((a, b) => {
+      if (b.streak !== a.streak) return b.streak - a.streak;
+      return String(b.lastCompletedDate || '').localeCompare(String(a.lastCompletedDate || ''));
+    });
+
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = q
+      ? entries.filter((e) =>
+          `${e.userName} ${e.phone} ${e.partnerName} ${e.programId}`.toLowerCase().includes(q)
+        )
+      : entries;
+
+    return {
+      users: filtered,
+      summary: {
+        totalUsers: entries.length,
+        activeStreakUsers: entries.filter((e) => e.streak > 0 && !e.isAtRisk).length,
+        atRiskCount: entries.filter((e) => e.isAtRisk).length,
+        totalDaysLogged: entries.reduce((sum, e) => sum + e.totalDaysCompleted, 0),
+      },
+    };
   },
 };
 

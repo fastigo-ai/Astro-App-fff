@@ -629,6 +629,78 @@ class ApiClient {
       body: JSON.stringify({ isFeatured }),
     });
   }
+
+  async listAudios(params?: {
+    search?: string;
+    category?: string;
+    featured?: boolean;
+    courseId?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    if (params?.featured) qs.set('featured', 'true');
+    if (params?.courseId && params.courseId !== 'all') qs.set('courseId', params.courseId);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<{ success: boolean; data: any[]; featured?: any[] }>(`/content/audios${q}`);
+  }
+
+  async toggleAudioFeatured(id: string, isFeatured: boolean) {
+    return this.request<{ success: boolean; data: any }>(`/content/audios/${id}/feature`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isFeatured }),
+    });
+  }
+
+  async listStories(params?: {
+    search?: string;
+    category?: string;
+    featured?: boolean;
+    courseId?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    if (params?.featured) qs.set('featured', 'true');
+    if (params?.courseId && params.courseId !== 'all') qs.set('courseId', params.courseId);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<{ success: boolean; data: any[]; featured?: any[] }>(`/content/stories${q}`);
+  }
+
+  async toggleStoryFeatured(id: string, isFeatured: boolean) {
+    return this.request<{ success: boolean; data: any }>(`/content/stories/${id}/feature`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isFeatured }),
+    });
+  }
+
+  async listFertilityUsers(search?: string) {
+    const q = search ? `?search=${encodeURIComponent(search)}` : '';
+    return this.request<{
+      success: boolean;
+      count: number;
+      data: any[];
+      summary?: { totalUsers: number; ovulatingCount: number; totalDailyLogs: number };
+    }>(`/admin/fertility/users${q}`);
+  }
+
+  async listDailyProgressUsers(search?: string, courseId?: string) {
+    const qs = new URLSearchParams();
+    if (search) qs.set('search', search);
+    if (courseId && courseId !== 'all') qs.set('courseId', courseId);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<{
+      success: boolean;
+      count: number;
+      data: any[];
+      summary?: {
+        totalUsers: number;
+        activeStreakUsers: number;
+        atRiskCount: number;
+        totalDaysLogged: number;
+      };
+    }>(`/admin/daily-progress/users${q}`);
+  }
 }
 
 export const api = new ApiClient();
