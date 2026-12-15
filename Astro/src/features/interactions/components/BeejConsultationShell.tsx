@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import RazorpayCheckout from 'react-native-razorpay';
@@ -22,6 +24,7 @@ import {
   FileText,
   ExternalLink,
   Clock,
+  Calendar,
 } from 'lucide-react-native';
 import { api, baseURL } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
@@ -62,6 +65,52 @@ export interface BeejConsultRequest {
   adminNotes?: string;
   createdAt?: string;
 }
+
+export const PreferredDateField: React.FC<{
+  value: string;
+  onChange: (formatted: string) => void;
+  accentColor?: string;
+}> = ({ value, onChange, accentColor = '#059669' }) => {
+  const [showPicker, setShowPicker] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+
+  const handleDateChange = (_event: any, picked?: Date) => {
+    if (Platform.OS !== 'ios') setShowPicker(false);
+    if (picked) {
+      setSelectedDate(picked);
+      const formatted = picked.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+      onChange(formatted);
+    }
+  };
+
+  return (
+    <View>
+      <TouchableOpacity
+        style={styles.datePickerBtn}
+        activeOpacity={0.8}
+        onPress={() => setShowPicker((prev) => !prev)}
+      >
+        <Calendar size={16} color={accentColor} />
+        <Text style={[styles.datePickerTxt, !value && { color: '#9CA3AF' }]}>
+          {value || 'Select preferred date'}
+        </Text>
+      </TouchableOpacity>
+      {showPicker && (
+        <DateTimePicker
+          value={selectedDate}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'inline' : 'default'}
+          minimumDate={new Date()}
+          onChange={handleDateChange}
+        />
+      )}
+    </View>
+  );
+};
 
 interface ShellProps {
   category: BeejConsultCategory;
@@ -138,20 +187,20 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
           category,
           phone,
         });
-        orderData = orderRes.data?.data;
+        orderData = orderRes.data?.data || orderRes.data;
       } catch {
-        // Fallback to standard subscription order endpoint if needed
-        const subOrderRes = await api.post('/api/v1/subscription/create-order', {
-          planId: `beej_consult_${category}`,
-          amount: Number(plan.price),
-          phone,
-          programId: 'beej_sanskar',
+        // Fallback to /api/create-order if local backend hasn't been restarted yet
+        const fallbackRes = await api.post('/api/create-order', {
+          amount: Math.max(100, Math.round(Number(plan.price) * 100)),
+          currency: 'INR',
+          receipt: `beej_${category}_${Date.now()}`,
+          notes: { category, phone },
         });
-        orderData = subOrderRes.data?.data;
+        orderData = fallbackRes.data?.data || fallbackRes.data;
       }
 
-      const resolvedOrderId = orderData?.orderId || orderData?.id;
-      const resolvedKeyId = orderData?.keyId;
+      const resolvedOrderId = orderData?.orderId || orderData?.order_id || orderData?.id;
+      const resolvedKeyId = orderData?.keyId || orderData?.key_id;
       if (!resolvedOrderId || !resolvedKeyId) {
         throw new Error('Could not initialize payment order');
       }
@@ -567,4 +616,20 @@ const styles = StyleSheet.create({
   noteBox: { backgroundColor: '#F9FAFB', borderRadius: 10, padding: 10 },
   noteLabel: { fontSize: 11, fontWeight: '800', color: '#6B7280', marginBottom: 2 },
   noteBody: { fontSize: 13, color: '#374151', lineHeight: 18 },
+  datePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  datePickerTxt: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
 });

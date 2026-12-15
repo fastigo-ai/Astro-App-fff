@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { Video, Phone, Send } from 'lucide-react-native';
 import { api } from '~/shared/api';
-import { BeejConsultationShell } from '../components/BeejConsultationShell';
+import { BeejConsultationShell, PreferredDateField } from '../components/BeejConsultationShell';
 
 const FALLBACK_PLAN = {
   id: 'beej_plan_live_yoga',
@@ -127,12 +127,10 @@ export const BeejLiveYogaScreen: React.FC = () => {
             </View>
 
             <Text style={styles.label}>Preferred Date</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Tomorrow / 20 Dec"
-              placeholderTextColor="#9CA3AF"
+            <PreferredDateField
               value={preferredDate}
-              onChangeText={setPreferredDate}
+              onChange={setPreferredDate}
+              accentColor="#0F766E"
             />
 
             <Text style={styles.label}>Preferred Time Slot</Text>

@@ -81,6 +81,17 @@ export function ensureBeejPlansSeeded(): IBeejConsultationPlan[] {
     BeejConsultationPlansCollection.write(seeded);
     return seeded;
   }
+  const legacyPrices = new Set([999, 799, 1199, 1499]);
+  const hasLegacy = existing.some((p) => legacyPrices.has(Number(p.price)));
+  if (hasLegacy) {
+    const migrated = existing.map((p) =>
+      legacyPrices.has(Number(p.price))
+        ? { ...p, price: 2100, updatedAt: new Date().toISOString() }
+        : p
+    );
+    BeejConsultationPlansCollection.write(migrated);
+    return migrated;
+  }
   return existing;
 }
 
@@ -151,7 +162,8 @@ export const beejConsultationsController = {
         success: true,
         data: {
           ...order,
-          orderId: (order as any).orderId || (order as any).id,
+          orderId: (order as any).orderId || (order as any).order_id || (order as any).id,
+          keyId: (order as any).keyId || (order as any).key_id,
           amountInPaise,
           plan,
         },

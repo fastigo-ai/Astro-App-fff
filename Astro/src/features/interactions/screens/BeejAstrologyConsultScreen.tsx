@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityInd
 import { useNavigation } from '@react-navigation/native';
 import { Video, Phone, Send, Sparkles } from 'lucide-react-native';
 import { api } from '~/shared/api';
-import { BeejConsultationShell } from '../components/BeejConsultationShell';
+import { BeejConsultationShell, PreferredDateField } from '../components/BeejConsultationShell';
 
 const FALLBACK_PLAN = {
   id: 'beej_plan_astrological',
@@ -189,12 +189,10 @@ export const BeejAstrologyConsultScreen: React.FC = () => {
             </View>
 
             <Text style={styles.label}>Preferred Date</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Tomorrow / 20 Dec"
-              placeholderTextColor="#9CA3AF"
+            <PreferredDateField
               value={preferredDate}
-              onChangeText={setPreferredDate}
+              onChange={setPreferredDate}
+              accentColor="#7C3AED"
             />
 
             <Text style={styles.label}>Preferred Time Slot</Text>
