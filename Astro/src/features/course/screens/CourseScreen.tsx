@@ -80,14 +80,22 @@ export const CourseScreen: React.FC = () => {
       : rawCourseId;
 
   const [dynamicProgram, setDynamicProgram] = useState<any>(null);
+  const [dynamicTools, setDynamicTools] = useState<any[]>([]);
+  const [selectedToolDetail, setSelectedToolDetail] = useState<any | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     const fetchCourseData = async () => {
       try {
-        const res = await api.get(`/api/v1/courses/${canonicalCourseId}`);
-        if (res.data?.success && res.data?.data && isMounted) {
-          setDynamicProgram(res.data.data);
+        const [courseRes, toolsRes] = await Promise.all([
+          api.get(`/api/v1/courses/${canonicalCourseId}`).catch(() => null),
+          api.get(`/api/v1/content/course-tools?courseId=${encodeURIComponent(canonicalCourseId)}`).catch(() => null),
+        ]);
+        if (courseRes?.data?.success && courseRes?.data?.data && isMounted) {
+          setDynamicProgram(courseRes.data.data);
+        }
+        if (toolsRes?.data?.success && Array.isArray(toolsRes?.data?.data) && isMounted) {
+          setDynamicTools(toolsRes.data.data);
         }
       } catch (err) {
         // Fallback gracefully to PROGRAMS_DATA
@@ -639,46 +647,106 @@ export const CourseScreen: React.FC = () => {
                 ))}
               </View>
 
-              {program.tools && program.tools.length > 0 && (
-                <>
-                  <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Program Tools</Text>
-                  <View style={{ gap: 8 }}>
-                    {program.tools.map((tool) => (
-                      <TouchableOpacity
-                        key={tool.id}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 10,
-                          backgroundColor: '#F9FAFB',
-                          borderWidth: 1,
-                          borderColor: '#E5E7EB',
-                          borderRadius: 12,
-                          padding: 12,
-                        }}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          if (tool.route) {
-                            if (tool.route === 'Parenting') {
-                              (navigation as any).navigate('Parenting', { section: tool.id });
-                            } else {
-                              (navigation as any).navigate(tool.route);
+              {(() => {
+                const mapToolRoute = (toolType?: string, title?: string) => {
+                  const key = `${toolType || ''} ${title || ''}`.toLowerCase();
+                  if (key.includes('fertility')) return 'FertilityTracker';
+                  if (key.includes('recipe')) return 'FertilityRecipes';
+                  if (key.includes('music') || key.includes('raga')) return 'GarbhSanskarAudio';
+                  if (key.includes('daily') || key.includes('progress') || key.includes('activity')) return 'Activity';
+                  if (key.includes('kick')) return 'KickCounter';
+                  if (key.includes('bump')) return 'BabyBump';
+                  if (key.includes('kundali') || key.includes('astro')) return 'Kundali';
+                  return undefined;
+                };
+                const baseTools = program.tools || [];
+                const mergedTools: Array<{
+                  id: string;
+                  icon: string;
+                  title: string;
+                  description: string;
+                  route?: string;
+                  entries?: any[];
+                }> = dynamicTools.length > 0
+                  ? dynamicTools.map((dt) => {
+                      const staticMatch = baseTools.find(
+                        (bt) =>
+                          bt.title.toLowerCase() === String(dt.title || '').toLowerCase() ||
+                          bt.id.toLowerCase() === String(dt.toolType || '').toLowerCase()
+                      );
+                      return {
+                        id: dt.id,
+                        icon: dt.emoji || staticMatch?.icon || '🛠️',
+                        title: dt.title,
+                        description: dt.description || staticMatch?.description || '',
+                        route: staticMatch?.route || mapToolRoute(dt.toolType, dt.title),
+                        entries: Array.isArray(dt.entries) ? dt.entries : [],
+                      };
+                    })
+                  : baseTools.map((bt) => ({ ...bt, entries: [] }));
+
+                // Include any static tools not yet in dynamicTools
+                for (const bt of baseTools) {
+                  if (!mergedTools.some((mt) => mt.title.toLowerCase() === bt.title.toLowerCase())) {
+                    mergedTools.push({ ...bt, entries: [] });
+                  }
+                }
+
+                if (mergedTools.length === 0) return null;
+                return (
+                  <>
+                    <Text style={[styles.sectionHeading, { marginTop: 18 }]}>Program Tools</Text>
+                    <View style={{ gap: 8 }}>
+                      {mergedTools.map((tool) => (
+                        <TouchableOpacity
+                          key={tool.id}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            backgroundColor: '#F9FAFB',
+                            borderWidth: 1,
+                            borderColor: '#E5E7EB',
+                            borderRadius: 12,
+                            padding: 12,
+                          }}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            if (tool.entries && tool.entries.length > 0) {
+                              setSelectedToolDetail(tool);
+                              return;
                             }
-                          }
-                        }}
-                      >
-                        <Text style={{ fontSize: 20 }}>{tool.icon}</Text>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#111827' }}>
-                            {tool.title}
-                          </Text>
-                          <Text style={{ fontSize: 11, color: '#6B7280' }}>{tool.description}</Text>
-                        </View>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </>
-              )}
+                            if (tool.route) {
+                              if (tool.route === 'Parenting') {
+                                (navigation as any).navigate('Parenting', { section: tool.id });
+                              } else {
+                                (navigation as any).navigate(tool.route);
+                              }
+                            }
+                          }}
+                        >
+                          <Text style={{ fontSize: 20 }}>{tool.icon}</Text>
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text style={{ fontSize: 13, fontWeight: '700', color: '#111827' }}>
+                                {tool.title}
+                              </Text>
+                              {tool.entries && tool.entries.length > 0 && (
+                                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 }}>
+                                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#B45309' }}>
+                                    {tool.entries.length} items
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={{ fontSize: 11, color: '#6B7280' }}>{tool.description}</Text>
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                );
+              })()}
 
               {program.consultations && program.consultations.length > 0 && (
                 <>
@@ -1474,6 +1542,93 @@ export const CourseScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           )}
+        </View>
+      </Modal>
+
+      {/* DYNAMIC TOOL DETAILS MODAL */}
+      <Modal
+        visible={Boolean(selectedToolDetail)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedToolDetail(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheetContainer}>
+            <View style={[styles.modalSheet, { paddingBottom: 24 }]}>
+              <View style={styles.modalHeader}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={styles.modalTitle}>
+                    {selectedToolDetail?.icon} {selectedToolDetail?.title}
+                  </Text>
+                  <Text style={styles.modalSubtitle}>{selectedToolDetail?.description}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setSelectedToolDetail(null)}
+                  style={styles.closeModalBtn}
+                >
+                  <Text style={styles.closeModalText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={{ maxHeight: 360, paddingHorizontal: 16 }}>
+                {(selectedToolDetail?.entries || []).map((entry: any, idx: number) => (
+                  <View
+                    key={entry.id || idx}
+                    style={{
+                      backgroundColor: '#F9FAFB',
+                      borderWidth: 1,
+                      borderColor: entry.isFeatured ? '#F59E0B' : '#E5E7EB',
+                      borderRadius: 12,
+                      padding: 12,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: '#111827', flex: 1 }}>
+                        {entry.title}
+                      </Text>
+                      {entry.isFeatured && (
+                        <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#B45309' }}>Featured</Text>
+                        </View>
+                      )}
+                    </View>
+                    {entry.subtitle ? (
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: '#6D28D9', marginBottom: 4 }}>
+                        {entry.subtitle}
+                      </Text>
+                    ) : null}
+                    {entry.details ? (
+                      <Text style={{ fontSize: 12, color: '#4B5563', lineHeight: 18 }}>
+                        {entry.details}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+              </ScrollView>
+
+              {selectedToolDetail?.route && (
+                <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.successContinueBtn, { backgroundColor: program.color }]}
+                    onPress={() => {
+                      const routeName = selectedToolDetail.route;
+                      const toolId = selectedToolDetail.id;
+                      setSelectedToolDetail(null);
+                      if (routeName === 'Parenting') {
+                        (navigation as any).navigate('Parenting', { section: toolId });
+                      } else {
+                        (navigation as any).navigate(routeName);
+                      }
+                    }}
+                    activeOpacity={0.88}
+                  >
+                    <Text style={styles.successContinueText}>Open Interactive Tool →</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
         </View>
       </Modal>
     </View>

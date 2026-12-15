@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './constants';
+import { getApiBaseUrl } from './constants';
 
 export interface AdminUser {
   id?: string;
@@ -65,7 +65,8 @@ class ApiClient {
   private isRefreshing = false;
 
   private async request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const url = `${API_BASE_URL}${endpoint}`;
+    const baseUrl = getApiBaseUrl();
+    const url = `${baseUrl}${endpoint}`;
     const token = this.getToken();
 
     const headers: Record<string, string> = {
@@ -96,7 +97,7 @@ class ApiClient {
           if (refreshToken) {
             try {
               this.isRefreshing = true;
-              const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+              const refreshRes = await fetch(`${baseUrl}/auth/refresh`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ refreshToken }),
@@ -531,7 +532,7 @@ class ApiClient {
 
   async uploadAstrologyPdf(id: string, formData: FormData) {
     const token = this.getToken();
-    const res = await fetch(`${API_BASE_URL}/admin/astrology/consultations/${id}/pdf`, {
+    const res = await fetch(`${getApiBaseUrl()}/admin/astrology/consultations/${id}/pdf`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
@@ -543,6 +544,62 @@ class ApiClient {
     return this.request<{ success: boolean; data: any }>(`/admin/astrology/consultations/${id}/chat`, {
       method: 'POST',
       body: JSON.stringify({ text }),
+    });
+  }
+
+  async listCourseTools(courseId?: string) {
+    const q = courseId ? `?courseId=${encodeURIComponent(courseId)}` : '';
+    return this.request<{ success: boolean; data: any[] }>(`/content/course-tools${q}`);
+  }
+
+  async createCourseTool(payload: any) {
+    return this.request<{ success: boolean; data: any }>('/content/course-tools', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateCourseTool(id: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/content/course-tools/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteCourseTool(id: string) {
+    return this.request<{ success: boolean; message: string }>(`/content/course-tools/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async listRecipes(params?: {
+    search?: string;
+    category?: string;
+    featured?: boolean;
+    courseId?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    if (params?.featured) qs.set('featured', 'true');
+    if (params?.courseId && params.courseId !== 'all') qs.set('courseId', params.courseId);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<{
+      success: boolean;
+      data: any[];
+      featured?: any[];
+      pagination?: { page: number; limit: number; total: number; hasMore: boolean };
+    }>(`/content/recipes${q}`);
+  }
+
+  async toggleRecipeFeatured(id: string, isFeatured: boolean) {
+    return this.request<{ success: boolean; data: any }>(`/content/recipes/${id}/feature`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isFeatured }),
     });
   }
 }

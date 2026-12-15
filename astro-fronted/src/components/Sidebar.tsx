@@ -17,6 +17,7 @@ import {
   Baby,
   Library,
   Megaphone,
+  Wrench,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -30,6 +31,11 @@ const NAV_ITEMS = [
     label: 'Courses & Duration',
     href: '/dashboard/courses',
     icon: BookOpen,
+  },
+  {
+    label: 'Tools & Course Linking',
+    href: '/dashboard/tools',
+    icon: Wrench,
   },
   {
     label: 'Monthly & Daily Activities',

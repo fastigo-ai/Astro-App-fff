@@ -414,14 +414,22 @@ export default function CoursesListPage() {
                   </div>
 
                   {/* Footer Actions */}
-                  <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEdit(course)}
-                      className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition shadow-sm"
-                    >
-                      <Edit2 className="w-3.5 h-3.5 mr-1.5 text-saffron-600" /> Edit Details
-                    </button>
+                  <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/dashboard/courses/${course.id || course._id}`}
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-saffron-600 hover:bg-saffron-700 text-white transition shadow-sm"
+                      >
+                        <Eye className="w-3.5 h-3.5 mr-1.5" /> View Course
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(course)}
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition shadow-sm"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 mr-1.5 text-saffron-600" /> Edit
+                      </button>
+                    </div>
 
                     <Link
                       href={`/dashboard/activities?courseId=${course.id}`}

@@ -240,6 +240,7 @@ interface IRecipeRecord {
   id: string;
   _id?: string;
   courseId?: string;
+  linkedCourses?: string[];
   category: string;
   categoryLabelEn: string;
   categoryLabelHi: string;
@@ -253,6 +254,8 @@ interface IRecipeRecord {
   stepsEn: string;
   stepsHi: string;
   photoUrl?: string;
+  isFeatured?: boolean;
+  dayNumber?: number;
   is_deleted?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -277,6 +280,8 @@ const SEED_RECIPES: IRecipeRecord[] = [
     stepsEn: '1. Gently simmer A2 milk with saffron strands for 3 minutes.\n2. Stir in crushed soaked almonds and cardamom.\n3. Let cool slightly, mix Shatavari powder and drink warm at bedtime.',
     stepsHi: '1. केसर के साथ दूध को 3 मिनट धीमी आंच पर उबालें।\n2. कुटे हुए बादाम व इलायची मिलाएं।\n3. हल्का गुनगुना होने पर शतावरी मिलाकर रात को पिएं।',
     photoUrl: '',
+    isFeatured: true,
+    dayNumber: 1,
   },
   {
     id: 'rec_pomegranate_beet',
@@ -294,6 +299,8 @@ const SEED_RECIPES: IRecipeRecord[] = [
     stepsEn: '1. Blend pomegranate, beetroot, and amla with 1/2 cup water.\n2. Strain gently and add rock salt + cumin.\n3. Consume fresh mid-morning 3–4 times a week.',
     stepsHi: '1. अनार, चुकंदर व आंवला को थोड़े पानी के साथ पीस लें।\n2. छानकर सेंधा नमक व जीरा मिलाएं।\n3. सुबह नाश्ते के बाद सप्ताह में 3–4 बार लें।',
     photoUrl: '',
+    isFeatured: true,
+    dayNumber: 2,
   },
   {
     id: 'rec_moong_ghee',
@@ -311,6 +318,103 @@ const SEED_RECIPES: IRecipeRecord[] = [
     stepsEn: '1. Wash and soak moong dal & rice for 20 minutes.\n2. Temper cumin, ginger & turmeric in A2 ghee.\n3. Pressure cook with 3 cups water for 2–3 whistles and serve warm.',
     stepsHi: '1. दाल व चावल को 20 मिनट भिगोएं।\n2. घी में जीरा, अदरक व हल्दी का तड़का लगाएं।\n3. 3 कप पानी डालकर 2–3 सीटी में पकाएं और गरम परोसें।',
     photoUrl: '',
+    isFeatured: false,
+    dayNumber: 3,
+  },
+  {
+    id: 'rec_ashwagandha_dates',
+    courseId: 'beej_sanskar',
+    category: 'vitality',
+    categoryLabelEn: 'Couple Ojas & Vitality',
+    categoryLabelHi: 'दंपत्ति ओजस शक्ति',
+    titleEn: 'Medjool Dates, Fig & Walnut Energy Bites',
+    titleHi: 'खजूर, अंजीर व अखरोट ओजस लड्डू',
+    prepTime: '12 mins',
+    benefitEn: 'Rich in plant iron, zinc, and omega-3 fatty acids to support egg & sperm quality for both partners.',
+    benefitHi: 'आयरन, जिंक व ओमेगा-3 से भरपूर जो दोनों जीवनसाथी की प्रजनन ऊर्जा बढ़ाता है।',
+    ingredientsEn: '• 6 soft seedless dates\n• 3 soaked dried figs (Anjeer)\n• 5 walnuts & 1 tbsp pumpkin seeds\n• 1 tsp A2 cow ghee & cardamom',
+    ingredientsHi: '• 6 नरम खजूर\n• 3 भीगे अंजीर\n• 5 अखरोट व 1 चम्मच कद्दू के बीज\n• 1 चम्मच देसी घी व इलायची',
+    stepsEn: '1. Lightly roast walnuts and pumpkin seeds in A2 ghee.\n2. Blend soaked figs and dates into a smooth paste.\n3. Mix with chopped nuts and roll into small laddoos.',
+    stepsHi: '1. अखरोट व कद्दू के बीज को घी में हल्का भून लें।\n2. खजूर व अंजीर को पीसकर पेस्ट बनाएं।\n3. मेवे मिलाकर छोटे लड्डू बनाएं।',
+    photoUrl: '',
+    isFeatured: false,
+    dayNumber: 4,
+  },
+  {
+    id: 'rec_coconut_fennel',
+    courseId: 'beej_sanskar',
+    category: 'cooling',
+    categoryLabelEn: 'Pitta Cooling',
+    categoryLabelHi: 'पित्त शमन पेय',
+    titleEn: 'Tender Coconut, Fennel & Rose Petal Sherbet',
+    titleHi: 'नारियल, सौंफ व गुलाब शीतल पेय',
+    prepTime: '5 mins',
+    benefitEn: 'Pacifies excess Pitta heat in the pelvic region and keeps cervical hydration balanced.',
+    benefitHi: 'शरीर की अतिरिक्त गर्मी को शांत कर गर्भधारण के अनुकूल वातावरण बनाता है।',
+    ingredientsEn: '• 1 glass fresh tender coconut water\n• 1 tsp overnight-soaked fennel water\n• 1 tsp organic gulkand (rose petal preserve)\n• 2 soaked sabja (sweet basil) seeds',
+    ingredientsHi: '• 1 गिलास ताज़ा नारियल पानी\n• 1 चम्मच रात भर भीगी सौंफ का पानी\n• 1 चम्मच गुलकंद\n• 2 चुटकी भीगे सब्जा बीज',
+    stepsEn: '1. Strain soaked fennel water into fresh coconut water.\n2. Stir in gulkand and soaked sabja seeds.\n3. Drink fresh at mid-day.',
+    stepsHi: '1. नारियल पानी में सौंफ का पानी मिलाएं।\n2. गुलकंद व भीगे सब्जा बीज डालकर चलाएं।\n3. दोपहर के समय ताज़ा पिएं।',
+    photoUrl: '',
+    isFeatured: false,
+    dayNumber: 5,
+  },
+  {
+    id: 'rec_sesame_jaggery',
+    courseId: 'beej_sanskar',
+    category: 'hormonal',
+    categoryLabelEn: 'Follicular Support',
+    categoryLabelHi: 'अंडाशय पोषण',
+    titleEn: 'Black Sesame, Flax & Jaggery Follicular Chikki',
+    titleHi: 'काले तिल, अलसी व गुड़ की चिक्की',
+    prepTime: '15 mins',
+    benefitEn: 'Provides natural lignans, calcium, and healthy fats ideal for days 1–14 of the menstrual cycle.',
+    benefitHi: 'मासिक चक्र के पहले 14 दिनों में प्राकृतिक कैल्शियम व हार्मोन संतुलन देता है।',
+    ingredientsEn: '• 2 tbsp roasted black sesame seeds\n• 1 tbsp freshly ground flaxseeds\n• 2 tbsp organic palm jaggery\n• 1/2 tsp dry ginger powder',
+    ingredientsHi: '• 2 चम्मच भुने काले तिल\n• 1 चम्मच पिसी अलसी\n• 2 चम्मच देसी गुड़\n• 1/2 चम्मच सोंठ पाउडर',
+    stepsEn: '1. Melt jaggery with 1 tbsp water to soft-ball stage.\n2. Fold in roasted sesame, flaxseed, and dry ginger.\n3. Flatten on a greased plate and cut into squares.',
+    stepsHi: '1. गुड़ को थोड़े पानी के साथ पिघलाएं।\n2. भुने तिल, अलसी व सोंठ मिलाएं।\n3. थाली में फैलाकर चौकोर टुकड़ों में काट लें।',
+    photoUrl: '',
+    isFeatured: false,
+    dayNumber: 6,
+  },
+  {
+    id: 'rec_moringa_soup',
+    courseId: 'beej_sanskar',
+    category: 'detox',
+    categoryLabelEn: 'Folate & Iron Rich',
+    categoryLabelHi: 'फोलिक व आयरन सूप',
+    titleEn: 'Warm Drumstick (Moringa) & Spinach Folate Soup',
+    titleHi: 'सहजन व पालक फोलिक एसिड सूप',
+    prepTime: '18 mins',
+    benefitEn: 'Natural plant-based folate, iron, and antioxidants to prepare the body prior to conception.',
+    benefitHi: 'गर्भधारण से पूर्व प्राकृतिक फोलिक एसिड और हीमोग्लोबिन बढ़ाने वाला सूप।',
+    ingredientsEn: '• 1 cup chopped drumstick pods or moringa leaves\n• 1 cup fresh baby spinach\n• 1/2 tsp cumin & black pepper\n• 1 tsp A2 cow ghee',
+    ingredientsHi: '• 1 कप सहजन की फली या पत्ते\n• 1 कप ताज़ा पालक\n• 1/2 चम्मच जीरा व काली मिर्च\n• 1 चम्मच देसी घी',
+    stepsEn: '1. Steam drumstick pods and spinach with 2 cups water for 8 minutes.\n2. Blend smooth and strain if using pods.\n3. Temper with ghee, cumin, and black pepper; serve warm.',
+    stepsHi: '1. सहजन व पालक को 2 कप पानी में 8 मिनट उबालें।\n2. पीसकर छान लें।\n3. घी व जीरे का तड़का लगाकर गरम परोसें।',
+    photoUrl: '',
+    isFeatured: false,
+    dayNumber: 7,
+  },
+  {
+    id: 'rec_ghee_raisins',
+    courseId: 'beej_sanskar',
+    category: 'implantation',
+    categoryLabelEn: 'Morning Ojas Ritual',
+    categoryLabelHi: 'प्रातः ओजस आहार',
+    titleEn: 'Overnight Soaked Black Raisins & Saffron Water',
+    titleHi: 'भीगी काली मुनक्का व केसर जल',
+    prepTime: '5 mins',
+    benefitEn: 'Supports gentle morning bowel detox, iron absorption, and hormone regularity.',
+    benefitHi: 'सुबह की पाचन शुद्धि, आयरन अवशोषण व हार्मोनल नियमितता में सहायक।',
+    ingredientsEn: '• 8–10 organic black raisins (Munakka)\n• 2 strands Kashmiri saffron\n• 1/2 cup warm water',
+    ingredientsHi: '• 8–10 काली मुनक्का\n• 2 केसर के रेशे\n• 1/2 कप गुनगुना पानी',
+    stepsEn: '1. Soak washed black raisins and saffron in 1/2 cup water overnight.\n2. Chew the raisins thoroughly and drink the saffron water first thing in the morning.',
+    stepsHi: '1. रात को मुनक्का और केसर को आधे कप पानी में भिगो दें।\n2. सुबह खाली पेट मुनक्का चबाकर केसर का पानी पिएं।',
+    photoUrl: '',
+    isFeatured: false,
+    dayNumber: 8,
   },
 ];
 
@@ -1695,6 +1799,7 @@ router.put('/samvad/:id', authMiddleware, requireAdmin, async (req: Request, res
   try {
     const updated = await SamvadCollection.update(String(req.params.id), {
       ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean) } : {}),
       ...(req.body.category !== undefined ? { category: String(req.body.category).trim() } : {}),
       ...(req.body.categoryLabelEn !== undefined ? { categoryLabelEn: String(req.body.categoryLabelEn).trim() } : {}),
       ...(req.body.categoryLabelHi !== undefined ? { categoryLabelHi: String(req.body.categoryLabelHi).trim() } : {}),
@@ -1796,6 +1901,7 @@ router.put('/doctor-school/:id', authMiddleware, requireAdmin, async (req: Reque
   try {
     const updated = await DoctorSchoolCollection.update(String(req.params.id), {
       ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean) } : {}),
       ...(req.body.category !== undefined ? { category: String(req.body.category).trim() } : {}),
       ...(req.body.categoryLabelEn !== undefined ? { categoryLabelEn: String(req.body.categoryLabelEn).trim() } : {}),
       ...(req.body.categoryLabelHi !== undefined ? { categoryLabelHi: String(req.body.categoryLabelHi).trim() } : {}),
@@ -1893,6 +1999,7 @@ router.put('/mama-guide/:id', authMiddleware, requireAdmin, async (req: Request,
   try {
     const updated = await MamaGuideCollection.update(String(req.params.id), {
       ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean) } : {}),
       ...(req.body.category !== undefined ? { category: String(req.body.category).trim() } : {}),
       ...(req.body.categoryLabelEn !== undefined ? { categoryLabelEn: String(req.body.categoryLabelEn).trim() } : {}),
       ...(req.body.categoryLabelHi !== undefined ? { categoryLabelHi: String(req.body.categoryLabelHi).trim() } : {}),
@@ -1931,12 +2038,79 @@ router.get('/recipes', async (req: Request, res: Response, next: NextFunction) =
       for (const r of SEED_RECIPES) await RecipesCollection.insert(r);
       items = RecipesCollection.read().filter((r) => !r.is_deleted);
     }
+
     const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
     if (courseId && courseId !== 'all') {
       const normalized = courseId.includes('beej') || courseId.includes('garbhd') ? 'beej_sanskar' : courseId;
-      items = items.filter((r) => !r.courseId || r.courseId === 'all' || r.courseId === courseId || r.courseId === normalized);
+      items = items.filter((r) => {
+        const linked = Array.isArray(r.linkedCourses) ? r.linkedCourses : [];
+        return (
+          !r.courseId ||
+          r.courseId === 'all' ||
+          r.courseId === courseId ||
+          r.courseId === normalized ||
+          linked.includes('all') ||
+          linked.includes(courseId) ||
+          linked.includes(normalized)
+        );
+      });
     }
-    return res.status(200).json({ success: true, data: items });
+
+    const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    if (category && category !== 'all') {
+      items = items.filter((r) => r.category === category);
+    }
+
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    if (search) {
+      items = items.filter(
+        (r) =>
+          (r.titleEn || '').toLowerCase().includes(search) ||
+          (r.titleHi || '').toLowerCase().includes(search) ||
+          (r.categoryLabelEn || '').toLowerCase().includes(search) ||
+          (r.benefitEn || '').toLowerCase().includes(search) ||
+          (r.ingredientsEn || '').toLowerCase().includes(search)
+      );
+    }
+
+    const featuredOnly = req.query.featured === 'true';
+    if (featuredOnly) {
+      items = items.filter((r) => Boolean(r.isFeatured));
+    }
+
+    // Sort featured recipes first, then by dayNumber / newest
+    const sorted = [...items].sort((a, b) => {
+      const featDiff = (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+      if (featDiff !== 0) return featDiff;
+      const dayA = Number(a.dayNumber) || 999;
+      const dayB = Number(b.dayNumber) || 999;
+      if (dayA !== dayB) return dayA - dayB;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+
+    const featured = sorted.filter((r) => Boolean(r.isFeatured));
+
+    const hasPaging = req.query.page !== undefined || req.query.limit !== undefined;
+    const total = sorted.length;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = hasPaging ? Math.max(1, Math.min(50, Number(req.query.limit) || 4)) : Math.max(1, total);
+    const startIdx = (page - 1) * limit;
+    const paged = hasPaging ? sorted.slice(startIdx, startIdx + limit) : sorted;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const hasMore = hasPaging ? startIdx + paged.length < total : false;
+
+    return res.status(200).json({
+      success: true,
+      data: paged,
+      featured,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -1944,11 +2118,33 @@ router.get('/recipes', async (req: Request, res: Response, next: NextFunction) =
 
 router.post('/recipes', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { titleEn, titleHi, courseId, category, categoryLabelEn, categoryLabelHi, prepTime, benefitEn, benefitHi, ingredientsEn, ingredientsHi, stepsEn, stepsHi, photoUrl } = req.body;
+    const {
+      titleEn,
+      titleHi,
+      courseId,
+      linkedCourses,
+      category,
+      categoryLabelEn,
+      categoryLabelHi,
+      prepTime,
+      benefitEn,
+      benefitHi,
+      ingredientsEn,
+      ingredientsHi,
+      stepsEn,
+      stepsHi,
+      photoUrl,
+      isFeatured,
+      dayNumber,
+    } = req.body;
     if (!titleEn) return res.status(400).json({ success: false, error: 'titleEn is required' });
+    const normalizedLinked = Array.isArray(linkedCourses) && linkedCourses.length > 0
+      ? linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
+      : [String(courseId || 'beej_sanskar').trim()];
     const created = await RecipesCollection.insert({
       id: `rec_${Date.now()}`,
-      courseId: String(courseId || 'beej_sanskar').trim(),
+      courseId: normalizedLinked[0] || String(courseId || 'beej_sanskar').trim(),
+      linkedCourses: normalizedLinked,
       category: String(category || 'hormonal').trim(),
       categoryLabelEn: String(categoryLabelEn || category || 'Fertility Recipe').trim(),
       categoryLabelHi: String(categoryLabelHi || categoryLabelEn || 'सात्विक रेसिपी').trim(),
@@ -1962,6 +2158,8 @@ router.post('/recipes', authMiddleware, requireAdmin, async (req: Request, res: 
       stepsEn: String(stepsEn || '').trim(),
       stepsHi: String(stepsHi || stepsEn || '').trim(),
       photoUrl: String(photoUrl || '').trim(),
+      isFeatured: Boolean(isFeatured),
+      dayNumber: dayNumber !== undefined && dayNumber !== '' ? Number(dayNumber) : undefined,
     });
     return res.status(201).json({ success: true, data: created });
   } catch (error) {
@@ -1973,6 +2171,7 @@ router.put('/recipes/:id', authMiddleware, requireAdmin, async (req: Request, re
   try {
     const updated = await RecipesCollection.update(String(req.params.id), {
       ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean) } : {}),
       ...(req.body.category !== undefined ? { category: String(req.body.category).trim() } : {}),
       ...(req.body.categoryLabelEn !== undefined ? { categoryLabelEn: String(req.body.categoryLabelEn).trim() } : {}),
       ...(req.body.categoryLabelHi !== undefined ? { categoryLabelHi: String(req.body.categoryLabelHi).trim() } : {}),
@@ -1986,8 +2185,23 @@ router.put('/recipes/:id', authMiddleware, requireAdmin, async (req: Request, re
       ...(req.body.stepsEn !== undefined ? { stepsEn: String(req.body.stepsEn).trim() } : {}),
       ...(req.body.stepsHi !== undefined ? { stepsHi: String(req.body.stepsHi).trim() } : {}),
       ...(req.body.photoUrl !== undefined ? { photoUrl: String(req.body.photoUrl).trim() } : {}),
+      ...(req.body.isFeatured !== undefined ? { isFeatured: Boolean(req.body.isFeatured) } : {}),
+      ...(req.body.dayNumber !== undefined && req.body.dayNumber !== '' ? { dayNumber: Number(req.body.dayNumber) } : {}),
     });
     if (!updated) return res.status(404).json({ success: false, error: 'Recipe not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/recipes/:id/feature', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const existing = RecipesCollection.read().find((r) => !r.is_deleted && (r.id === id || r._id === id));
+    if (!existing) return res.status(404).json({ success: false, error: 'Recipe not found' });
+    const nextFeatured = req.body?.isFeatured !== undefined ? Boolean(req.body.isFeatured) : !existing.isFeatured;
+    const updated = await RecipesCollection.update(id, { isFeatured: nextFeatured });
     return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
@@ -2057,6 +2271,7 @@ router.put('/conception-poses/:id', authMiddleware, requireAdmin, async (req: Re
   try {
     const updated = await ConceptionPosesCollection.update(String(req.params.id), {
       ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean) } : {}),
       ...(req.body.category !== undefined ? { category: String(req.body.category).trim() } : {}),
       ...(req.body.categoryLabelEn !== undefined ? { categoryLabelEn: String(req.body.categoryLabelEn).trim() } : {}),
       ...(req.body.categoryLabelHi !== undefined ? { categoryLabelHi: String(req.body.categoryLabelHi).trim() } : {}),
@@ -2140,6 +2355,549 @@ router.put('/ui-config', authMiddleware, requireAdmin, async (req: Request, res:
       await AppUiConfigCollection.insert(nextConfig);
     }
     return res.status(200).json({ success: true, data: nextConfig });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== INDEPENDENT COURSE TOOLS & LINKED ACTIVITIES ====================
+interface ICourseToolEntry {
+  id: string;
+  title: string;
+  subtitle?: string;
+  details?: string;
+  mediaUrl?: string;
+  isFeatured?: boolean;
+  linkedCourses?: string[];
+  createdAt?: string;
+}
+
+interface ICourseToolRecord {
+  id: string;
+  _id?: string;
+  title: string;
+  emoji: string;
+  description: string;
+  toolType: string;
+  linkedCourses: string[];
+  entries?: ICourseToolEntry[];
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const CourseToolsCollection = new JsonCollection<ICourseToolRecord>('course_tools');
+
+const SEED_COURSE_TOOLS: ICourseToolRecord[] = [
+  {
+    id: 'tool_fertility_tracker',
+    title: 'Fertility tracker',
+    emoji: '🌸',
+    description: 'Track ovulation, cycle length, basal body temperature (BBT), cervical mucus & auspicious conception Muhurat window.',
+    toolType: 'fertility_tracker',
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+    entries: [
+      {
+        id: 'ent_ft_1',
+        title: 'Ovulation & Fertile Window Calculator',
+        subtitle: 'Cycle Days 11–16 (Peak Fertility)',
+        details: 'Log Last Period Date (LMP) and average cycle length (26–32 days) to auto-compute ovulation day, 6-day fertile window, and next cycle prediction.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+      {
+        id: 'ent_ft_2',
+        title: 'Basal Body Temperature (BBT) & Mucus Log',
+        subtitle: 'Daily Morning 6:30 AM Check',
+        details: 'Record waking BBT (°F/°C) and cervical mucus quality (egg-white / creamy / dry) to confirm LH surge and luteal phase stability.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+      {
+        id: 'ent_ft_3',
+        title: 'Auspicious Garbhadhana Muhurat Sync',
+        subtitle: 'Panchang & Nakshatra Alignment',
+        details: 'Cross-references fertile window days with favorable Chandra Bala, Tithi, and Nakshatra windows guided by our Vedic astrologer.',
+        isFeatured: false,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+    ],
+  },
+  {
+    id: 'tool_recipes',
+    title: 'Recipes',
+    emoji: '🥗',
+    description: 'Daily Satvik, Ayurvedic & fertility-boosting conception recipes with Featured picks, Search & Load More.',
+    toolType: 'recipes',
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+    entries: [
+      {
+        id: 'ent_rec_1',
+        title: 'Shatavari & Kesar Milk (Beej Shuddhi Tonic)',
+        subtitle: 'Featured • Morning Rasayana',
+        details: 'Warm A2 cow milk infused with Shatavari churna, 3 strands Kashmiri Kesar, cardamom & soaked almonds for reproductive nourishment.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+      {
+        id: 'ent_rec_2',
+        title: 'Phala Ghrita & Pomegranate Fertility Bowl',
+        subtitle: 'Featured • Mid-Morning Satvik',
+        details: 'Fresh pomegranate pearls, soaked black raisins, dates, pumpkin seeds & 1 tsp A2 bilona ghee to support uterine lining.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+      {
+        id: 'ent_rec_3',
+        title: 'Moong Dal Khichdi with Cow Ghee & Jeera',
+        subtitle: 'Evening Light Digestion',
+        details: 'Tridosha-balancing split yellow moong & aged basmati rice cooked with ginger, turmeric & cumin for Agni balance.',
+        isFeatured: false,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+    ],
+  },
+  {
+    id: 'tool_daily_progress',
+    title: 'Daily progress report',
+    emoji: '📊',
+    description: '150-day daily routine completion log, streaks, Yoga/Diet/Meditation adherence & couple check-in summary.',
+    toolType: 'daily_progress',
+    linkedCourses: ['beej_sanskar'],
+    entries: [
+      {
+        id: 'ent_dp_1',
+        title: '150-Day Beej Shuddhi Milestone Tracker',
+        subtitle: 'Daily 10-Category Check-in',
+        details: 'Tracks daily completion across Yoga, Diet, Meditation, Music, Hymn Recitation, Brainopedia, Astrology Remedies, Spiritual Corner, Pampering & Couple Bonding.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar'],
+      },
+      {
+        id: 'ent_dp_2',
+        title: 'Couple Synchronization & Streak Score',
+        subtitle: 'Partner Readiness Index',
+        details: 'Combines both partners’ daily Sattvic habits, sleep hygiene, and stress score into a weekly readiness report for your Ayurvedic & Dietician follow-up.',
+        isFeatured: false,
+        linkedCourses: ['beej_sanskar'],
+      },
+    ],
+  },
+  {
+    id: 'tool_conception_poses',
+    title: 'Conception-helping poses',
+    emoji: '🧘‍♀️',
+    description: 'Fertility yoga asanas, Pranayama, Kumbhaka (breath-retention) therapy & Yoga Nidra guided sessions.',
+    toolType: 'conception_poses',
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+    entries: [
+      {
+        id: 'ent_cp_1',
+        title: 'Baddha Konasana (Butterfly Pose)',
+        subtitle: 'Pelvic Circulation • 5 mins',
+        details: 'Opens hip flexors, improves pelvic blood flow, and relieves lower-back tension during pre-conception preparation.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+      {
+        id: 'ent_cp_2',
+        title: 'Viparita Karani (Legs-Up-the-Wall) & Kumbhaka',
+        subtitle: 'Restorative + Breath Retention • 10 mins',
+        details: 'Calms cortisol levels, balances endocrine hormones, and pairs gentle inversion with guided Nadi Shodhana & Kumbhaka.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+      },
+    ],
+  },
+  {
+    id: 'tool_music',
+    title: 'Music',
+    emoji: '🎵',
+    description: '432Hz Classical Ragas (Bhairav, Yaman, Bageshri) & instrumental soothing melodies for mind-body harmony.',
+    toolType: 'music',
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
+    entries: [
+      {
+        id: 'ent_mus_1',
+        title: 'Raga Yaman — Evening Peace & Conception Harmony',
+        subtitle: '432Hz Bansuri & Santoor • 15 mins',
+        details: 'Listen together as a couple before Sandhya Prarthana to lower stress and cultivate Sattvic emotional resonance.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
+      },
+      {
+        id: 'ent_mus_2',
+        title: 'Raga Bhairav — Morning Prana Awakening',
+        subtitle: '432Hz Veena Instrumental • 12 mins',
+        details: 'Ideal background melody for morning Pranayama, Meditation, and positive sankalpa affirmations.',
+        isFeatured: false,
+        linkedCourses: ['beej_sanskar', 'garbh_sanskar'],
+      },
+    ],
+  },
+  // ==================== GARBH SANSKAR & PREGNANCY SYSTEM TOOLS ====================
+  {
+    id: 'tool_kick_counter',
+    title: 'Baby Kick Counter',
+    emoji: '👣',
+    description: 'Track fetal movements, 10-kick session timer, daily movement history & pattern alerts.',
+    toolType: 'kick_counter',
+    linkedCourses: ['garbh_sanskar'],
+    entries: [
+      { id: 'ent_kc_1', title: 'Count-to-10 Kick Timer', subtitle: 'Daily Fetal Movement Log', details: 'Tap on every baby kick or flutter after meals to record 10 movements within 2 hours.', isFeatured: true },
+      { id: 'ent_kc_2', title: 'Weekly Movement Trend Report', subtitle: 'Trimester 2 & 3 Insights', details: 'Visualizes active hours, average time to 10 kicks, and doctor-ready export.', isFeatured: false },
+    ],
+  },
+  {
+    id: 'tool_baby_bump',
+    title: 'Baby Bump Photo Diary',
+    emoji: '🤰',
+    description: 'Capture weekly pregnancy bump photos, milestone captions & trimester memory timeline.',
+    toolType: 'baby_bump',
+    linkedCourses: ['garbh_sanskar'],
+    entries: [
+      { id: 'ent_bb_1', title: 'Weekly Bump Milestone Frame', subtitle: 'Weeks 4 to 40', details: 'Upload weekly bump photos with baby fruit-size comparison and personal notes.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_garbh_samvad',
+    title: 'Garbh Samvad Audio',
+    emoji: '🎙️',
+    description: 'Guided mother-father-baby bonding conversations, affirmations & womb communication.',
+    toolType: 'garbh_samvad',
+    linkedCourses: ['garbh_sanskar'],
+    entries: [
+      { id: 'ent_gs_1', title: 'Morning & Bedtime Garbh Samvad', subtitle: 'Daily Baby Talk • 10 mins', details: 'Guided loving dialogue scripts for mother and father to nurture baby emotional security.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_pregnancy_tracker',
+    title: 'Week-by-Week Pregnancy Tracker',
+    emoji: '🗓️',
+    description: '40-week fetal growth, Vedic Sanskar milestones (Sankalp, Pumsavana, Simantonnayana) & checkups.',
+    toolType: 'pregnancy_tracker',
+    linkedCourses: ['garbh_sanskar'],
+    entries: [
+      { id: 'ent_pt_1', title: 'Trimester & Sanskar Milestone Guide', subtitle: 'Weeks 1–40', details: 'Tracks fetal organ development alongside Vedic month themes from Srishti to Janma.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_mood_calming',
+    title: 'Mood & Calming Therapy',
+    emoji: '🕊️',
+    description: 'Emotional check-ins, breathing exercises, anxiety relief & soothing affirmations.',
+    toolType: 'mood_calming',
+    linkedCourses: ['garbh_sanskar', 'post_natal'],
+    entries: [
+      { id: 'ent_mc_1', title: 'Daily Mood & Stress Check-In', subtitle: '2-Minute Calming Reset', details: 'Log daily mood, gratitude, and play instant calming breathwork audio.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_brainopedia_library',
+    title: 'Brainopedia & Stories Library',
+    emoji: '📚',
+    description: 'Puzzles, riddles, Panchatantra & inspirational stories, and Vedic brain-building reads.',
+    toolType: 'brainopedia',
+    linkedCourses: ['beej_sanskar', 'garbh_sanskar', 'bal_sanskar'],
+    entries: [
+      { id: 'ent_br_1', title: 'Daily Brainopedia & Logic Puzzles', subtitle: 'Cognitive & Value Enrichment', details: 'Curated puzzles, riddles, and wisdom stories designed for maternal & child intellect.', isFeatured: true },
+    ],
+  },
+  // ==================== ASTROLOGY & KUNDALI TOOLS ====================
+  {
+    id: 'tool_kundali_form',
+    title: 'Couple Kundali & Birth Details Form',
+    emoji: '🔮',
+    description: 'Collect Name, Date of Birth (DOB), Place of Birth (POB) & Time of Birth (TOB) of both partners.',
+    toolType: 'kundali',
+    linkedCourses: ['astrology', 'beej_sanskar'],
+    entries: [
+      { id: 'ent_kf_1', title: 'Partner 1 & Partner 2 Birth Chart Intake', subtitle: 'DOB • POB • TOB Form', details: 'Submits accurate birth coordinates for Ashtakoota, Nakshatra & Muhurat analysis.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_horoscope_remedies',
+    title: 'Horoscope, Gemstone & Remedies PDF',
+    emoji: '📜',
+    description: 'Personalized horoscope analysis, gemstone advice, Vedic remedies & downloadable PDF report.',
+    toolType: 'astrology_pdf',
+    linkedCourses: ['astrology'],
+    entries: [
+      { id: 'ent_hr_1', title: 'Astrologer Consultation & PDF Report', subtitle: '₹2,100 (No PDF) / ₹3,100 (With Kundali PDF)', details: 'Includes Zoom consultation link, gemstone guidance, and personalized Vedic remedies PDF.', isFeatured: true },
+    ],
+  },
+  // ==================== BAL SANSKAR TOOLS ====================
+  {
+    id: 'tool_story_library',
+    title: 'Story library',
+    emoji: '📖',
+    description: 'Moral, mythological & cultural stories for Bal Sanskar character building.',
+    toolType: 'story_library',
+    linkedCourses: ['bal_sanskar'],
+    entries: [
+      { id: 'ent_sl_1', title: 'Prahlad, Dhruva & Abhimanyu Value Stories', subtitle: 'Illustrated & Audio Stories', details: 'Age-appropriate Vedic character stories teaching courage, truthfulness, and compassion.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_shloka_audio',
+    title: 'Shloka audio',
+    emoji: '🕉️',
+    description: 'Daily Sanskrit shlokas & mantras with pronunciation guide and meaning.',
+    toolType: 'shloka_audio',
+    linkedCourses: ['bal_sanskar', 'garbh_sanskar'],
+    entries: [
+      { id: 'ent_sa_1', title: 'Morning & Bedtime Shloka Chants', subtitle: 'Gayatri, Saraswati Vandana & Shanti Path', details: 'Repeat-after-me child-friendly shloka audio tracks with Hindi & English meanings.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_vedic_knowledge',
+    title: 'Vedic knowledge & Sanskar Rituals',
+    emoji: '🪔',
+    description: 'Naamkaran (Nakshatra & Numerology), Nishkraman, Annaprashan, Chudakarm, Karnavedha & Vidyarambh.',
+    toolType: 'vedic_knowledge',
+    linkedCourses: ['bal_sanskar'],
+    entries: [
+      { id: 'ent_vk_1', title: '6 Core Childhood Vedic Sanskars', subtitle: 'Ritual Guide & Muhurat', details: 'Step-by-step guidance for Naamkaran (Nakshatra/Numerology), Nishkraman, Annaprashan, Chudakarm, Karnavedha & Vidyarambh.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_iq_activities',
+    title: 'IQ activities',
+    emoji: '🧩',
+    description: 'Memory, pattern recognition, logic puzzles & creative brain-boosting exercises.',
+    toolType: 'iq_activities',
+    linkedCourses: ['bal_sanskar', 'prodigy'],
+    entries: [
+      { id: 'ent_iq_1', title: 'Daily Pattern & Memory Challenges', subtitle: 'Interactive Brain Games', details: 'Fun visual memory, matching, and reasoning games tailored for growing minds.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_bal_audio',
+    title: 'Audio Library (Bal Sanskar)',
+    emoji: '🎧',
+    description: 'Soothing Vedic chants, lullabies & focus melodies for children.',
+    toolType: 'bal_audio',
+    linkedCourses: ['bal_sanskar'],
+    entries: [
+      { id: 'ent_ba_1', title: 'Calm Focus & Sleep Audio Pack', subtitle: 'Flute & Tanpura Meditations', details: 'Helps children settle before study time or bedtime.', isFeatured: true },
+    ],
+  },
+  // ==================== POST-NATAL CARE TOOLS (7 TOOLS) ====================
+  {
+    id: 'tool_baby_weight',
+    title: 'Baby weight tracker',
+    emoji: '⚖️',
+    description: 'Track newborn weight gain milestones across the 5-month post-natal journey.',
+    toolType: 'baby_weight',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_bw_1', title: 'Weekly Baby Weight Log', subtitle: 'WHO Growth Curve Reference', details: 'Record baby weight in kg/g and monitor healthy post-natal growth.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_baby_sleep',
+    title: 'Baby sleep-time tracker',
+    emoji: '😴',
+    description: 'Log daytime naps, night sleep duration & soothing lullaby routines.',
+    toolType: 'baby_sleep',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_bs_1', title: 'Sleep & Nap Duration Log', subtitle: 'Day & Night Cycles', details: 'Track total sleep hours, lay-down posture tips, and calming lullabies.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_moment_capture',
+    title: 'Moment capture',
+    emoji: '📸',
+    description: 'Save baby firsts — first smile, roll-over, massage & family milestones.',
+    toolType: 'moment_capture',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_moc_1', title: 'Post-Natal Memory Scrapbook', subtitle: '5-Month Milestone Album', details: 'Capture precious baby photos and milestone dates securely.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_feeding_tracker',
+    title: 'Feeding tracker',
+    emoji: '🍼',
+    description: 'Track breastfeeding side, duration, burping & hiccup notes.',
+    toolType: 'feeding_tracker',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_feed_1', title: 'Nursing & Burping Log', subtitle: 'Left / Right / Bottle Timer', details: 'Includes latch posture tips, burping technique & lactation nutrition reminders.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_vaccination_tracker',
+    title: 'Vaccination tracker',
+    emoji: '💉',
+    description: 'Immunization schedule, due-date reminders & completed vaccine records.',
+    toolType: 'vaccination_tracker',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_vac_1', title: '0–5 Month Immunization Checklist', subtitle: 'BCG, OPV, Hep-B, Pentavalent, Rotavirus', details: 'Mark vaccines completed and get timely pediatric reminders.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_recovery_tracker',
+    title: 'Recovery tracker',
+    emoji: '🩺',
+    description: 'Track mother post-delivery recovery (Normal / C-section), rest, massage & checkups.',
+    toolType: 'recovery_tracker',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_recov_1', title: 'Postpartum Healing & Self-Care Log', subtitle: 'Normal & C-Section Support', details: 'Tracks physical rest, breast care, gentle postpartum yoga, and energy levels.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_mothers_diary',
+    title: "Mother's diary (notes pad)",
+    emoji: '📝',
+    description: 'Private journal for mother thoughts, gratitude, baby observations & doctor questions.',
+    toolType: 'mothers_diary',
+    linkedCourses: ['post_natal'],
+    entries: [
+      { id: 'ent_md_1', title: 'Daily Motherhood Reflection Pad', subtitle: 'Private Notes & Reminders', details: 'Write daily notes, emotional check-ins, and questions for Meri Apni Sakhi.', isFeatured: true },
+    ],
+  },
+  // ==================== PRODIGY (0–6 YRS) TOOLS ====================
+  {
+    id: 'tool_age_slab_selector',
+    title: 'Age Slab Selector (0–36m)',
+    emoji: '📅',
+    description: 'Select child slab: 0–6m, 6–12m, 12–18m, 18–24m, or 24–36m for tailored daily activities.',
+    toolType: 'slab_selector',
+    linkedCourses: ['prodigy'],
+    entries: [
+      { id: 'ent_ass_1', title: '5 Age-Specific Neuro Slabs', subtitle: '0–6m to 24–36m', details: 'Unlocks age-appropriate sensory, motor, cognitive, emotional, social & language activities.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_prodigy_kit',
+    title: 'Prodigy Kit Option (With / Without Kit)',
+    emoji: '🎁',
+    description: 'Physical flashcard & sensory development kit selection paired with digital curriculum.',
+    toolType: 'kit_option',
+    linkedCourses: ['prodigy'],
+    entries: [
+      { id: 'ent_pk_1', title: 'With Kit vs Without Kit Plan', subtitle: 'Home Delivery Sensory Box', details: 'Includes contrast cards, wooden motor toys, and parent activity cards.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_dev_videos_guides',
+    title: 'Development Videos & Guidelines',
+    emoji: '🎬',
+    description: 'Activity videos & written guidelines across Sensory, Motor, Cognitive, Emotional, Social & Language.',
+    toolType: 'dev_videos',
+    linkedCourses: ['prodigy'],
+    entries: [
+      { id: 'ent_dv_1', title: '6 Core Child Development Domains', subtitle: 'Video + Step-by-Step Guide', details: 'Daily 15-minute parent-child stimulation videos and printable instructions.', isFeatured: true },
+    ],
+  },
+  // ==================== PARENTING TOOLS ====================
+  {
+    id: 'tool_discipline_tracker',
+    title: 'Discipline tracker',
+    emoji: '📋',
+    description: 'Track positive routines, screen-time limits, bedtime consistency & calm behaviour habits.',
+    toolType: 'discipline_tracker',
+    linkedCourses: ['parenting'],
+    entries: [
+      { id: 'ent_dt_1', title: 'Daily Positive Habit Checklist', subtitle: 'Tantrum & Screen-Time Balance', details: 'Log daily routine adherence without harshness using gentle positive reinforcement.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_progress_tracker',
+    title: 'Progress tracker (Mera Sitara Stars)',
+    emoji: '⭐',
+    description: 'Colourful star chart linked to Parenting activities — earn +1 Sitara for each completed task.',
+    toolType: 'progress_tracker',
+    linkedCourses: ['parenting'],
+    entries: [
+      { id: 'ent_mep_1', title: 'Mera Sitara Colourful Star Board', subtitle: '11-Module Activity Rewards', details: 'Celebrates child milestones across Santan Values, Communication, and Learning Through Play.', isFeatured: true },
+    ],
+  },
+  {
+    id: 'tool_parenting_expert_qa',
+    title: 'Expert Support Q&A',
+    emoji: '👩‍⚕️',
+    description: 'Direct access to child development specialists, astrologers & parenting counsellors.',
+    toolType: 'expert_qa',
+    linkedCourses: ['parenting'],
+    entries: [
+      { id: 'ent_peq_1', title: 'Child Behaviour & Astro-Parenting Desk', subtitle: 'Expert Guidance', details: 'Submit child development questions and book 1-on-1 parenting sessions.', isFeatured: true },
+    ],
+  },
+];
+
+router.get('/course-tools', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    let items = CourseToolsCollection.read().filter((t) => !t.is_deleted);
+    const existingIds = new Set(items.map((t) => t.id));
+    let seededAny = false;
+    for (const seed of SEED_COURSE_TOOLS) {
+      if (!existingIds.has(seed.id)) {
+        await CourseToolsCollection.insert(seed);
+        seededAny = true;
+      }
+    }
+    if (seededAny) {
+      items = CourseToolsCollection.read().filter((t) => !t.is_deleted);
+    }
+    const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
+    if (courseId && courseId !== 'all') {
+      items = items.filter((t) => {
+        const linked = Array.isArray(t.linkedCourses) ? t.linkedCourses : [];
+        return linked.includes('all') || linked.includes(courseId);
+      });
+    }
+    return res.status(200).json({ success: true, data: items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/course-tools', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { title, emoji, description, toolType, linkedCourses, entries } = req.body;
+    if (!title) return res.status(400).json({ success: false, error: 'Tool title is required' });
+    const created = await CourseToolsCollection.insert({
+      id: `tool_${Date.now()}`,
+      title: String(title).trim(),
+      emoji: String(emoji || '🛠️').trim(),
+      description: String(description || '').trim(),
+      toolType: String(toolType || 'custom').trim(),
+      linkedCourses: Array.isArray(linkedCourses) && linkedCourses.length > 0 ? linkedCourses : ['all'],
+      entries: Array.isArray(entries) ? entries : [],
+    });
+    return res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/course-tools/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const updated = await CourseToolsCollection.update(String(req.params.id), {
+      ...(req.body.title !== undefined ? { title: String(req.body.title).trim() } : {}),
+      ...(req.body.emoji !== undefined ? { emoji: String(req.body.emoji).trim() } : {}),
+      ...(req.body.description !== undefined ? { description: String(req.body.description).trim() } : {}),
+      ...(req.body.toolType !== undefined ? { toolType: String(req.body.toolType).trim() } : {}),
+      ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses } : {}),
+      ...(Array.isArray(req.body.entries) ? { entries: req.body.entries } : {}),
+    });
+    if (!updated) return res.status(404).json({ success: false, error: 'Course tool not found' });
+    return res.status(200).json({ success: true, data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/course-tools/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const deleted = await CourseToolsCollection.softDelete({ id: String(req.params.id) });
+    if (!deleted) return res.status(404).json({ success: false, error: 'Course tool not found' });
+    return res.status(200).json({ success: true, message: 'Course tool deleted' });
   } catch (error) {
     next(error);
   }
