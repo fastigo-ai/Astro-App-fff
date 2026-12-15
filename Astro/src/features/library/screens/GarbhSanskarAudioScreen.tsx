@@ -325,12 +325,18 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
       .get('/api/v1/content/audios', { params: { programId: activeProgramId } })
       .then((res) => {
         if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-          const remote: AudioTrack[] = res.data.data.filter(
-            (a: any) =>
-              !a.programId ||
-              a.programId === activeProgramId ||
-              subscribedPrograms.includes(a.programId)
-          );
+          const remote: AudioTrack[] = res.data.data
+            .filter((a: any) => {
+              const linked: string[] = Array.isArray(a.linkedCourses) ? a.linkedCourses : [];
+              const progIds: string[] = Array.isArray(a.programIds) ? a.programIds : [];
+              const allTargets = [a.programId, ...linked, ...progIds].filter(Boolean);
+              if (allTargets.length === 0 || allTargets.includes('all')) return true;
+              return (
+                allTargets.includes(activeProgramId) ||
+                subscribedPrograms.some((pid) => allTargets.includes(pid))
+              );
+            })
+            .sort((a: any, b: any) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
           const existingIds = new Set(remote.map((a) => a.id));
           const merged = [...remote, ...initialTracks.filter((a) => !existingIds.has(a.id))];
           setTracks(merged.length > 0 ? merged : initialTracks);

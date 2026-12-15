@@ -1006,6 +1006,10 @@ export interface IStoryRecord {
 export interface IAudioTrackRecord {
   _id?: string;
   id: string;
+  programId?: string;
+  programIds?: string[];
+  linkedCourses?: string[];
+  isFeatured?: boolean;
   title: string;
   titleHi: string;
   category: 'raagas' | 'mantras' | 'lullabies' | 'brain' | 'sleep';
