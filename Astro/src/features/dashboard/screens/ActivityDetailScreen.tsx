@@ -9,6 +9,8 @@ import {
   Image,
   Alert,
   Animated,
+  Platform,
+  Linking,
 } from 'react-native';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { AppStackParamList } from '~/app/navigation/types';
@@ -21,13 +23,30 @@ import {
   CheckCircle2,
   Sparkles,
   RotateCcw,
+  RotateCw,
+  Shuffle,
+  Repeat,
+  Heart,
+  PlusCircle,
+  MoreHorizontal,
   Volume2,
+  Play,
+  Pause,
+  Clock,
+  Flower2,
+  ThumbsUp,
+  Maximize2,
+  Settings,
+  Cast,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video, { VideoRef } from 'react-native-video';
-import { api } from '~/shared/api';
+import CastContext, { CastButton, useRemoteMediaClient } from 'react-native-google-cast';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api, baseURL } from '~/shared/api';
+import { ParchmentStoryReader } from '~/features/library/components/ParchmentStoryReader';
 import { useAuthStore } from '~/store/useAuthStore';
-import { COURSE_ACTIVITIES } from '../data/courseActivities';
+import { COURSE_ACTIVITIES, normalizeProgramKey } from '../data/courseActivities';
 
 type ActivityDetailRouteProp = RouteProp<AppStackParamList, 'ActivityDetail'>;
 
@@ -48,6 +67,11 @@ interface ActivityDetail {
   audioUrl?: string;
   storyText?: string;
   moralText?: string;
+  quiz?: {
+    question: string;
+    options: string[];
+    correctIndex: number;
+  };
   contentBlocks: ContentBlock[];
 }
 
@@ -333,8 +357,27 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   const [storyFontSize, setStoryFontSize] = useState<number>(15);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoPosSec, setVideoPosSec] = useState(0);
+  const [videoDurSec, setVideoDurSec] = useState(1500);
+  const [videoLiked, setVideoLiked] = useState(false);
+  const [videoRepeat, setVideoRepeat] = useState(false);
+  const [videoRate, setVideoRate] = useState<number>(1);
+  const [videoCcOn, setVideoCcOn] = useState(false);
+  const [videoFullscreen, setVideoFullscreen] = useState(false);
+  const playerVideoRef = useRef<VideoRef>(null);
+  let castClient: ReturnType<typeof useRemoteMediaClient> = null;
+  try {
+    castClient = useRemoteMediaClient();
+  } catch {
+    castClient = null;
+  }
   const [playbackSec, setPlaybackSec] = useState(0);
   const [durationSec, setDurationSec] = useState(180);
+  const [isShuffled, setIsShuffled] = useState(false);
+  const [isRepeating, setIsRepeating] = useState(true);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isSavedToQueue, setIsSavedToQueue] = useState(false);
   const videoRef = useRef<VideoRef>(null);
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const waveAnim1 = useRef(new Animated.Value(0.3)).current;
@@ -392,14 +435,28 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
           lower.includes('listening') ||
           lower.includes('bedtime');
         const isStory =
-          lower.includes('story') || lower.includes('katha') || lower.includes('values');
+          lower.includes('story') ||
+          lower.includes('katha') ||
+          lower.includes('values') ||
+          lower.includes('reading') ||
+          lower.includes('hobby') ||
+          lower.includes('pampering') ||
+          lower.includes('brainopedia');
+        const isDietVideo =
+          lower.includes('diet') || lower.includes('nutrition') || lower.includes('meal');
         return {
           id: found.id,
           title: found.title,
-          type: isAudio ? 'Guided Audio & Chanting' : isStory ? 'Story Reading' : 'Guided Course Routine',
+          type: isAudio
+            ? 'Guided Audio & Chanting'
+            : isStory
+            ? 'Story Reading'
+            : isDietVideo
+            ? 'Diet & Nutrition • Video'
+            : 'Guided Course Routine',
           duration: found.duration || '15 mins',
           color: found.color || '#0F766E',
-          iconName: isAudio ? 'Music' : isStory ? 'BookOpen' : 'Sparkles',
+          iconName: isAudio ? 'Music' : isStory ? 'BookOpen' : isDietVideo ? 'PlayCircle' : 'Sparkles',
           audioUrl: isAudio
             ? 'https://cdn.pixabay.com/download/audio/2022/05/16/audio_c89013e896.mp3'
             : undefined,
@@ -414,8 +471,18 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
               type: 'text',
               text: isAudio
                 ? `Settle into a calm space and play "${found.title}" to nurture peaceful focus and emotional harmony.`
+                : isDietVideo
+                ? `Follow this guided nutrition & Satvik diet video for "${found.title}".`
                 : `Practice "${found.title}" mindfully today to support holistic growth and daily consistency.`,
             },
+            ...(isDietVideo
+              ? [
+                  {
+                    type: 'video' as const,
+                    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+                  },
+                ]
+              : []),
             {
               type: 'steps',
               steps: [
@@ -453,8 +520,45 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   };
 
   useEffect(() => {
+    const vidUrl = data?.contentBlocks?.find((b) => b.type === 'video')?.url;
+    if (!castClient || !vidUrl || !data) return;
+    const resolved = /^https?:\/\//i.test(vidUrl)
+      ? vidUrl
+      : `${baseURL}${vidUrl.startsWith('/') ? '' : '/'}${vidUrl}`;
+    setVideoPlaying(false);
+    castClient
+      .loadMedia({
+        mediaInfo: {
+          contentUrl: resolved,
+          contentType: 'video/mp4',
+          metadata: {
+            type: 'generic',
+            title: data.title,
+          },
+        },
+      })
+      .catch(() => {});
+  }, [castClient, data]);
+
+  useEffect(() => {
     const fetchDetail = async () => {
       const localResolved = resolveLocalActivity(id);
+      const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
+      const now = new Date();
+      const localKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const isoKey = now.toISOString().slice(0, 10);
+      try {
+        const [pRaw, aRaw] = await Promise.all([
+          AsyncStorage.getItem(`@astro_daily_progress_${programId}_${localKey}`),
+          AsyncStorage.getItem(`@astrobaby/activity_${programId}_${isoKey}`),
+        ]);
+        const pIds: string[] = pRaw ? JSON.parse(pRaw)?.completedIds || [] : [];
+        const aIds: string[] = aRaw ? JSON.parse(aRaw)?.completedIds || [] : [];
+        if (pIds.includes(id) || aIds.includes(id)) {
+          setIsCompleted(true);
+        }
+      } catch {}
+
       try {
         const response = await api.get(`/api/v1/activities/${id}`);
         const remote = response.data?.data;
@@ -479,8 +583,44 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   }, [id]);
 
   const handleMarkDone = async () => {
+    const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
+    const now = new Date();
+    const localKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const isoKey = now.toISOString().slice(0, 10);
+    const cacheKeys = Array.from(
+      new Set([
+        `@astro_daily_progress_${programId}_${localKey}`,
+        `@astro_daily_progress_${programId}_${isoKey}`,
+        `@astrobaby/activity_${programId}_${isoKey}`,
+      ])
+    );
+
     try {
-      await api.post(`/api/v1/activities/${id}/complete`).catch(() => {});
+      await Promise.all(
+        cacheKeys.map(async (key) => {
+          const raw = await AsyncStorage.getItem(key);
+          const parsed = raw ? JSON.parse(raw) : {};
+          const prevIds: string[] = Array.isArray(parsed.completedIds) ? parsed.completedIds : [];
+          if (!prevIds.includes(id)) {
+            await AsyncStorage.setItem(
+              key,
+              JSON.stringify({ ...parsed, completedIds: [...prevIds, id] })
+            );
+          }
+        })
+      );
+    } catch {
+      // ignore cache errors
+    }
+
+    try {
+      await api
+        .post(`/api/v1/activities/${id}/complete`, {
+          phone: userPhone,
+          programId,
+          completed: true,
+        })
+        .catch(() => {});
       if (id.startsWith('par_') || activeProgramId === 'parenting') {
         const ptRes = await api
           .get('/api/v1/activities/parenting/trackers', {
@@ -531,12 +671,28 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
       t.includes('bedtime') ||
       t.includes('listening') ||
       t.includes('rhyme') ||
+      t.includes('raga') ||
+      t.includes('music') ||
       ty.includes('audio') ||
       ty.includes('chant')
     ) {
       return 'audio';
     }
-    if (data?.storyText || t.includes('story') || t.includes('katha') || ty.includes('story')) {
+    if (
+      data?.storyText ||
+      t.includes('story') ||
+      t.includes('katha') ||
+      t.includes('reading') ||
+      t.includes('hobby') ||
+      t.includes('pampering') ||
+      t.includes('brainopedia') ||
+      t.includes('book') ||
+      t.includes('values') ||
+      ty.includes('story') ||
+      ty.includes('reading') ||
+      ty.includes('learning') ||
+      ty.includes('self-care')
+    ) {
       return 'story';
     }
     return 'routine';
@@ -544,26 +700,66 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
 
   const renderContentBlock = (block: ContentBlock, index: number) => {
     switch (block.type) {
-      case 'text':
+      case 'text': {
+        const isMeditation =
+          String(data?.title || '').toLowerCase().includes('meditation') ||
+          String(data?.type || '').toLowerCase().includes('meditation') ||
+          String(data?.title || '').toLowerCase().includes('nidra');
+        if (isMeditation) {
+          return (
+            <View key={index} style={styles.meditationDescCard}>
+              <View style={styles.stepsHeaderRow}>
+                <Flower2 size={18} color="#C96D49" />
+                <Text style={styles.meditationDescHeading}>Guided Meditation Note</Text>
+              </View>
+              <Text style={styles.meditationDescText}>{block.text}</Text>
+            </View>
+          );
+        }
         return (
-          <Text key={index} style={styles.textContent}>
+          <Text
+            key={index}
+            style={[
+              styles.textContent,
+              activityMode === 'audio' && { color: '#D1D5DB', fontSize: 14, lineHeight: 21 },
+            ]}
+          >
             {block.text}
           </Text>
         );
-      case 'image':
+      }
+      case 'image': {
+        const imgUri = block.url
+          ? /^https?:\/\//i.test(block.url)
+            ? block.url
+            : `${baseURL}${block.url.startsWith('/') ? '' : '/'}${block.url}`
+          : '';
+        if (!imgUri) return null;
         return (
           <View key={index} style={styles.imageWrapper}>
             <Image 
-              source={{ uri: block.url }} 
+              source={{ uri: imgUri }} 
               style={styles.contentImage} 
               resizeMode="cover"
             />
           </View>
         );
-      case 'steps':
+      }
+      case 'steps': {
+        const isMeditation =
+          String(data?.title || '').toLowerCase().includes('meditation') ||
+          String(data?.type || '').toLowerCase().includes('meditation') ||
+          String(data?.title || '').toLowerCase().includes('nidra');
+        if (isMeditation) return null;
+        const isDark = activityMode === 'audio';
         return (
-          <View key={index} style={styles.stepsContainer}>
-            <Text style={styles.stepsTitle}>Interactive Practice Checklist:</Text>
+          <View key={index} style={[styles.stepsContainer, isDark && styles.darkStepsContainer]}>
+            <View style={styles.stepsHeaderRow}>
+              <Flower2 size={18} color={isDark ? '#1DB954' : '#4B5563'} />
+              <Text style={[styles.stepsTitle, isDark && { color: '#FFFFFF' }]}>
+                Interactive Practice Checklist:
+              </Text>
+            </View>
             {block.steps?.map((step, stepIndex) => {
               const checked = !!checkedSteps[stepIndex];
               return (
@@ -572,11 +768,26 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
                   style={[
                     styles.stepRow,
                     {
-                      backgroundColor: checked ? '#F0FDFA' : '#F8FAFC',
-                      padding: 10,
-                      borderRadius: 12,
+                      backgroundColor: isDark
+                        ? checked
+                          ? '#192D21'
+                          : '#262626'
+                        : checked
+                        ? '#FDF6F0'
+                        : '#FFFFFF',
+                      paddingHorizontal: 12,
+                      paddingVertical: 12,
+                      borderRadius: 14,
                       borderWidth: 1,
-                      borderColor: checked ? '#99F6E4' : '#E2E8F0',
+                      borderColor: isDark
+                        ? checked
+                          ? '#1DB954'
+                          : '#333333'
+                        : checked
+                        ? '#E8B49A'
+                        : '#ECE6DE',
+                      alignItems: 'center',
+                      marginBottom: 10,
                     },
                   ]}
                   activeOpacity={0.8}
@@ -587,31 +798,70 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
                   <View
                     style={[
                       styles.stepNumberCircle,
-                      { backgroundColor: checked ? '#059669' : data?.color || '#0F766E' },
+                      {
+                        backgroundColor: isDark
+                          ? '#1DB954'
+                          : checked
+                          ? '#059669'
+                          : '#D9825B',
+                        marginTop: 0,
+                      },
                     ]}
                   >
-                    <Text style={styles.stepNumber}>{checked ? '✓' : stepIndex + 1}</Text>
+                    <Text style={styles.stepNumber}>{stepIndex + 1}</Text>
                   </View>
                   <Text
                     style={[
                       styles.stepText,
+                      isDark && { color: '#E5E7EB' },
                       checked && { textDecorationLine: 'line-through', color: '#64748B' },
                     ]}
                   >
                     {step}
                   </Text>
+                  <View
+                    style={[
+                      styles.stepRadioCircle,
+                      isDark && { borderColor: '#525252' },
+                      checked && styles.stepRadioCircleChecked,
+                    ]}
+                  >
+                    {checked && <Text style={styles.stepRadioCheck}>✓</Text>}
+                  </View>
                 </TouchableOpacity>
               );
             })}
           </View>
         );
-      case 'video':
+      }
+      case 'video': {
+        const vidUri = block.url
+          ? /^https?:\/\//i.test(block.url)
+            ? block.url
+            : `${baseURL}${block.url.startsWith('/') ? '' : '/'}${block.url}`
+          : '';
+        if (!vidUri) return null;
         return (
-          <View key={index} style={styles.videoPlaceholder}>
-            <PlayCircle size={48} color="#FFFFFF" />
-            <Text style={styles.videoText}>Video Player (Powered by Admin URL)</Text>
+          <View key={index} style={styles.videoCard}>
+            <Video
+              source={{ uri: vidUri }}
+              style={styles.videoPlayer}
+              resizeMode="cover"
+              paused={!videoPlaying}
+              repeat={false}
+              onEnd={() => setVideoPlaying(false)}
+            />
+            <TouchableOpacity
+              style={styles.videoToggleBtn}
+              activeOpacity={0.85}
+              onPress={() => setVideoPlaying((p) => !p)}
+            >
+              {videoPlaying ? <Pause size={18} color="#FFFFFF" /> : <Play size={18} color="#FFFFFF" />}
+              <Text style={styles.videoToggleTxt}>{videoPlaying ? 'Pause Video' : 'Play Video'}</Text>
+            </TouchableOpacity>
           </View>
         );
+      }
       default:
         return null;
     }
@@ -625,190 +875,593 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
     );
   }
 
-  return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top || 20, backgroundColor: data.color }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ChevronLeft size={24} color="#FFF" />
-        </TouchableOpacity>
-        
-        <View style={styles.headerIconWrapper}>
-          {getIcon(data.iconName, 40, '#FFF')}
-        </View>
-        <Text style={styles.headerTitle}>{data.title}</Text>
-        <Text style={styles.headerSubtitle}>{data.type} • {data.duration}</Text>
-      </View>
+  if (activityMode === 'audio') {
+    const progressPct = Math.min(100, (playbackSec / Math.max(1, durationSec)) * 100);
+    return (
+      <View style={styles.darkContainer}>
+        <View style={styles.darkGlowTopLeft} />
+        <View style={styles.darkGlowTopRight} />
+        <Video
+          ref={videoRef}
+          source={{
+            uri:
+              data.audioUrl ||
+              'https://cdn.pixabay.com/download/audio/2022/05/16/audio_c89013e896.mp3',
+          }}
+          paused={!isPlaying}
+          repeat={isRepeating}
+          onLoad={(meta) => setDurationSec(Math.round(meta.duration || 180))}
+          onProgress={(p) => setPlaybackSec(Math.round(p.currentTime || 0))}
+          onEnd={() => {
+            if (!isRepeating) {
+              setIsPlaying(false);
+              setPlaybackSec(0);
+            }
+          }}
+          style={{ width: 0, height: 0 }}
+        />
 
-      <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
-        {activityMode === 'audio' && (
-          <View style={[styles.audioCard, { borderColor: `${data.color}33` }]}>
-            <Video
-              ref={videoRef}
-              source={{
-                uri:
-                  data.audioUrl ||
-                  'https://cdn.pixabay.com/download/audio/2022/05/16/audio_c89013e896.mp3',
+        {/* Spotify-style Top Bar */}
+        <View style={[styles.darkTopBar, { paddingTop: (insets.top || 16) + 8 }]}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.darkIconBtn}>
+            <ChevronLeft size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <View style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={styles.darkTopOverline}>PLAYING FROM GUIDED AUDIO</Text>
+            <Text style={styles.darkTopSubtitle} numberOfLines={1}>
+              {String(data.type || 'RAGAS & MELODIES').toUpperCase()}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.darkIconBtn}
+            onPress={() =>
+              Alert.alert(data.title, 'Sacred Vedic audio session synced with your course.')
+            }
+          >
+            <MoreHorizontal size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.darkScroll} showsVerticalScrollIndicator={false}>
+          {/* Square Album Artwork */}
+          <View style={styles.artworkWrap}>
+            <Image
+              source={require('../../../assets/programs/beej_sanskar.jpg')}
+              style={styles.artworkImg}
+              resizeMode="cover"
+            />
+          </View>
+
+          {/* Title + Heart / Save Row */}
+          <View style={styles.darkTitleRow}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.darkTitle}>{data.title}</Text>
+              <Text style={styles.darkSubtitle}>
+                {data.type} • {data.duration}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => setIsFavorite((p) => !p)} style={{ padding: 6 }}>
+              <Heart
+                size={22}
+                color={isFavorite ? '#1DB954' : '#9CA3AF'}
+                fill={isFavorite ? '#1DB954' : 'transparent'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setIsSavedToQueue((p) => !p)} style={{ padding: 6 }}>
+              <PlusCircle size={22} color={isSavedToQueue ? '#1DB954' : '#D1D5DB'} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Green Progress Bar */}
+          <View style={styles.darkProgressWrap}>
+            <View style={styles.darkProgressTrack}>
+              <View style={[styles.darkProgressFill, { width: `${progressPct}%` }]} />
+              <View style={[styles.darkProgressThumb, { left: `${progressPct}%` }]} />
+            </View>
+            <View style={styles.audioTimeRow}>
+              <Text style={styles.darkTimeText}>{formatTime(playbackSec)}</Text>
+              <Text style={styles.darkTimeText}>{formatTime(durationSec)}</Text>
+            </View>
+          </View>
+
+          {/* Spotify Transport Controls */}
+          <View style={styles.darkControlsRow}>
+            <TouchableOpacity onPress={() => setIsShuffled((p) => !p)} style={{ padding: 8 }}>
+              <Shuffle size={20} color={isShuffled ? '#1DB954' : '#D1D5DB'} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.darkSkipBtn}
+              onPress={() => {
+                const next = Math.max(0, playbackSec - 10);
+                setPlaybackSec(next);
+                videoRef.current?.seek(next);
               }}
-              paused={!isPlaying}
-              repeat={true}
-              onLoad={(meta) => setDurationSec(Math.round(meta.duration || 180))}
-              onProgress={(p) => setPlaybackSec(Math.round(p.currentTime || 0))}
-              style={{ width: 0, height: 0 }}
+            >
+              <RotateCcw size={22} color="#FFFFFF" />
+              <Text style={styles.darkSkipTxt}>-10s</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.darkPlayBtn}
+              activeOpacity={0.85}
+              onPress={() => setIsPlaying((p) => !p)}
+            >
+              {isPlaying ? (
+                <Pause size={26} color="#000000" fill="#000000" />
+              ) : (
+                <Play size={26} color="#000000" fill="#000000" />
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.darkSkipBtn}
+              onPress={() => {
+                const next = Math.min(durationSec, playbackSec + 10);
+                setPlaybackSec(next);
+                videoRef.current?.seek(next);
+              }}
+            >
+              <RotateCw size={22} color="#FFFFFF" />
+              <Text style={styles.darkSkipTxt}>+10s</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setIsRepeating((p) => !p)} style={{ padding: 8 }}>
+              <Repeat size={20} color={isRepeating ? '#1DB954' : '#9CA3AF'} />
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.darkStatusCaption}>
+            {isPlaying ? 'Playing Sacred Sound • Stay Mindful' : 'Tap Play to Begin Audio Session'}
+          </Text>
+
+          {data.contentBlocks.map(renderContentBlock)}
+
+          <TouchableOpacity
+            style={[styles.completeBtn, { backgroundColor: '#1DB954' }]}
+            onPress={handleMarkDone}
+            activeOpacity={0.85}
+          >
+            <View style={styles.completeBtnContent}>
+              {isCompleted && <CheckCircle2 size={20} color="#FFFFFF" style={{ marginRight: 8 }} />}
+              <Text style={styles.completeBtnText}>
+                {isCompleted ? 'Activity Completed' : 'Mark Activity as Done'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (activityMode === 'story') {
+    const textBlock = data.contentBlocks?.find((b) => b.type === 'text')?.text || '';
+    const imageBlock = data.contentBlocks?.find((b) => b.type === 'image')?.url;
+    const stepsBlock = data.contentBlocks?.find((b) => b.type === 'steps')?.steps || [];
+    const resolvedStoryImg = imageBlock
+      ? /^https?:\/\//i.test(imageBlock)
+        ? imageBlock
+        : `${baseURL}${imageBlock.startsWith('/') ? '' : '/'}${imageBlock}`
+      : undefined;
+
+    return (
+      <ParchmentStoryReader
+        overline="STORY READING ACTIVITY"
+        title={data.title}
+        themePill={`${data.type} • ${data.duration}`}
+        readTimeLabel={`${String(data.duration || '15 MIN').toUpperCase()} READ`}
+        imageUrl={resolvedStoryImg}
+        storyHeading={data.title}
+        storyBody={data.storyText || textBlock}
+        moralText={data.moralText}
+        audioUrl={data.audioUrl}
+        quiz={data.quiz}
+        steps={stepsBlock}
+        checkedSteps={checkedSteps}
+        onToggleStep={(idx) =>
+          setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
+        }
+        completed={isCompleted}
+        ctaLabel="Mark Activity as Complete"
+        onComplete={handleMarkDone}
+        onBack={() => navigation.goBack()}
+      />
+    );
+  }
+
+  const mediaBlocks = (data.contentBlocks || []).filter(
+    (b) => (b.type === 'video' || b.type === 'image') && b.url
+  );
+  const videoBlocks = mediaBlocks.filter((b) => b.type === 'video');
+  const imageBlocks = mediaBlocks.filter((b) => b.type === 'image');
+  const isVisualOrRemedies =
+    String(data.title || '').toLowerCase().includes('remedies') ||
+    String(data.title || '').toLowerCase().includes('bonding') ||
+    String(data.title || '').toLowerCase().includes('couple') ||
+    String(data.type || '').toLowerCase().includes('astrology') ||
+    String(data.type || '').toLowerCase().includes('couple');
+  const hasVideoBlock = videoBlocks.length > 0 || imageBlocks.length > 1 || isVisualOrRemedies;
+  if (hasVideoBlock) {
+    const rawVidUrl = videoBlocks[0]?.url || '';
+    const resolvedVidUrl = rawVidUrl
+      ? /^https?:\/\//i.test(rawVidUrl)
+        ? rawVidUrl
+        : `${baseURL}${rawVidUrl.startsWith('/') ? '' : '/'}${rawVidUrl}`
+      : '';
+    const descBlock = data.contentBlocks?.find((b) => b.type === 'text')?.text || '';
+    const stepsBlock = data.contentBlocks?.find((b) => b.type === 'steps')?.steps || [];
+    const vidPct = Math.min(100, (videoPosSec / Math.max(1, videoDurSec)) * 100);
+
+    return (
+      <View style={styles.vidPageContainer}>
+        {/* Top Bar */}
+        <View style={[styles.vidTopBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
+          <TouchableOpacity
+            style={styles.vidBackBtn}
+            onPress={() => {
+              setVideoPlaying(false);
+              navigation.goBack();
+            }}
+          >
+            <ChevronLeft size={19} color="#1F2937" />
+            <Text style={styles.vidBackTxt}>Back</Text>
+          </TouchableOpacity>
+
+          <View style={styles.vidTopRight}>
+            {videoBlocks.length > 0 && (
+              <>
+                <CastButton style={{ width: 1, height: 1, opacity: 0, position: 'absolute' }} />
+                <TouchableOpacity
+                  onPress={async () => {
+                    try {
+                      const shown = await CastContext.showCastDialog();
+                      if (!shown) {
+                        Alert.alert(
+                          'No Nearby Chromecast Found',
+                          'Make sure your phone and Smart TV / Chromecast are on the same Wi-Fi network, or open Android Cast Settings.',
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            ...(Platform.OS === 'android'
+                              ? [
+                                  {
+                                    text: 'Open Cast Settings',
+                                    onPress: () =>
+                                      Linking.sendIntent('android.settings.CAST_SETTINGS').catch(() => {}),
+                                  },
+                                ]
+                              : []),
+                          ]
+                        );
+                      }
+                    } catch {
+                      Alert.alert(
+                        'Cast Unavailable',
+                        'Google Play Services / Cast is not available on this emulator. Test on a physical device on the same Wi-Fi as your TV.'
+                      );
+                    }
+                  }}
+                  style={{ padding: 4 }}
+                >
+                  <Cast size={18} color={castClient ? '#B45309' : '#374151'} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setVideoCcOn((p) => !p)}
+                  style={[styles.ccPill, videoCcOn && { backgroundColor: '#1F2937' }]}
+                >
+                  <Text style={[styles.ccPillTxt, videoCcOn && { color: '#FFFFFF' }]}>CC</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <View style={styles.vidDurationPill}>
+              <Sparkles size={11} color="#B45309" />
+              <Text style={styles.vidDurationPillTxt}>
+                {videoBlocks.length > 0 ? 'VIDEO' : 'VISUAL'} • {String(data.duration || '15 MINS').toUpperCase()}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.vidScrollContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.vidHeroHeader}>
+            <Text style={styles.vidOverline}>
+              {videoBlocks.length > 0 ? 'GUIDED VIDEO SESSION' : 'GUIDED VISUAL SESSION'}
+            </Text>
+            <Text style={styles.vidHeroTitle}>{data.title}</Text>
+          </View>
+
+          {/* Primary Interactive Video Player (when video exists) */}
+          {Boolean(resolvedVidUrl) && (
+            <View style={styles.vidFrameCard}>
+            <Video
+              ref={playerVideoRef}
+              source={{ uri: resolvedVidUrl }}
+              style={styles.vidFramePlayer}
+              resizeMode="cover"
+              paused={!videoPlaying}
+              repeat={videoRepeat}
+              rate={videoRate}
+              fullscreen={videoFullscreen}
+              onFullscreenPlayerWillDismiss={() => setVideoFullscreen(false)}
+              onLoad={(meta) => {
+                if (meta?.duration && meta.duration > 0) {
+                  setVideoDurSec(Math.round(meta.duration));
+                }
+              }}
+              onProgress={(p) => {
+                if (typeof p?.currentTime === 'number') {
+                  setVideoPosSec(Math.round(p.currentTime));
+                }
+              }}
+              onEnd={() => {
+                if (!videoRepeat) setVideoPlaying(false);
+              }}
             />
 
-            <View style={styles.auraStage}>
-              <Animated.View
-                style={[
-                  styles.auraRingOuter,
-                  {
-                    backgroundColor: `${data.color}18`,
-                    transform: [
-                      {
-                        scale: pulseAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 1.32],
-                        }),
-                      },
-                    ],
-                    opacity: pulseAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.85, 0.25],
-                    }),
-                  },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.auraRingInner,
-                  {
-                    backgroundColor: `${data.color}28`,
-                    transform: [
-                      {
-                        scale: pulseAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 1.16],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              />
-              <View style={[styles.auraCore, { backgroundColor: data.color }]}>
-                <Volume2 size={30} color="#FFFFFF" />
-              </View>
+            {/* Top-left HD Badge */}
+            <View style={styles.vidHdBadge}>
+              <Text style={styles.vidHdTxt}>HD</Text>
             </View>
 
-            <View style={styles.eqRow}>
-              {[waveAnim1, waveAnim2, waveAnim3, waveAnim2, waveAnim1].map((anim, i) => (
-                <Animated.View
-                  key={i}
-                  style={[
-                    styles.eqBar,
-                    {
-                      backgroundColor: data.color,
-                      transform: [{ scaleY: isPlaying ? anim : 0.25 }],
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-
-            <Text style={styles.audioStatusLabel}>
-              {isPlaying ? 'Playing Sacred Sound • Stay Mindful' : 'Tap Play to Begin Audio Session'}
-            </Text>
-
-            <View style={styles.audioProgressWrap}>
-              <View style={styles.audioProgressTrack}>
-                <View
-                  style={[
-                    styles.audioProgressFill,
-                    {
-                      width: `${Math.min(100, (playbackSec / Math.max(1, durationSec)) * 100)}%`,
-                      backgroundColor: data.color,
-                    },
-                  ]}
-                />
-              </View>
-              <View style={styles.audioTimeRow}>
-                <Text style={styles.audioTimeText}>{formatTime(playbackSec)}</Text>
-                <Text style={styles.audioTimeText}>{formatTime(durationSec)}</Text>
-              </View>
-            </View>
-
-            <View style={styles.audioControlsRow}>
+            {/* Center Overlay Controls: -10s | Play/Pause | +10s */}
+            <View style={styles.vidCenterOverlay}>
               <TouchableOpacity
-                style={styles.seekBtn}
+                style={styles.vidSeekCircle}
                 onPress={() => {
-                  const next = Math.max(0, playbackSec - 10);
-                  setPlaybackSec(next);
-                  videoRef.current?.seek(next);
+                  const next = Math.max(0, videoPosSec - 10);
+                  setVideoPosSec(next);
+                  playerVideoRef.current?.seek(next);
                 }}
               >
-                <RotateCcw size={18} color="#475569" />
-                <Text style={styles.seekBtnText}>-10s</Text>
+                <RotateCcw size={18} color="#FFFFFF" />
+                <Text style={styles.vidSeekTiny}>10</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.playMainBtn, { backgroundColor: data.color }]}
-                onPress={() => setIsPlaying((p) => !p)}
+                style={styles.vidPlayCircle}
+                activeOpacity={0.85}
+                onPress={() => setVideoPlaying((p) => !p)}
               >
-                {isPlaying ? (
-                  <PauseCircle size={32} color="#FFFFFF" />
+                {videoPlaying ? (
+                  <Pause size={24} color="#FFFFFF" fill="#FFFFFF" />
                 ) : (
-                  <PlayCircle size={32} color="#FFFFFF" />
+                  <Play size={24} color="#FFFFFF" fill="#FFFFFF" />
                 )}
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.seekBtn}
+                style={styles.vidSeekCircle}
                 onPress={() => {
-                  const next = Math.min(durationSec, playbackSec + 10);
-                  setPlaybackSec(next);
-                  videoRef.current?.seek(next);
+                  const next = Math.min(videoDurSec, videoPosSec + 10);
+                  setVideoPosSec(next);
+                  playerVideoRef.current?.seek(next);
                 }}
               >
-                <Text style={styles.seekBtnText}>+10s</Text>
+                <RotateCw size={18} color="#FFFFFF" />
+                <Text style={styles.vidSeekTiny}>10</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        )}
 
-        {activityMode === 'story' && data.storyText && (
-          <View style={styles.storyCard}>
-            <View style={styles.storyHeaderRow}>
-              <Text style={styles.storyBadge}>📖 Story Reading</Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                <TouchableOpacity
-                  style={styles.fontBtn}
-                  onPress={() => setStoryFontSize((s) => Math.max(13, s - 1))}
-                >
-                  <Text style={styles.fontBtnText}>A-</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.fontBtn}
-                  onPress={() => setStoryFontSize((s) => Math.min(20, s + 1))}
-                >
-                  <Text style={styles.fontBtnText}>A+</Text>
-                </TouchableOpacity>
+            {/* Bottom Progress & Tools Bar */}
+            <View style={styles.vidBottomBar}>
+              <View style={styles.vidTrack}>
+                <View style={[styles.vidTrackFill, { width: `${vidPct}%` }]} />
+                <View style={[styles.vidTrackThumb, { left: `${vidPct}%` }]} />
+              </View>
+              <View style={styles.vidMetaRow}>
+                <Text style={styles.vidTimeTxt}>
+                  {formatTime(videoPosSec)} / {formatTime(videoDurSec)}
+                </Text>
+                <View style={styles.vidBottomIcons}>
+                  <TouchableOpacity onPress={() => setVideoCcOn((p) => !p)}>
+                    <Text style={[styles.vidMiniCc, videoCcOn && { color: '#F59E0B' }]}>CC</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setVideoRate((r) => (r === 1 ? 1.25 : r === 1.25 ? 1.5 : 1))}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                  >
+                    <Settings size={14} color="#FFFFFF" />
+                    <Text style={styles.vidRateTxt}>{videoRate}x</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setVideoFullscreen(true)}>
+                    <Maximize2 size={14} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
-            <Text style={[styles.storyBodyText, { fontSize: storyFontSize, lineHeight: storyFontSize * 1.55 }]}>
-              {data.storyText}
-            </Text>
-            {!!data.moralText && (
-              <View style={styles.moralBox}>
-                <Text style={styles.moralTitle}>✨ Sanskar Moral</Text>
-                <Text style={styles.moralBody}>{data.moralText}</Text>
-              </View>
-            )}
           </View>
-        )}
+          )}
 
+          {/* Additional Videos & Photos (one after another) */}
+          {videoBlocks.slice(1).map((vb, vIdx) => {
+            const extraVidUrl = /^https?:\/\//i.test(vb.url!)
+              ? vb.url!
+              : `${baseURL}${vb.url!.startsWith('/') ? '' : '/'}${vb.url}`;
+            return (
+              <View key={`extra_vid_${vIdx}`} style={styles.vidFrameCard}>
+                <Video
+                  source={{ uri: extraVidUrl }}
+                  style={styles.vidFramePlayer}
+                  resizeMode="cover"
+                  controls={true}
+                  paused={true}
+                />
+              </View>
+            );
+          })}
+          {imageBlocks.map((ib, iIdx) => {
+            const imgUrl = /^https?:\/\//i.test(ib.url!)
+              ? ib.url!
+              : `${baseURL}${ib.url!.startsWith('/') ? '' : '/'}${ib.url}`;
+            return (
+              <View key={`img_item_${iIdx}`} style={styles.imageWrapper}>
+                <Image source={{ uri: imgUrl }} style={styles.contentImage} resizeMode="cover" />
+              </View>
+            );
+          })}
+
+          {/* Session Title & Action Pills */}
+          <Text style={styles.vidSectionTitle}>{data.title}</Text>
+          <Text style={styles.vidSectionSub}>
+            {data.type} • {data.duration}
+          </Text>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vidActionRow}>
+            <TouchableOpacity
+              style={[styles.vidActionPill, videoLiked && styles.vidActionPillActive]}
+              onPress={() => setVideoLiked((p) => !p)}
+            >
+              <ThumbsUp size={14} color={videoLiked ? '#FFFFFF' : '#374151'} />
+              <Text style={[styles.vidActionTxt, videoLiked && { color: '#FFFFFF' }]}>
+                {videoLiked ? 'Liked' : 'Like'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.vidActionPill, videoRepeat && styles.vidActionPillActive]}
+              onPress={() => setVideoRepeat((p) => !p)}
+            >
+              <Repeat size={14} color={videoRepeat ? '#FFFFFF' : '#374151'} />
+              <Text style={[styles.vidActionTxt, videoRepeat && { color: '#FFFFFF' }]}>Repeat</Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {!!descBlock && <Text style={styles.vidDescTxt}>{descBlock}</Text>}
+
+          {stepsBlock.length > 0 && (
+            <View style={styles.stepsContainer}>
+              <View style={styles.stepsHeaderRow}>
+                <PlayCircle size={17} color="#B45309" />
+                <Text style={styles.stepsTitle}>Interactive Practice Checklist:</Text>
+              </View>
+              {stepsBlock.map((step, stepIndex) => {
+                const checked = !!checkedSteps[stepIndex];
+                return (
+                  <TouchableOpacity
+                    key={stepIndex}
+                    style={[
+                      styles.stepRow,
+                      {
+                        backgroundColor: checked ? '#FDF6F0' : '#FFFFFF',
+                        paddingHorizontal: 12,
+                        paddingVertical: 12,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: checked ? '#E8B49A' : '#ECE6DE',
+                        alignItems: 'center',
+                        marginBottom: 10,
+                      },
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() =>
+                      setCheckedSteps((prev) => ({ ...prev, [stepIndex]: !prev[stepIndex] }))
+                    }
+                  >
+                    <View
+                      style={[
+                        styles.stepNumberCircle,
+                        { backgroundColor: checked ? '#059669' : '#D9825B', marginTop: 0 },
+                      ]}
+                    >
+                      <Text style={styles.stepNumber}>{stepIndex + 1}</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.stepText,
+                        checked && { textDecorationLine: 'line-through', color: '#64748B' },
+                      ]}
+                    >
+                      {step}
+                    </Text>
+                    <View
+                      style={[
+                        styles.stepRadioCircle,
+                        checked && styles.stepRadioCircleChecked,
+                      ]}
+                    >
+                      {checked && <Text style={styles.stepRadioCheck}>✓</Text>}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={[styles.completeBtn, { backgroundColor: isCompleted ? '#10B981' : '#D9825B', marginTop: 4 }]}
+            onPress={handleMarkDone}
+            activeOpacity={0.85}
+          >
+            <View style={styles.completeBtnContent}>
+              <CheckCircle2 size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text style={styles.completeBtnText}>
+                {isCompleted ? 'Activity Completed' : 'Mark Activity as Complete'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={{ height: 28 }} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: (insets.top || 20) + 12, backgroundColor: '#223F4A' }]}>
+        <View style={styles.headerWarmGlow} />
+        <View style={styles.headerWarmGlowInner} />
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <ChevronLeft size={22} color="#FFF" />
+        </TouchableOpacity>
+
+        <View style={styles.headerOrbRow}>
+          <View style={styles.waveBars}>
+            <View style={[styles.waveBar, { height: 10 }]} />
+            <View style={[styles.waveBar, { height: 18 }]} />
+            <View style={[styles.waveBar, { height: 24 }]} />
+            <View style={[styles.waveBar, { height: 14 }]} />
+          </View>
+          <TouchableOpacity
+            style={styles.headerOrb}
+            activeOpacity={0.8}
+            onPress={() => {
+              const hasVideoBlock = data.contentBlocks?.some((b) => b.type === 'video');
+              if (hasVideoBlock) {
+                setVideoPlaying((p) => !p);
+              } else {
+                setIsPlaying((p) => !p);
+              }
+            }}
+          >
+            {data.contentBlocks?.some((b) => b.type === 'video') ? (
+              videoPlaying ? <Pause size={24} color="#FFF" /> : <Play size={24} color="#FFF" />
+            ) : (
+              getIcon(data.iconName, 26, '#FFF')
+            )}
+          </TouchableOpacity>
+          <View style={styles.waveBars}>
+            <View style={[styles.waveBar, { height: 14 }]} />
+            <View style={[styles.waveBar, { height: 24 }]} />
+            <View style={[styles.waveBar, { height: 18 }]} />
+            <View style={[styles.waveBar, { height: 10 }]} />
+          </View>
+        </View>
+
+        <Text style={styles.headerTitle}>{data.title}</Text>
+        <View style={styles.headerPill}>
+          <Clock size={12} color="#F3E8E2" />
+          <Text style={styles.headerSubtitle}>
+            {String(data.type || 'YOGA').toUpperCase()} • {String(data.duration || '15 MINS').toUpperCase()}
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
         {data.contentBlocks.map(renderContentBlock)}
         
         <TouchableOpacity 
-          style={[styles.completeBtn, { backgroundColor: isCompleted ? '#10B981' : data.color }]}
+          style={[styles.completeBtn, { backgroundColor: isCompleted ? '#10B981' : '#C96D49' }]}
           onPress={handleMarkDone}
           activeOpacity={0.8}
           accessibilityRole="button"
@@ -832,16 +1485,35 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF9F6',
   },
   header: {
-    paddingBottom: 40,
+    paddingBottom: 34,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    borderBottomLeftRadius: 36,
+    borderBottomRightRadius: 36,
     alignItems: 'center',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 5,
+  },
+  headerWarmGlow: {
+    position: 'absolute',
+    right: -50,
+    bottom: -70,
+    width: 260,
+    height: 220,
+    borderRadius: 130,
+    backgroundColor: 'rgba(198, 102, 65, 0.55)',
+  },
+  headerWarmGlowInner: {
+    position: 'absolute',
+    right: 20,
+    bottom: -90,
+    width: 190,
+    height: 170,
+    borderRadius: 95,
+    backgroundColor: 'rgba(229, 138, 99, 0.4)',
   },
   backButton: {
     position: 'absolute',
@@ -859,8 +1531,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 23,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
     color: '#FFFFFF',
     marginBottom: 8,
     textAlign: 'center',
@@ -912,24 +1585,437 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontWeight: '500',
   },
-  stepsContainer: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
+  videoCard: {
     borderRadius: 20,
-    marginBottom: 24,
+    overflow: 'hidden',
+    marginBottom: 18,
+    backgroundColor: '#0F172A',
     borderWidth: 1,
-    borderColor: '#FEF3C7',
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
+    borderColor: '#E2E8F0',
+  },
+  videoPlayer: {
+    width: '100%',
+    height: 220,
+  },
+  videoToggleBtn: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  videoToggleTxt: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  darkStepsContainer: {
+    backgroundColor: '#1E1E1E',
+    borderColor: '#2E2E2E',
+  },
+  darkContainer: {
+    flex: 1,
+    backgroundColor: '#121212',
+  },
+  darkGlowTopLeft: {
+    position: 'absolute',
+    top: -40,
+    left: -60,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(20, 74, 82, 0.55)',
+  },
+  darkGlowTopRight: {
+    position: 'absolute',
+    top: -20,
+    right: -60,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(130, 68, 28, 0.45)',
+  },
+  darkTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+  },
+  darkIconBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  darkTopOverline: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 1,
+  },
+  darkTopSubtitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginTop: 2,
+  },
+  darkScroll: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  artworkWrap: {
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 22,
+  },
+  artworkImg: {
+    width: 210,
+    height: 210,
+    borderRadius: 16,
+  },
+  darkTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  darkTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 26,
+  },
+  darkSubtitle: {
+    fontSize: 12.5,
+    color: '#9CA3AF',
+    marginTop: 3,
+    fontWeight: '600',
+  },
+  darkProgressWrap: {
+    marginBottom: 14,
+  },
+  darkProgressTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#3E3E3E',
+    marginBottom: 8,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  darkProgressFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: '#1DB954',
+  },
+  darkProgressThumb: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#1DB954',
+    marginLeft: -6,
+  },
+  darkTimeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#9CA3AF',
+  },
+  darkControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: 8,
+  },
+  darkSkipBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  darkSkipTxt: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#D1D5DB',
+  },
+  darkPlayBtn: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#1DB954',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  darkStatusCaption: {
+    textAlign: 'center',
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginTop: 6,
+    marginBottom: 18,
+    fontWeight: '600',
+  },
+  vidPageContainer: { flex: 1, backgroundColor: '#FBF7EF' },
+  vidTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 8,
+  },
+  vidBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  vidBackTxt: { fontSize: 15, fontWeight: '700', color: '#1F2937' },
+  vidTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ccPill: {
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  ccPillTxt: { fontSize: 10.5, fontWeight: '800', color: '#1F2937' },
+  vidDurationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F5EAD5',
+    borderWidth: 1,
+    borderColor: '#E8D5B5',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  vidDurationPillTxt: { fontSize: 10.5, fontWeight: '800', color: '#92400E' },
+  vidScrollContent: { paddingHorizontal: 16 },
+  vidHeroHeader: { alignItems: 'center', paddingVertical: 10 },
+  vidOverline: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#B45309',
+    letterSpacing: 0.9,
+    marginBottom: 4,
+  },
+  vidHeroTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#1F2937',
+    textAlign: 'center',
+    lineHeight: 28,
+  },
+  vidFrameCard: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#111827',
+    marginTop: 8,
+    marginBottom: 14,
+    height: 215,
+    position: 'relative',
+  },
+  vidFramePlayer: { width: '100%', height: '100%' },
+  vidHdBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  vidHdTxt: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+  vidCenterOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 22,
+  },
+  vidSeekCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vidSeekTiny: {
+    position: 'absolute',
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    top: 14,
+  },
+  vidPlayCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vidBottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    paddingTop: 14,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  vidTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+    marginBottom: 7,
+    justifyContent: 'center',
+  },
+  vidTrackFill: { height: '100%', borderRadius: 2, backgroundColor: '#F59E0B' },
+  vidTrackThumb: {
+    position: 'absolute',
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#F59E0B',
+    marginLeft: -5,
+  },
+  vidMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  vidTimeTxt: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+  vidBottomIcons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vidMiniCc: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  vidRateTxt: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+  vidSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#1F2937',
+  },
+  vidSectionSub: { fontSize: 12, fontWeight: '600', color: '#6B7280', marginTop: 2, marginBottom: 12 },
+  vidActionRow: { gap: 8, paddingBottom: 12 },
+  vidActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F3EBDD',
+    borderWidth: 1,
+    borderColor: '#E5D5B8',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  vidActionPillActive: { backgroundColor: '#B45309', borderColor: '#B45309' },
+  vidActionTxt: { fontSize: 12, fontWeight: '700', color: '#374151' },
+  vidDescTxt: { fontSize: 14, color: '#374151', lineHeight: 21, marginBottom: 16 },
+  meditationDescCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 18,
+    borderRadius: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#EDE6DC',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
     shadowRadius: 8,
     elevation: 2,
   },
-  stepsTitle: {
-    fontSize: 18,
+  meditationDescHeading: {
+    fontSize: 15.5,
     fontWeight: '800',
+    color: '#1F2937',
+  },
+  meditationDescText: {
+    fontSize: 15,
     color: '#374151',
-    marginBottom: 16,
+    lineHeight: 23,
+  },
+  stepsContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: 18,
+    borderRadius: 20,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#EDE6DC',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  stepsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  stepsTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#1F2937',
+  },
+  headerOrbRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    marginBottom: 12,
+  },
+  waveBars: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    opacity: 0.55,
+  },
+  waveBar: {
+    width: 2.5,
+    borderRadius: 2,
+    backgroundColor: '#F3E8E2',
+  },
+  headerOrb: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  stepRadioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#D9825B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
+  },
+  stepRadioCircleChecked: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  stepRadioCheck: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
   stepRow: {
     flexDirection: 'row',

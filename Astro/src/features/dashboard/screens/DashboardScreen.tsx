@@ -14,6 +14,7 @@ import { PregnancyPowerPack } from '../components/PregnancyPowerPack';
 import { KrishnaDailyVedicActivities } from '../components/KrishnaDailyVedicActivities';
 import { GarbhSanskarLibraryBanners } from '../components/GarbhSanskarLibraryBanners';
 import { KrishnaLiveMasterclassBanner } from '../components/KrishnaLiveMasterclassBanner';
+import { BeejConsultationsSection } from '../components/BeejConsultationsSection';
 import { QuickToolsSection } from '../components/QuickToolsSection';
 import { UsersExperience } from '../components/UsersExperience';
 import { TrustSection } from '../components/TrustSection';
@@ -368,8 +369,11 @@ export const DashboardScreen = () => {
         {/* 4. Live Doctor Masterclass Banner */}
         <KrishnaLiveMasterclassBanner />
 
-        {/* 5. Pregnancy Power Pack (Hidden for Parenting course) */}
-        {!isParenting && <PregnancyPowerPack />}
+        {/* Beej Sanskar Consultations & Add-Ons (after Live Classes section) */}
+        {activeProgramId === 'beej_sanskar' && <BeejConsultationsSection />}
+
+        {/* 5. Pregnancy Power Pack (Only for Pregnancy / Garbh Sanskar) */}
+        {!isParenting && !isPreconception && <PregnancyPowerPack />}
         
         <WhyAstroBabyVideo />
 

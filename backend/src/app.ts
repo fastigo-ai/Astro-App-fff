@@ -29,6 +29,7 @@ import {
   contactRouter,
 } from './modules/community/community.routes';
 import contentRoutes from './modules/content/content.routes';
+import beejConsultationsRoutes from './modules/consultations/beejConsultations.routes';
 import { adminController } from './modules/admin/admin.controller';
 import { setupSwagger } from './shared/config/swagger';
 
@@ -74,6 +75,7 @@ app.use('/api/v1/reviews', reviewsRouter);
 app.use('/api/v1/notifications', notificationsRouter);
 app.use('/api/v1/contact', contactRouter);
 app.use('/api/v1/content', contentRoutes);
+app.use('/api/v1/beej-consultations', beejConsultationsRoutes);
 app.get('/api/v1/delivered-babies', adminController.getDeliveredBabies);
 
 // 6. Swagger API Documentation UI (/api-docs)

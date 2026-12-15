@@ -151,6 +151,7 @@ export const ActivityScreen = () => {
             .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
             .map((a: any, idx: number) => ({
               id: a.id || `act_custom_${idx + 1}`,
+              category: a.moduleName || a.category || '',
               title: a.title || 'Course Activity',
               time: a.time || '10:00 AM',
               duration: a.duration || '15m',
@@ -201,8 +202,8 @@ export const ActivityScreen = () => {
           streak: nextStreak,
         })
       ).catch(() => {});
-    } catch (error) {
-      console.error('Failed to fetch daily journey, using local fallback:', error);
+    } catch {
+      // Offline / local backend unreachable — keep cached & local fallback activities cleanly
     }
   }, [normalizedProgId, selectedDay, userPhone, activeSub?.startDate, todayDateNum, storageKey, courseMeta.color, courseMeta.bgLight]);
 
@@ -436,7 +437,7 @@ export const ActivityScreen = () => {
             <View style={styles.activitiesSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionHeading}>Scheduled Activities</Text>
-                <Text style={styles.sectionHint}>Tap icon to open • Check to complete</Text>
+                <Text style={styles.sectionHint}>Tap icon to open &amp; complete</Text>
               </View>
 
               <View style={styles.activitiesGrid}>
@@ -472,12 +473,19 @@ export const ActivityScreen = () => {
                         onPress={() => handleToggleComplete(activity.id)}
                       >
                         {activity.completed ? (
-                          <CheckCircle2 size={18} color="#059669" fill="#FFFFFF" />
+                          <CheckCircle2 size={20} color="#FFFFFF" fill="#059669" />
                         ) : (
                           <Circle size={18} color="#94A3B8" fill="#FFFFFF" />
                         )}
                       </TouchableOpacity>
                     </View>
+
+                    {/* Category Badge (when present) */}
+                    {!!(activity.category || activity.moduleName) && (
+                      <Text style={styles.compactCategory} numberOfLines={1}>
+                        {activity.category || activity.moduleName}
+                      </Text>
+                    )}
 
                     {/* Activity Name */}
                     <Text style={styles.compactTitle} numberOfLines={2}>
@@ -795,6 +803,13 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     textAlign: 'center',
     lineHeight: 16,
+  },
+  compactCategory: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0F766E',
+    textAlign: 'center',
+    marginBottom: 2,
   },
   compactMeta: {
     fontSize: 10,

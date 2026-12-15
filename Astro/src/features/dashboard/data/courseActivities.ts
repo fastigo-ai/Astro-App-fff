@@ -11,6 +11,7 @@ export interface CourseMetaConfig {
 
 export interface CourseActivityItem {
   id: string;
+  category?: string;
   title: string;
   titleHi?: string;
   time: string;
@@ -115,12 +116,16 @@ export const COURSE_ACTIVITIES: Record<string, CourseActivityItem[]> = {
     { id: '6', title: 'Gratitude Journal', titleHi: 'कृतज्ञता डायरी', time: '09:00 PM', duration: '10m', completed: false, icon: '📖', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/garbhdhaan_sanskar.jpg') },
   ],
   beej_sanskar: [
-    { id: 'beej_1', title: 'Beej Shuddhi Vidhi', titleHi: 'बीज शुद्धि विधि', time: '06:30 AM', duration: '15m', completed: false, icon: '🌿', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/beej_sanskar.jpg') },
-    { id: 'beej_2', title: 'Swara & Prana Yoga', titleHi: 'स्वर एवं प्राण योग', time: '07:30 AM', duration: '20m', completed: false, icon: '🧘‍♀️', color: '#0369A1', bgColor: '#F0F9FF', image: require('../../../assets/programs/beej_sanskar.jpg') },
-    { id: 'beej_3', title: 'Shatavari & Diet', titleHi: 'शतावरी एवं आहार', time: '01:00 PM', duration: '10m', completed: false, icon: '🥗', color: '#B45309', bgColor: '#FFFBEB', image: require('../../../assets/programs/beej_sanskar.jpg') },
-    { id: 'beej_4', title: 'Couple Beej Dhyan', titleHi: 'दम्पति बीज ध्यान', time: '07:30 PM', duration: '15m', completed: false, icon: '🕯️', color: '#4338CA', bgColor: '#EEF2FF', image: require('../../../assets/programs/garbhdhaan_sanskar.jpg') },
-    { id: 'beej_5', title: 'Cycle & Ovulation', titleHi: 'ऋतु चक्र जांच', time: '09:00 AM', duration: '5m', completed: false, icon: '📅', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/beej_sanskar.jpg') },
-    { id: 'beej_6', title: 'Beej Mantra Jaap', titleHi: 'बीज मंत्र जाप', time: '08:30 PM', duration: '12m', completed: false, icon: '🕉️', color: '#9F1239', bgColor: '#FFF5F5', image: require('../../../assets/programs/consultations.jpg') },
+    { id: 'beej_1', category: 'Yoga', title: 'Daily group yoga; monthly one-to-one session', titleHi: 'दैनिक समूह योग; मासिक वन-टू-वन सत्र', time: '06:30 AM', duration: '25m', completed: false, icon: '🧘‍♀️', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/beej_sanskar.jpg') },
+    { id: 'beej_2', category: 'Diet and Nutrition', title: 'Diet plan', titleHi: 'आहार योजना (डाइट प्लान)', time: '08:00 AM', duration: '10m', completed: false, icon: '🥗', color: '#B45309', bgColor: '#FFFBEB', image: require('../../../assets/programs/beej_sanskar.jpg') },
+    { id: 'beej_3', category: 'Meditation', title: 'Meditation; Yoga Nidra (yogic sleep)', titleHi: 'ध्यान; योग निद्रा', time: '09:00 AM', duration: '15m', completed: false, icon: '🕊️', color: '#0369A1', bgColor: '#F0F9FF', image: require('../../../assets/programs/beej_sanskar.jpg') },
+    { id: 'beej_4', category: 'Music', title: 'Ragas (classical melodies); instrumental soothing music', titleHi: 'शास्त्रीय राग एवं शांत वाद्य संगीत', time: '11:00 AM', duration: '15m', completed: false, icon: '🎵', color: '#6D28D9', bgColor: '#F5F3FF', image: require('../../../assets/programs/beej_sanskar.jpg') },
+    { id: 'beej_5', category: 'Hymn Recitation', title: 'Stotra recitation', titleHi: 'स्तोत्र पाठ', time: '12:30 PM', duration: '10m', completed: false, icon: '📿', color: '#B45309', bgColor: '#FFFBEB', image: require('../../../assets/programs/consultations.jpg') },
+    { id: 'beej_6', category: 'Brainopedia', title: 'Brainopedia content', titleHi: 'ब्रेनोपीडिया सामग्री', time: '03:00 PM', duration: '15m', completed: false, icon: '🧠', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/beej_sanskar.jpg') },
+    { id: 'beej_7', category: 'Astrology-Based Guidance', title: 'Remedies; affirmations', titleHi: 'ज्योतिषीय उपाय व सकारात्मक संकल्प', time: '05:00 PM', duration: '10m', completed: false, icon: '🪐', color: '#4338CA', bgColor: '#EEF2FF', image: require('../../../assets/programs/consultations.jpg') },
+    { id: 'beej_8', category: 'Spiritual Corner', title: 'Mantra chanting; evening prayer (Sandhya Prarthana)', titleHi: 'मंत्र जाप; संध्या प्रार्थना', time: '06:30 PM', duration: '15m', completed: false, icon: '🕉️', color: '#9F1239', bgColor: '#FFF5F5', image: require('../../../assets/programs/consultations.jpg') },
+    { id: 'beej_9', category: 'Pampering', title: 'Self-care; hobby; reading', titleHi: 'स्व-देखभाल; रुचि; पठन', time: '07:30 PM', duration: '20m', completed: false, icon: '📖', color: '#059669', bgColor: '#ECFDF5', image: require('../../../assets/programs/garbhdhaan_sanskar.jpg') },
+    { id: 'beej_10', category: 'Couple as a Team', title: 'Bonding; couple exercises', titleHi: 'दंपति जुड़ाव एवं युगल अभ्यास', time: '08:30 PM', duration: '20m', completed: false, icon: '💑', color: '#0F766E', bgColor: '#F0FDFA', image: require('../../../assets/programs/garbhdhaan_sanskar.jpg') },
   ],
   garbhdhaan_sanskar: [
     { id: 'gd_1', title: 'Muhurat & Cycle', titleHi: 'मुहूर्त एवं ऋतु काल', time: '07:00 AM', duration: '10m', completed: false, icon: '🌸', color: '#6D28D9', bgColor: '#F5F3FF', image: require('../../../assets/programs/garbhdhaan_sanskar.jpg') },

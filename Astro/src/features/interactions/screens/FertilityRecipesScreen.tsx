@@ -16,14 +16,15 @@ import {
   ArrowLeft,
   Utensils,
   Clock,
-  Sparkles,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Search,
   Star,
+  Sparkles,
   X,
 } from 'lucide-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 
@@ -65,6 +66,27 @@ export const FertilityRecipesScreen: React.FC = () => {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [preparedTodayIds, setPreparedTodayIds] = useState<string[]>([]);
+
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const recipeStorageKey = `@astrobaby_beej_recipes_${todayKey}`;
+
+  useEffect(() => {
+    AsyncStorage.getItem(recipeStorageKey)
+      .then((raw) => {
+        if (raw) setPreparedTodayIds(JSON.parse(raw));
+      })
+      .catch(() => {});
+  }, [recipeStorageKey]);
+
+  const togglePreparedToday = async (recipeId: string) => {
+    const next = preparedTodayIds.includes(recipeId)
+      ? preparedTodayIds.filter((id) => id !== recipeId)
+      : [...preparedTodayIds, recipeId];
+    setPreparedTodayIds(next);
+    await AsyncStorage.setItem(recipeStorageKey, JSON.stringify(next)).catch(() => {});
+  };
 
   // Debounce search input
   useEffect(() => {
@@ -154,14 +176,14 @@ export const FertilityRecipesScreen: React.FC = () => {
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <ArrowLeft size={22} color="#1F2937" />
+          <ArrowLeft size={20} color="#1F2937" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>
             {useHindi ? 'बीज शुद्धि दैनिक रेसिपी' : 'Beej Sanskar Daily Recipes'}
           </Text>
           <Text style={styles.headerSub}>
-            {useHindi ? 'सात्विक व आयुर्वेदिक गर्भाधान आहार' : 'Satvik & Ayurvedic Conception Nutrition'}
+            {useHindi ? 'सात्विक व आयुर्वेदिक आहार' : 'Simple Ayurvedic Conception Meals'}
           </Text>
         </View>
         <TouchableOpacity style={styles.langBtn} onPress={() => setUseHindi((p) => !p)}>
@@ -257,7 +279,7 @@ export const FertilityRecipesScreen: React.FC = () => {
           </View>
         ) : recipes.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Utensils size={34} color="#D97706" />
+            <Utensils size={30} color="#D97706" />
             <Text style={styles.emptyTitle}>
               {useHindi ? 'कोई रेसिपी नहीं मिली' : 'No recipes found'}
             </Text>
@@ -323,7 +345,9 @@ export const FertilityRecipesScreen: React.FC = () => {
                     )}
 
                     <Text style={styles.cardTitle}>{useHindi ? recipe.titleHi : recipe.titleEn}</Text>
-                    <Text style={styles.cardBenefit}>{useHindi ? recipe.benefitHi : recipe.benefitEn}</Text>
+                    <Text style={styles.cardBenefit} numberOfLines={isExpanded ? undefined : 2}>
+                      {useHindi ? recipe.benefitHi : recipe.benefitEn}
+                    </Text>
                   </TouchableOpacity>
 
                   {isExpanded && (
@@ -354,6 +378,33 @@ export const FertilityRecipesScreen: React.FC = () => {
                           ))}
                         </View>
                       )}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.preparedBtn,
+                          preparedTodayIds.includes(recipe.id) && styles.preparedBtnDone,
+                        ]}
+                        onPress={() => togglePreparedToday(recipe.id)}
+                      >
+                        <CheckCircle2
+                          size={15}
+                          color={preparedTodayIds.includes(recipe.id) ? '#FFFFFF' : '#059669'}
+                        />
+                        <Text
+                          style={[
+                            styles.preparedBtnText,
+                            preparedTodayIds.includes(recipe.id) && { color: '#FFFFFF' },
+                          ]}
+                        >
+                          {preparedTodayIds.includes(recipe.id)
+                            ? useHindi
+                              ? 'आज लिया गया ✓'
+                              : 'Prepared Today ✓'
+                            : useHindi
+                              ? 'आज के आहार में जोड़ें'
+                              : 'Mark Taken Today'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
@@ -381,7 +432,7 @@ export const FertilityRecipesScreen: React.FC = () => {
           </>
         )}
 
-        <View style={{ height: 32 }} />
+        <View style={{ height: 28 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -400,9 +451,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FEF3C7',
     alignItems: 'center',
     justifyContent: 'center',
@@ -412,13 +463,13 @@ const styles = StyleSheet.create({
   headerSub: { fontSize: 11, fontWeight: '600', color: '#B45309', marginTop: 2 },
   langBtn: {
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
-  langBtnText: { fontSize: 12, fontWeight: '800', color: '#B45309' },
+  langBtnText: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },
   scrollContent: { padding: 16 },
   searchBar: {
     flexDirection: 'row',
@@ -476,8 +527,8 @@ const styles = StyleSheet.create({
   catScroll: { gap: 8, paddingBottom: 12 },
   catPill: {
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingVertical: 7,
+    borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -494,27 +545,22 @@ const styles = StyleSheet.create({
   centerBox: { paddingVertical: 48, alignItems: 'center' },
   emptyBox: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 28,
+    borderRadius: 18,
+    padding: 24,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#F3F4F6',
     gap: 8,
   },
-  emptyTitle: { fontSize: 15, fontWeight: '800', color: '#1F2937' },
-  emptySub: { fontSize: 12, color: '#6B7280', textAlign: 'center', lineHeight: 18 },
+  emptyTitle: { fontSize: 14, fontWeight: '700', color: '#1F2937' },
+  emptySub: { fontSize: 12.5, color: '#6B7280', textAlign: 'center', lineHeight: 18 },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 14,
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: '#FDE68A',
   },
   cardFeatured: {
     borderColor: '#FCD34D',
@@ -539,47 +585,60 @@ const styles = StyleSheet.create({
   },
   featuredBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' },
   badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   badgeText: { fontSize: 11, fontWeight: '700', color: '#B45309' },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   timeText: { fontSize: 11, fontWeight: '600', color: '#6B7280' },
-  recipeImg: { width: '100%', height: 150, borderRadius: 14, marginBottom: 10 },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: '#111827', lineHeight: 22, marginBottom: 4 },
-  cardBenefit: { fontSize: 13, color: '#4B5563', lineHeight: 19 },
+  recipeImg: { width: '100%', height: 140, borderRadius: 12, marginBottom: 8 },
+  cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#1F2937', marginBottom: 3 },
+  cardBenefit: { fontSize: 12.5, color: '#4B5563', lineHeight: 18 },
   expandedSection: {
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
-    gap: 12,
+    gap: 10,
   },
   ingredientsBox: {
     backgroundColor: '#ECFDF5',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-    gap: 6,
+    borderRadius: 12,
+    padding: 11,
+    gap: 5,
   },
   sectionHeading: { fontSize: 12, fontWeight: '800', color: '#1F2937', marginBottom: 2 },
-  listRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  listText: { flex: 1, fontSize: 12.5, color: '#064E3B', lineHeight: 18 },
+  listRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
+  listText: { flex: 1, fontSize: 12, color: '#064E3B', lineHeight: 17 },
   stepsBox: {
     backgroundColor: '#FFFBEB',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    gap: 6,
+    borderRadius: 12,
+    padding: 11,
+    gap: 5,
   },
-  stepText: { fontSize: 12.5, color: '#78350F', lineHeight: 19 },
+  stepText: { fontSize: 12, color: '#78350F', lineHeight: 18 },
+  preparedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  preparedBtnDone: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  preparedBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#047857',
+  },
   loadMoreBtn: {
     backgroundColor: '#D97706',
     borderRadius: 16,

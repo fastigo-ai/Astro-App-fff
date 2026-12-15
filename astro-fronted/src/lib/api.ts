@@ -548,6 +548,33 @@ class ApiClient {
     });
   }
 
+  async getBeejConsultationsAdmin() {
+    return this.request<{ success: boolean; data: { plans: any[]; purchases: any[]; requests: any[] } }>(
+      '/admin/beej-consultations'
+    );
+  }
+
+  async updateBeejConsultationPlan(category: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/plans/${category}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async grantBeejConsultationAccess(payload: { phone: string; userName?: string; category: string }) {
+    return this.request<{ success: boolean; data: any }>('/admin/beej-consultations/grant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateBeejConsultationRequest(id: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/requests/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async listCourseTools(courseId?: string) {
     const q = courseId ? `?courseId=${encodeURIComponent(courseId)}` : '';
     return this.request<{ success: boolean; data: any[] }>(`/content/course-tools${q}`);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,15 +8,17 @@ import {
   Dimensions,
   Image as RNImage,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppStackParamList } from '~/app/navigation/types';
 import { Calendar, CheckCircle2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { api, baseURL } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 import {
   getCourseActivitiesForProgram,
   getCourseMetaForProgram,
+  normalizeProgramKey,
 } from '../data/courseActivities';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
@@ -28,12 +30,42 @@ export const KrishnaDailyVedicActivities = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const normalizedProgId = normalizeProgramKey(activeProgramId);
+  const [remoteBannerMap, setRemoteBannerMap] = useState<Record<string, string>>({});
+
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+      api
+        .get('/api/v1/admin/activities/course', { params: { programId: normalizedProgId } })
+        .then((res) => {
+          if (!mounted) return;
+          const list: any[] = res.data?.data?.activities || [];
+          const map: Record<string, string> = {};
+          list.forEach((a) => {
+            const img =
+              a.bannerUrl ||
+              (Array.isArray(a.mediaUrls) ? a.mediaUrls[0] : undefined) ||
+              (a.mediaUrl && !/\.(mp4|mov|m4v|webm|m3u8|mp3|wav|m4a)/i.test(a.mediaUrl)
+                ? a.mediaUrl
+                : undefined);
+            if (a.id && img) map[a.id] = img;
+          });
+          setRemoteBannerMap(map);
+        })
+        .catch(() => {});
+      return () => {
+        mounted = false;
+      };
+    }, [normalizedProgId])
+  );
 
   const courseMeta = getCourseMetaForProgram(activeProgramId);
   const featureActivities = getCourseActivitiesForProgram(activeProgramId).map((act) => ({
     ...act,
     detailId: act.id,
     displayTitle: isHindi && act.titleHi ? act.titleHi : act.title,
+    bannerUrl: remoteBannerMap[act.id] || '',
   }));
 
   const headerInfo = {
@@ -108,7 +140,15 @@ export const KrishnaDailyVedicActivities = () => {
               {/* Photo of the activity */}
               <View style={styles.imageBox}>
                 <RNImage
-                  source={act.image}
+                  source={
+                    act.bannerUrl
+                      ? {
+                          uri: /^https?:\/\//i.test(act.bannerUrl)
+                            ? act.bannerUrl
+                            : `${baseURL}${act.bannerUrl.startsWith('/') ? '' : '/'}${act.bannerUrl}`,
+                        }
+                      : act.image
+                  }
                   style={styles.cardImage}
                   resizeMode="cover"
                 />

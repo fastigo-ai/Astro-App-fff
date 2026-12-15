@@ -879,7 +879,15 @@ export interface IDailyActivityRecord {
     icon?: string;
     description?: string;
     steps?: string[];
+    bannerUrl?: string;
     mediaUrl?: string;
+    mediaUrls?: string[];
+    audioUrl?: string;
+    quiz?: {
+      question: string;
+      options: string[];
+      correctIndex: number;
+    };
   }>;
   updatedAt?: string;
 }
@@ -1098,6 +1106,71 @@ export const SafetyItemsCollection = new JsonCollection<ISafetyItemRecord>('safe
 export const RemediesCollection = new JsonCollection<IRemedyRecord>('remedies');
 export const GameScoresCollection = new JsonCollection<IGameScoreRecord>('game_scores');
 export const BumpFramesCollection = new JsonCollection<IBumpFrameRecord>('bump_frames');
+
+export type BeejConsultationCategory = 'ayurvedic' | 'lifestyle_diet' | 'live_yoga' | 'astrological';
+
+export interface IBeejConsultationPlan {
+  id: string;
+  _id?: string;
+  category: BeejConsultationCategory;
+  title: string;
+  subtitle: string;
+  price: number;
+  features: string[];
+  badge?: string;
+  active: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IBeejConsultationPurchase {
+  id: string;
+  _id?: string;
+  phone: string;
+  userName?: string;
+  category: BeejConsultationCategory;
+  planTitle: string;
+  amount: number;
+  paymentId: string;
+  orderId: string;
+  status: 'active';
+  purchasedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IBeejConsultationRequest {
+  id: string;
+  _id?: string;
+  phone: string;
+  userName?: string;
+  category: BeejConsultationCategory;
+  callMode: 'video' | 'call';
+  preferredDate?: string;
+  preferredSlot?: string;
+  notes?: string;
+  isFollowUp?: boolean;
+  selectedFocus?: string[];
+  coupleDetails?: {
+    partner1: { name: string; dob: string; pob: string; tob: string };
+    partner2: { name: string; dob: string; pob: string; tob: string };
+  };
+  status: 'pending' | 'scheduled' | 'completed';
+  scheduledAt?: string;
+  callLink?: string;
+  prescriptionUrl?: string;
+  dietChartUrl?: string;
+  dietChartNotes?: string;
+  remediesNotes?: string;
+  astrologyReportUrl?: string;
+  adminNotes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export const BeejConsultationPlansCollection = new JsonCollection<IBeejConsultationPlan>('beej_consultation_plans');
+export const BeejConsultationPurchasesCollection = new JsonCollection<IBeejConsultationPurchase>('beej_consultation_purchases');
+export const BeejConsultationRequestsCollection = new JsonCollection<IBeejConsultationRequest>('beej_consultation_requests');
 
 // Auto-seed default 6 programs if empty
 export const seedDefaultPrograms = () => {
@@ -1373,9 +1446,11 @@ export const seedDefaultPrograms = () => {
       durationMonths: 5,
       tools: [
         { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Track ovulation & fertile window', route: 'FertilityTracker' },
-        { id: 'recipes', title: 'Fertility Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'DadiNuskha' },
-        { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'Activity' },
-        { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'Activity' },
+        { id: 'recipes', title: 'Fertility Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'FertilityRecipes' },
+        { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'BeejDailyProgress' },
+        { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'ConceptionPoses' },
+        { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
+        { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
         { id: 'music', title: 'Raga & Soothing Music', icon: '🎵', description: 'Classical ragas & instrumental melodies', route: 'GarbhSanskarAudio' },
       ],
       consultations: [
@@ -1440,7 +1515,11 @@ export const seedDefaultPrograms = () => {
       durationMonths: 3,
       tools: [
         { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Cycle & Muhurat window alignment', route: 'FertilityTracker' },
-        { id: 'recipes', title: 'Conception Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'DadiNuskha' },
+        { id: 'recipes', title: 'Conception Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
+        { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '90-day daily routine completion log', route: 'BeejDailyProgress' },
+        { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga & Kumbhaka breathwork', route: 'ConceptionPoses' },
+        { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
+        { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
         { id: 'music', title: 'Special Garbhadhan Music', icon: '🎵', description: 'Sacred ragas & evening prayer audio', route: 'GarbhSanskarAudio' },
       ],
       unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'live'],

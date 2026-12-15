@@ -177,14 +177,14 @@ export const PregnancyPowerPack: React.FC = () => {
           {displayedTools.map((tool) => (
             <TouchableOpacity
               key={tool.id}
-              style={styles.toolIconItem}
+              style={[styles.toolIconItem, isBeejCourse && { width: '23.5%' }]}
               onPress={tool.action}
               activeOpacity={0.78}
             >
               <View style={[styles.iconBox, { backgroundColor: tool.bg }]}>
                 {tool.icon}
               </View>
-              <Text style={styles.toolSingleText} numberOfLines={1}>
+              <Text style={styles.toolSingleText} numberOfLines={isBeejCourse ? 2 : 1}>
                 {tool.title}
               </Text>
             </TouchableOpacity>
