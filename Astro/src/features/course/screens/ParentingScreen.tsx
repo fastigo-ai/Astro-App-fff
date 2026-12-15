@@ -453,8 +453,8 @@ export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
     setSubmittingTicket(true);
     try {
       const res = await api.post('/api/v1/support/tickets', {
-        userPhone: userPhone || '9366128220',
-        phone: userPhone || '9366128220',
+        userPhone: userPhone || '',
+        phone: userPhone || '',
         userName,
         category: 'parenting',
         subject: childName ? `Parenting Expert Q&A (${childName})` : 'Parenting Expert Q&A',

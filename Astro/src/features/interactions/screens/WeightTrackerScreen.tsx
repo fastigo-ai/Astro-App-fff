@@ -11,6 +11,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDynamicFaqs } from '~/shared/hooks/useDynamicFaqs';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -49,42 +50,75 @@ export const WeightTrackerScreen = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const user = useAuthStore(state => state.user);
+  const journeyData = useAuthStore(state => state.journeyData);
+  const motherDetails = useAuthStore(state => state.motherDetails);
 
-  // Default baseline pre-pregnancy weight
-  const [prePregnancyWeight, setPrePregnancyWeight] = useState(58);
-  const [currentWeek, setCurrentWeek] = useState(20);
-  const [inputWeight, setInputWeight] = useState('62.5');
+  // Auto-calculate current gestational week & trimester from LMP / confirmed_month
+  const calculatedWeek = (() => {
+    const lmpStr = journeyData?.lmp_date || user?.lmp_date;
+    if (lmpStr) {
+      const lmp = new Date(lmpStr);
+      if (!isNaN(lmp.getTime())) {
+        const w = Math.floor((Date.now() - lmp.getTime()) / (7 * 86400000));
+        if (w >= 1 && w <= 42) return w;
+      }
+    }
+    if (journeyData?.confirmed_month) {
+      return Math.min(40, Math.max(4, (journeyData.confirmed_month - 1) * 4 + 2));
+    }
+    return 1;
+  })();
+  const trimesterNum = calculatedWeek >= 28 ? 3 : calculatedWeek >= 14 ? 2 : 1;
+
+  // Baseline pre-pregnancy weight from mother profile or backend
+  const parsedMotherWeight = parseFloat(String(motherDetails?.weight || '').replace(/[^0-9.]/g, ''));
+  const [prePregnancyWeight, setPrePregnancyWeight] = useState(
+    !isNaN(parsedMotherWeight) && parsedMotherWeight > 30 ? parsedMotherWeight : 0
+  );
+  const [currentWeek, setCurrentWeek] = useState(calculatedWeek);
+  const [inputWeight, setInputWeight] = useState('');
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [isTwin, setIsTwin] = useState(false);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
 
   useEffect(() => {
+    setCurrentWeek(calculatedWeek);
+  }, [calculatedWeek]);
+
+  useEffect(() => {
     loadSavedLogs();
-  }, []);
+  }, [user?.phone]);
 
   const loadSavedLogs = async () => {
     try {
-      const res = await api.get('/api/v1/mom/weight', {
-        params: { phone: user?.phone || '9366128220' },
-      }).catch(() => null);
+      const phone = user?.phone;
+      const res = phone
+        ? await api.get('/api/v1/mom/weight', { params: { phone } }).catch(() => null)
+        : null;
 
       if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
         const mapped: WeightLog[] = res.data.data.map((item: any) => ({
           id: item._id || item.id || `w_${Date.now()}`,
           date: item.date || 'Recent',
           week: Number(item.week) || currentWeek,
-          weightKg: Number(item.weightKg) || 60,
+          weightKg: Number(item.weightKg) || 0,
           diffKg: Number(item.diffKg) || 0,
           notes: item.notes || '',
         }));
         setWeightLogs(mapped);
+        if (mapped[0]?.weightKg) setInputWeight(String(mapped[0].weightKg));
+        if (res.data.data[0]?.prePregnancyWeight) {
+          setPrePregnancyWeight(Number(res.data.data[0].prePregnancyWeight));
+        }
         await AsyncStorage.setItem(WEIGHT_STORAGE_KEY, JSON.stringify(mapped));
         return;
       }
 
       const stored = await AsyncStorage.getItem(WEIGHT_STORAGE_KEY);
       if (stored) {
-        setWeightLogs(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setWeightLogs(parsed);
+        if (parsed[0]?.weightKg) setInputWeight(String(parsed[0].weightKg));
       }
     } catch (e) {
       console.warn('Error loading weight logs:', e);
@@ -101,7 +135,9 @@ export const WeightTrackerScreen = () => {
       return;
     }
 
-    const diff = parseFloat((num - prePregnancyWeight).toFixed(1));
+    const baseWeight = prePregnancyWeight > 0 ? prePregnancyWeight : num;
+    if (prePregnancyWeight <= 0) setPrePregnancyWeight(num);
+    const diff = parseFloat((num - baseWeight).toFixed(1));
     const newLog: WeightLog = {
       id: `weight_${Date.now()}`,
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -116,12 +152,14 @@ export const WeightTrackerScreen = () => {
 
     try {
       await AsyncStorage.setItem(WEIGHT_STORAGE_KEY, JSON.stringify(updated));
-      await api.post('/api/v1/mom/weight', {
-        phone: user?.phone || '9366128220',
-        weightKg: num,
-        week: currentWeek,
-        prePregnancyWeight,
-      }).catch(() => {});
+      if (user?.phone) {
+        await api.post('/api/v1/mom/weight', {
+          phone: user.phone,
+          weightKg: num,
+          week: currentWeek,
+          prePregnancyWeight: baseWeight,
+        }).catch(() => {});
+      }
     } catch (e) {}
 
     Alert.alert(
@@ -136,10 +174,15 @@ export const WeightTrackerScreen = () => {
   const targetMinGain = isTwin ? 16.8 : 11.5;
   const targetMaxGain = isTwin ? 24.5 : 16.0;
 
+  const parsedInput = parseFloat(inputWeight);
   const currentTotalGain =
-    weightLogs.length > 0 ? weightLogs[0].diffKg : parseFloat(inputWeight) - prePregnancyWeight;
+    weightLogs.length > 0
+      ? weightLogs[0].diffKg
+      : prePregnancyWeight > 0 && !isNaN(parsedInput)
+      ? parseFloat((parsedInput - prePregnancyWeight).toFixed(1))
+      : 0;
 
-  const faqs = [
+  const fallbackFaqs = [
     {
       q: 'What if I lost weight in the first trimester due to morning sickness?',
       a: 'It is very common and normal to lose 1 to 2 kg in the first trimester due to nausea, vomiting, and food aversions. Your baby is tiny and draws required nutrients from your existing body reserves. Weight gain will naturally accelerate in the second trimester.',
@@ -165,6 +208,8 @@ export const WeightTrackerScreen = () => {
       a: 'You immediately shed 5 to 6 kg at delivery (baby, placenta, fluid). Over the next 6 weeks, blood and fluid volume normalize. Regular breastfeeding and nutrient-dense Ayurvedic postpartum diet help shed remaining stores safely over 6-9 months.',
     },
   ];
+
+  const { faqs } = useDynamicFaqs('weight_tracker', fallbackFaqs, isHindi);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -195,7 +240,7 @@ export const WeightTrackerScreen = () => {
           <View style={styles.summaryTopRow}>
             <View>
               <Text style={styles.summaryWeekLabel}>CURRENT GESTATION</Text>
-              <Text style={styles.summaryWeekValue}>Week {currentWeek} (Trimester 2)</Text>
+              <Text style={styles.summaryWeekValue}>Week {currentWeek} (Trimester {trimesterNum})</Text>
             </View>
             <TouchableOpacity
               style={[styles.twinToggleBtn, isTwin && styles.twinToggleBtnActive]}
@@ -211,7 +256,7 @@ export const WeightTrackerScreen = () => {
           <View style={styles.summaryMetricsRow}>
             <View style={styles.metricItem}>
               <Text style={styles.metricLabel}>Baseline (Pre-Preg)</Text>
-              <Text style={styles.metricValue}>{prePregnancyWeight} kg</Text>
+              <Text style={styles.metricValue}>{prePregnancyWeight > 0 ? `${prePregnancyWeight} kg` : '--'}</Text>
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>

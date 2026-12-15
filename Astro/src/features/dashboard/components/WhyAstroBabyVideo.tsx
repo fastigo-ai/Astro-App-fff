@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import Video from 'react-native-video';
-import { PlayCircle } from 'lucide-react-native';
+import { PlayCircle, Pause, Play } from 'lucide-react-native';
 import { useScrollStore } from '~/store/useScrollStore';
 
 const { width, height: windowHeight } = Dimensions.get('window');
@@ -10,36 +10,36 @@ export const WhyAstroBabyVideo = () => {
   const [isPaused, setIsPaused] = useState(true);
   const [componentY, setComponentY] = useState(0);
   const videoRef = useRef<any>(null);
-  
+
   const scrollY = useScrollStore(state => state.scrollY);
 
   useEffect(() => {
-    // If we haven't measured the component yet, do nothing
     if (componentY === 0) return;
 
-    // Calculate if component is in the viewport (with a 200px buffer)
-    const isInView = 
-      scrollY + windowHeight > componentY + 200 && 
-      scrollY < componentY + 200;
+    const isInView =
+      scrollY + windowHeight > componentY + 120 &&
+      scrollY < componentY + 320;
 
-    // Auto-play if in view, pause if out of view
-    setIsPaused(!isInView);
-  }, [scrollY, componentY]);
+    // Never auto-play on scroll; only pause if user scrolls out of view while playing
+    if (!isInView && !isPaused) {
+      setIsPaused(true);
+    }
+  }, [scrollY, componentY, isPaused]);
 
   const togglePlay = () => {
-    setIsPaused(!isPaused);
+    setIsPaused(prev => !prev);
   };
 
   return (
-    <View 
+    <View
       style={styles.container}
       onLayout={(e) => setComponentY(e.nativeEvent.layout.y)}
     >
       <Text style={styles.title}>Why Choose AstroBaby?</Text>
       <Text style={styles.subtitle}>Discover the science and soul behind our approach.</Text>
 
-      <TouchableOpacity 
-        activeOpacity={0.9} 
+      <TouchableOpacity
+        activeOpacity={0.92}
         onPress={togglePlay}
         style={styles.videoContainer}
       >
@@ -51,12 +51,25 @@ export const WhyAstroBabyVideo = () => {
           paused={isPaused}
           repeat={true}
         />
-        
+
         {isPaused && (
           <View style={styles.overlay}>
             <PlayCircle size={64} color="#FFF" strokeWidth={1.5} />
           </View>
         )}
+
+        <TouchableOpacity
+          style={styles.controlPill}
+          onPress={togglePlay}
+          activeOpacity={0.85}
+        >
+          {isPaused ? (
+            <Play size={14} color="#FFFFFF" fill="#FFFFFF" />
+          ) : (
+            <Pause size={14} color="#FFFFFF" fill="#FFFFFF" />
+          )}
+          <Text style={styles.controlPillText}>{isPaused ? 'Play' : 'Pause'}</Text>
+        </TouchableOpacity>
       </TouchableOpacity>
     </View>
   );
@@ -107,5 +120,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
-  }
+  },
+  controlPill: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  controlPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
 });

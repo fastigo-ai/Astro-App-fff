@@ -18,6 +18,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import Header from '@/components/Header';
+import CourseMobilePreview from '@/components/CourseMobilePreview';
 import { api } from '@/lib/api';
 
 export default function CoursesListPage() {
@@ -38,6 +39,9 @@ export default function CoursesListPage() {
     durationMonths: 6,
     price: 2499,
     originalPrice: 4499,
+    gstPercent: 18,
+    gstInclusive: true,
+    platformFee: 0,
     taglinePill: '',
     tiers: [],
     showThoughtOfDay: true,
@@ -84,6 +88,9 @@ export default function CoursesListPage() {
       durationMonths: course.durationMonths || 6,
       price: course.pricing?.currentPrice || course.price || 2499,
       originalPrice: course.pricing?.originalPrice || course.originalPrice || 4499,
+      gstPercent: course.gstPercent ?? course.pricing?.gstPercent ?? 18,
+      gstInclusive: course.gstInclusive ?? course.pricing?.gstInclusive ?? true,
+      platformFee: course.platformFee ?? course.pricing?.platformFee ?? 0,
       taglinePill: exp.taglinePill || '',
       tiers:
         Array.isArray(course.tiers) && course.tiers.length > 0
@@ -93,9 +100,13 @@ export default function CoursesListPage() {
               tagline: t.tagline || '',
               badge: t.badge || '',
               duration: t.duration || `${t.durationMonths || 1} Months`,
+              durationDays: t.durationDays || (t.durationMonths || 1) * 30,
               durationMonths: t.durationMonths || 1,
               originalPrice: t.originalPrice || 4499,
               calculatedPrice: t.calculatedPrice || t.price || 2499,
+              gstPercent: t.gstPercent ?? course.gstPercent ?? 18,
+              gstInclusive: t.gstInclusive ?? course.gstInclusive ?? true,
+              platformFee: t.platformFee ?? course.platformFee ?? 0,
               featuresText: Array.isArray(t.features) ? t.features.join('\n') : t.features || '',
             }))
           : [
@@ -140,13 +151,17 @@ export default function CoursesListPage() {
   const handleAddTier = () => {
     const newTier = {
       id: `tier_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      name: 'New Package Plan',
+      name: '30 Days Starter Plan',
       tagline: 'Package Duration & Benefits',
       badge: '',
-      duration: '30 Days Routine',
+      duration: '30 Days',
+      durationDays: 30,
       durationMonths: 1,
       calculatedPrice: 1999,
       originalPrice: 3999,
+      gstPercent: editFormData.gstPercent ?? 18,
+      gstInclusive: editFormData.gstInclusive ?? true,
+      platformFee: editFormData.platformFee ?? 0,
       featuresText: 'Full access to daily guided sessions\nDoctor & mentor support',
     };
     setEditFormData({
@@ -187,6 +202,9 @@ export default function CoursesListPage() {
         durationMonths: Number(editFormData.durationMonths),
         price: Number(editFormData.price),
         originalPrice: Number(editFormData.originalPrice),
+        gstPercent: Number(editFormData.gstPercent) || 0,
+        gstInclusive: Boolean(editFormData.gstInclusive),
+        platformFee: Number(editFormData.platformFee) || 0,
         cardHighlights,
         taglinePill: editFormData.taglinePill,
         tiers: (editFormData.tiers || []).map((t: any) => ({
@@ -194,10 +212,14 @@ export default function CoursesListPage() {
           name: t.name,
           tagline: t.tagline,
           badge: t.badge,
-          duration: t.duration,
-          durationMonths: Number(t.durationMonths) || 1,
+          duration: t.duration || `${t.durationDays || (t.durationMonths || 1) * 30} Days`,
+          durationDays: Number(t.durationDays) || (Number(t.durationMonths) || 1) * 30,
+          durationMonths: Number(t.durationMonths) || Math.max(1, Math.round((Number(t.durationDays) || 30) / 30)),
           originalPrice: Number(t.originalPrice) || Number(t.calculatedPrice) || 3999,
           calculatedPrice: Number(t.calculatedPrice) || 1999,
+          gstPercent: Number(t.gstPercent ?? editFormData.gstPercent ?? 0),
+          gstInclusive: Boolean(t.gstInclusive ?? editFormData.gstInclusive ?? true),
+          platformFee: Number(t.platformFee ?? editFormData.platformFee ?? 0),
           features: String(t.featuresText || '')
             .split('\n')
             .map((s: string) => s.trim())
@@ -416,13 +438,13 @@ export default function CoursesListPage() {
         )}
       </div>
 
-      {/* Edit Course Modal */}
+      {/* Edit Course Modal with Live App Preview */}
       {editingCourse && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-6xl w-full border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Edit Course Details</h3>
+                <h3 className="text-lg font-bold text-slate-900">Edit Course Details &amp; Real App Preview</h3>
                 <p className="text-xs text-slate-500">
                   Update course title, pricing, and short card highlights shown in the mobile app.
                 </p>
@@ -634,6 +656,45 @@ export default function CoursesListPage() {
                 </div>
               </div>
 
+              {/* GST & Platform Fee Breakdown */}
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+                <div className="text-xs font-bold text-emerald-950">Course GST &amp; Fee Breakdown (Handled per Course)</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">GST (%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={28}
+                      value={editFormData.gstPercent}
+                      onChange={(e) => setEditFormData({ ...editFormData, gstPercent: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tax Mode</label>
+                    <select
+                      value={editFormData.gstInclusive ? 'inclusive' : 'exclusive'}
+                      onChange={(e) => setEditFormData({ ...editFormData, gstInclusive: e.target.value === 'inclusive' })}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                    >
+                      <option value="inclusive">GST Included in Price</option>
+                      <option value="exclusive">Add GST Extra on Top</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Platform / Gateway Fee (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editFormData.platformFee}
+                      onChange={(e) => setEditFormData({ ...editFormData, platformFee: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Dynamic Course Pricing Schemes & Packages (Tiers) */}
               <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-purple-50/50 border border-indigo-200/80 space-y-4">
                 <div className="flex items-center justify-between">
@@ -726,14 +787,24 @@ export default function CoursesListPage() {
 
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                            Duration (Months)
+                            Plan Days *
                           </label>
                           <input
                             type="number"
                             min={1}
-                            max={24}
-                            value={tier.durationMonths}
-                            onChange={(e) => handleTierChange(index, 'durationMonths', Number(e.target.value))}
+                            max={730}
+                            value={tier.durationDays || (tier.durationMonths || 1) * 30}
+                            onChange={(e) => {
+                              const d = Number(e.target.value) || 30;
+                              const updated = [...(editFormData.tiers || [])];
+                              updated[index] = {
+                                ...updated[index],
+                                durationDays: d,
+                                durationMonths: Math.max(1, Math.round(d / 30)),
+                                duration: `${d} Days`,
+                              };
+                              setEditFormData({ ...editFormData, tiers: updated });
+                            }}
                             className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                         </div>
@@ -979,6 +1050,18 @@ export default function CoursesListPage() {
                 </button>
               </div>
             </form>
+            <div className="pt-4 border-t border-slate-100">
+              <CourseMobilePreview
+                title={editFormData.title}
+                subtitle={editFormData.subtitle}
+                category={editFormData.category}
+                highlights={[editFormData.bullet1, editFormData.bullet2, editFormData.bullet3]}
+                gstPercent={Number(editFormData.gstPercent) || 0}
+                gstInclusive={Boolean(editFormData.gstInclusive)}
+                platformFee={Number(editFormData.platformFee) || 0}
+                tiers={editFormData.tiers || []}
+              />
+            </div>
           </div>
         </div>
       )}

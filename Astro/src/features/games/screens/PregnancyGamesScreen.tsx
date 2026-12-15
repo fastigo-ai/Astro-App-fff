@@ -176,12 +176,18 @@ export const PregnancyGamesScreen: React.FC = () => {
 
   const user = useAuthStore((state) => state.user);
   const [activeTab, setActiveTab] = useState<GameMode>('cravings');
-  const [totalPoints, setTotalPoints] = useState<number>(120);
+  const [totalPoints, setTotalPoints] = useState<number>(0);
 
   // Load points
   useEffect(() => {
+    if (!user?.phone) {
+      AsyncStorage.getItem('mom_game_points').then((val) => {
+        if (val) setTotalPoints(parseInt(val, 10) || 0);
+      });
+      return;
+    }
     api.get('/api/v1/mom/games/score', {
-      params: { phone: user?.phone || '9366128220' },
+      params: { phone: user.phone },
     }).then((res) => {
       if (res?.data?.success && typeof res.data.data?.totalPoints === 'number') {
         setTotalPoints(res.data.data.totalPoints);
@@ -189,7 +195,7 @@ export const PregnancyGamesScreen: React.FC = () => {
       }
     }).catch(() => {
       AsyncStorage.getItem('mom_game_points').then((val) => {
-        if (val) setTotalPoints(parseInt(val, 10));
+        if (val) setTotalPoints(parseInt(val, 10) || 0);
       });
     });
   }, [user?.phone]);
@@ -198,11 +204,13 @@ export const PregnancyGamesScreen: React.FC = () => {
     setTotalPoints((prev) => {
       const next = Math.max(0, prev + pts);
       AsyncStorage.setItem('mom_game_points', next.toString());
-      api.post('/api/v1/mom/games/score', {
-        phone: user?.phone || '9366128220',
-        totalPoints: next,
-        lastMode: activeTab,
-      }).catch(() => {});
+      if (user?.phone) {
+        api.post('/api/v1/mom/games/score', {
+          phone: user.phone,
+          totalPoints: next,
+          lastMode: activeTab,
+        }).catch(() => {});
+      }
       return next;
     });
   };

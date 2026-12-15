@@ -325,7 +325,7 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
     try {
       setIsSubmitting(true);
       await api.post('/api/v1/krishna/live/ask-question', {
-        phone: user?.phone || '9366128220',
+        phone: user?.phone || '',
         question: questionText,
       }).catch(() => {});
 

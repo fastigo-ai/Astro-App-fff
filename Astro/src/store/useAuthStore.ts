@@ -473,7 +473,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   updateJourneyDetails: async (data: Partial<JourneyData>) => {
-    const current = get().journeyData || { stage: 'pregnant' as const, confirmed_month: 4 };
+    const current = get().journeyData || ({ stage: 'pregnant' as const } as JourneyData);
     const merged: JourneyData = { ...current, ...data };
     await AsyncStorage.setItem('@garbhcompanion/life_stage_extra', JSON.stringify(merged));
     if (merged.stage) {
@@ -486,7 +486,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       await api.post('/api/v1/profile/details', {
-        name: get().user?.name || 'Loving Mother',
+        name: get().user?.name || '',
         ...merged,
       }).catch(() => {});
     } catch (e) {}
@@ -509,7 +509,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   updateMotherDetails: async (details: Partial<MotherDetails>) => {
     try {
-      const current = get().motherDetails || { name: get().user?.name || 'Loving Mother' };
+      const current = get().motherDetails || { name: get().user?.name || '' };
       const updated = { ...current, ...details } as MotherDetails;
       set({ motherDetails: updated });
       if (details.name) {
@@ -525,7 +525,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   updateFatherDetails: async (details: Partial<FatherDetails>) => {
     try {
-      const current = get().fatherDetails || { name: 'Supportive Partner' };
+      const current = get().fatherDetails || { name: '' };
       const updated = { ...current, ...details } as FatherDetails;
       set({ fatherDetails: updated });
       await api.put('/api/v1/profile/father', updated);
@@ -538,7 +538,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   updateDoctorDetails: async (details: Partial<DoctorDetails>) => {
     try {
-      const current = get().doctorDetails || { doctorName: 'Consulting Gynecologist' };
+      const current = get().doctorDetails || { doctorName: '' };
       const updated = { ...current, ...details } as DoctorDetails;
       set({ doctorDetails: updated });
       await api.put('/api/v1/profile/doctor', updated);
@@ -853,10 +853,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           }
         }
 
+        const prevPrograms = get().subscribedPrograms || [];
         const currentActive = get().activeProgramId;
-        const effectiveActive = programs.length > 0 && !programs.includes(currentActive)
+        const newlyGranted = programs.find((p) => !prevPrograms.includes(p));
+        const effectiveActive = newlyGranted
+          ? newlyGranted
+          : programs.length > 0 && !programs.includes(currentActive)
           ? programs[0]
           : currentActive;
+
+        const hasActiveGrant = status === 'active' && programs.length > 0;
+        if (hasActiveGrant) {
+          await AsyncStorage.setItem('@garbhcompanion/active_program_id', effectiveActive);
+          await AsyncStorage.setItem('@garbhcompanion/has_life_stage', 'true');
+          await AsyncStorage.setItem('@garbhcompanion/has_seen_pricing', 'true');
+          await AsyncStorage.setItem('@garbhcompanion/has_seen_intro', 'true');
+        }
 
         set({
           subscriptionStatus: status,
@@ -864,13 +876,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           daysRemaining: typeof subData.daysRemaining === 'number' ? subData.daysRemaining : null,
           totalDays: typeof subData.totalDays === 'number' ? subData.totalDays : null,
           subscriptionExpiresAt: subData.expiresAt || null,
-          subscribedPrograms: isExpired ? [] : programs.length > 0 ? programs : get().subscribedPrograms,
-          activeSubscriptions: isExpired
-            ? {}
-            : Object.keys(activeSubs).length > 0
-            ? activeSubs
-            : get().activeSubscriptions,
+          subscribedPrograms: isExpired ? [] : programs,
+          activeSubscriptions: isExpired ? {} : activeSubs,
           activeProgramId: effectiveActive,
+          ...(hasActiveGrant
+            ? {
+                hasLifeStage: true,
+                hasSeenPricing: true,
+                hasSeenIntro: true,
+              }
+            : {}),
         });
       }
     } catch (e) {

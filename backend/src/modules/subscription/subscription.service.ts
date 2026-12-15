@@ -351,7 +351,21 @@ export const subscriptionService = {
     const activeSubscriptionsMap: Record<string, any> = {};
     activeSubs.forEach((s) => {
       const prog = s.programId || 'garbh_sanskar';
-      activeSubscriptionsMap[prog] = s;
+      const subTotalDays = s.durationDays || (s.durationMonths || 3) * 30;
+      const startRaw = (s as any).startedAt || (s as any).startDate || s.createdAt;
+      const subDaysRemaining = s.expiresAt
+        ? Math.max(0, Math.ceil((new Date(s.expiresAt).getTime() - now) / (24 * 60 * 60 * 1000)))
+        : startRaw
+        ? Math.max(
+            0,
+            subTotalDays - Math.max(0, Math.floor((now - new Date(startRaw).getTime()) / (24 * 60 * 60 * 1000)))
+          )
+        : subTotalDays;
+      activeSubscriptionsMap[prog] = {
+        ...s,
+        totalDays: subTotalDays,
+        daysRemaining: subDaysRemaining,
+      };
     });
 
     const journey = !activeSub ? await subscriptionRepository.findJourneyByPhone(phone) : null;

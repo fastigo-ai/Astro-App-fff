@@ -13,6 +13,7 @@ import {
   Linking,
   TextInput,
   Image as RNImage,
+  NativeModules,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -129,15 +130,36 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const setSubscriptionStatus = useAuthStore(state => state.setSubscriptionStatus);
   const setHasSeenPricing = useAuthStore(state => state.setHasSeenPricing);
+  const subscribedPrograms = useAuthStore(state => state.subscribedPrograms);
   const journeyData = useAuthStore(state => state.journeyData);
   const user = useAuthStore(state => state.user);
 
+  const initialSubCountRef = React.useRef(subscribedPrograms.length);
+  useEffect(() => {
+    if (subscribedPrograms.length > initialSubCountRef.current) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'MainTabs', params: { screen: 'Dashboard' } }],
+      });
+    }
+  }, [subscribedPrograms.length, navigation]);
+
   const stage = journeyData?.stage || 'pregnant';
   const paramMonth = route?.params?.selectedMonth;
-  const initialMonth = paramMonth && paramMonth >= 1 && paramMonth <= 9 ? paramMonth : (journeyData?.confirmed_month || 4);
+  const computedMonthFromLmp = (() => {
+    const lmpStr = journeyData?.lmp_date || user?.lmp_date;
+    if (lmpStr) {
+      const lmp = new Date(lmpStr);
+      if (!isNaN(lmp.getTime())) {
+        return Math.min(9, Math.max(1, Math.floor((Date.now() - lmp.getTime()) / (30 * 86400000)) + 1));
+      }
+    }
+    return 1;
+  })();
+  const initialMonth = paramMonth && paramMonth >= 1 && paramMonth <= 9 ? paramMonth : (journeyData?.confirmed_month || computedMonthFromLmp);
 
   const [selectedTier, setSelectedTier] = useState<'full' | 'half'>('full');
-  const [activeTabTier, setActiveTabTier] = useState<'utkarsh' | 'aadhar' | 'yagyansh'>('utkarsh');
+  const [activeTabTier, setActiveTabTier] = useState<'garbhdivyam' | 'garbhprabha' | 'garbhankur'>('garbhdivyam');
   const [selectedPlanVariant, setSelectedPlanVariant] = useState<'A' | 'B'>('A');
   const [currentMonth, setCurrentMonth] = useState(initialMonth);
   const [plans, setPlans] = useState<PlanItem[]>([]);
@@ -186,7 +208,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       setIsVerifyingCoupon(true);
       const res = await api.post('/api/v1/krishna/coupon/check', {
         code: couponInput.trim(),
-        planPrice: activePlan?.calculatedPrice || 4999,
+        planPrice: selectedPlanDetails.total,
       });
       if (res.data?.success) {
         setAppliedCoupon({
@@ -212,7 +234,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         params: {
           stage,
           month: monthToFetch,
-          phone: user?.phone || '9366128220',
+          phone: user?.phone || '',
         },
       });
 
@@ -295,12 +317,13 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
   const currentTrimester = currentMonth <= 3 ? 1 : currentMonth <= 6 ? 2 : 3;
   const wombMilestone = getWombMilestone(currentMonth, isHindi);
 
-  // Image 1 Pricing & Tier Calculation
+  // Garbhdivyam / Garbhprabha / Garbhankur Pricing & Tier Calculation
   const getTierPricing = () => {
-    let monthlyRate = 3000;
-    let tierName = 'Utkarsh (Full till Delivery)';
+    let monthlyRate = Math.round(25000 / 9);
+    let planAFixedTotal = 25000;
+    let tierName = 'Plan A – GARBHDIVYAM (Divine Pregnancy) • Elite';
     let tierInclusions = [
-      'Complete Coverage till Delivery (Month 1 to 9)',
+      'Complete Coverage till Delivery (9 Months Full Access)',
       'Daily Vedic Shlokas, Stotras & Sanskar Rituals',
       'Safe Pregnancy Yoga & Meditation with Certified Gurus',
       'Trimester-wise Personalized Ayurvedic Diet & Nutrition Chart',
@@ -310,9 +333,10 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       '24/7 Maternal Medical & Astrological Consultation Chat',
     ];
 
-    if (activeTabTier === 'aadhar') {
+    if (activeTabTier === 'garbhprabha') {
       monthlyRate = 2000;
-      tierName = 'Aadhar (Essential Foundation)';
+      planAFixedTotal = 18000;
+      tierName = 'GARBHPRABHA (Radiance of Pregnancy) • Premium';
       tierInclusions = [
         'Trimester Daily Activity & Sanskar Routine',
         'Vedic Shlokas, Stotras & Relaxing Instrumental Raagas',
@@ -321,9 +345,10 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         'Weekly Live Group Q&A with Senior Gynaecologists',
         'Kick Counter, Mood Therapy & Baby Bump Tracker Tools',
       ];
-    } else if (activeTabTier === 'yagyansh') {
+    } else if (activeTabTier === 'garbhankur') {
       monthlyRate = 1333;
-      tierName = 'Yagyansh (Vedic Rituals & Astrology)';
+      planAFixedTotal = 12000;
+      tierName = 'GARBHANKUR (Sprout of Pregnancy) • Essential';
       tierInclusions = [
         'Vedic Mantra Vrushti & Personalized Isht Devta Chants',
         'Garbh Kundli & Astrological Muhurat Check',
@@ -333,7 +358,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
     }
 
     // Plan A: 9 Months full duration
-    const planABase = monthlyRate * 9;
+    const planABase = planAFixedTotal;
     const planAGst = Math.round(planABase * 0.18);
     const planATotal = planABase + planAGst;
 
@@ -355,13 +380,12 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
   const selectedPlanDetails = selectedPlanVariant === 'A' ? pricingCalculations.planA : pricingCalculations.planB;
   const couponDiscount = appliedCoupon?.discount || 0;
   const finalPayablePrice = Math.max(999, selectedPlanDetails.total - couponDiscount);
-  const emiDownpayment = Math.ceil(finalPayablePrice / 3);
 
   const handleSubscribe = async () => {
     try {
       setIsSubscribing(true);
 
-      // 1. Create Razorpay order from backend
+      // 1. Create real Razorpay order from backend
       const orderIdempotencyKey = `order_${activeTabTier}_${selectedPlanVariant}_${user?.phone || 'guest'}_${Math.floor(Date.now() / 10000)}`;
       const res = await api.post('/api/v1/subscription/razorpay/create-order', {
         planId: `${activeTabTier}_plan_${selectedPlanVariant}`,
@@ -371,43 +395,19 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
         phone: user?.phone || '',
       }, {
         headers: { 'Idempotency-Key': orderIdempotencyKey },
-      }).catch(err => {
-        console.warn('Backend order creation warning, using sandbox fallback order:', err);
-        return {
-          data: {
-            success: true,
-            data: {
-              orderId: `order_${Date.now()}`,
-              amount: finalPayablePrice,
-              currency: 'INR',
-              keyId: ''
-            }
-          }
-        };
       });
 
-      if (res?.data?.data) {
-        setRazorpayOrder(res.data.data);
-      } else {
-        setRazorpayOrder({
-          orderId: `order_${Date.now()}`,
-          amount: finalPayablePrice,
-          currency: 'INR',
-          keyId: ''
-        });
+      const orderData = res?.data?.data;
+      if (!orderData?.orderId || !orderData?.keyId) {
+        throw new Error(res?.data?.error || 'Payment gateway order initialization failed.');
       }
 
-      // 2. Open Razorpay payment checkout modal
-      setShowRazorpayModal(true);
-    } catch (error) {
+      setRazorpayOrder(orderData);
+      // 2. Open Razorpay directly without showing custom intermediate checkout sheet
+      await handleConfirmRazorpayPayment(orderData);
+    } catch (error: any) {
       console.error('Subscription initiate error:', error);
-      setRazorpayOrder({
-        orderId: `order_${Date.now()}`,
-        amount: finalPayablePrice,
-        currency: 'INR',
-        keyId: ''
-      });
-      setShowRazorpayModal(true);
+      Alert.alert('Payment Error', error?.message || 'Unable to start Razorpay checkout. Please try again.');
     } finally {
       setIsSubscribing(false);
     }
@@ -418,7 +418,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
     try {
       const amount = activePlan?.calculatedPrice || 2499;
       const planName = activePlan?.name || 'Utkarsh';
-      const phone = user?.phone || '9366128220';
+      const phone = user?.phone || '';
       const url = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&autoOpen=true`;
 
       const supported = await Linking.canOpenURL(url).catch(() => true);
@@ -433,73 +433,72 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   // Confirm and verify Razorpay Payment with native in-app SDK & ACID backend guarantees
-  const handleConfirmRazorpayPayment = async () => {
-    if (!activePlan) return;
+  const handleConfirmRazorpayPayment = async (directOrder?: any) => {
+    const activeOrder = directOrder?.orderId ? directOrder : razorpayOrder;
 
     try {
       setIsProcessingRazorpay(true);
 
-      const orderId = razorpayOrder?.orderId || `order_${Date.now()}`;
-      const razorpayKey = razorpayOrder?.keyId || 'rzp_test_YourKey';
-      const amount = activePlan.calculatedPrice;
-      const planName = activePlan.name || 'Vedic Plan';
-      const phone = user?.phone || '9366128220';
-      const checkoutUrl = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
+      const orderId = activeOrder?.orderId;
+      const razorpayKey = activeOrder?.keyId;
+      if (!orderId || !razorpayKey) {
+        throw new Error('Payment gateway order is not ready. Please try again.');
+      }
+      const amount = finalPayablePrice;
+      const planName = pricingCalculations.tierName || 'Garbh Sanskar Plan';
+      const phone = user?.phone || '';
 
       let paymentSuccessData: any = null;
+      const checkoutUrl = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&keyId=${encodeURIComponent(razorpayKey)}&autoOpen=true`;
 
-      // 1. Open Native In-App Razorpay SDK
+      // 1. Always try Native In-App Razorpay SDK first; only fall back if native binary is missing RNRazorpayCheckout
       try {
-        if (RazorpayCheckout && typeof RazorpayCheckout.open === 'function') {
-          const razorpayOptions = {
-            description: planName,
-            image: 'https://astrobaby-pj0t.onrender.com/logo.png',
-            currency: razorpayOrder?.currency || 'INR',
-            key: razorpayKey,
-            amount: (razorpayOrder?.amountInPaise || amount * 100),
-            name: 'AstroBaby',
-            order_id: orderId,
-            prefill: {
-              email: user?.email || 'care@astrobaby.in',
-              contact: phone,
-              name: user?.name || 'Maa',
-            },
-            theme: { color: '#E11D48' },
-            modal: {
-              backdropclose: false,
-              escape: false,
-              handleback: true,
-            },
-            retry: {
-              enabled: true,
-              max_count: 2,
-            },
-          };
+        const razorpayOptions = {
+          description: planName,
+          image: 'https://astrobaby-pj0t.onrender.com/logo.png',
+          currency: activeOrder?.currency || 'INR',
+          key: razorpayKey,
+          amount: activeOrder?.amountInPaise || amount * 100,
+          name: 'AstroBaby',
+          order_id: orderId,
+          prefill: {
+            email: user?.email || 'care@astrobaby.in',
+            contact: phone,
+            name: user?.name || 'Mother',
+          },
+          theme: { color: '#E11D48' },
+          modal: {
+            backdropclose: false,
+            escape: false,
+            handleback: true,
+          },
+          retry: {
+            enabled: true,
+            max_count: 2,
+          },
+        };
 
-          paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
-        } else {
-          throw new Error('Native Razorpay SDK module not found');
-        }
+        paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
       } catch (sdkError: any) {
-        if (sdkError?.code === 0 || sdkError?.description?.toLowerCase()?.includes('cancel')) {
+        const msg = String(sdkError?.description || sdkError?.message || '');
+        if (sdkError?.code === 0 || msg.toLowerCase().includes('cancel')) {
           setIsProcessingRazorpay(false);
           return;
         }
-
-        console.log('[Razorpay Native SDK] Falling back to checkout URL:', sdkError?.message || sdkError);
-        Linking.canOpenURL(checkoutUrl).then(supported => {
-          if (supported) {
-            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-          }
-        }).catch(() => {});
+        if (msg.toLowerCase().includes('null') || msg.toLowerCase().includes('unavailable')) {
+          setIsProcessingRazorpay(false);
+          await Linking.openURL(checkoutUrl);
+          return;
+        }
+        throw new Error(msg || 'Razorpay checkout failed.');
       }
 
-      if (!paymentSuccessData && !__DEV__) {
+      if (!paymentSuccessData?.razorpay_payment_id || !paymentSuccessData?.razorpay_signature) {
         throw new Error('Payment checkout could not be completed. Please try again.');
       }
 
-      const paymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const signature = paymentSuccessData?.razorpay_signature || 'sandbox_verified_signature';
+      const paymentId = paymentSuccessData.razorpay_payment_id;
+      const signature = paymentSuccessData.razorpay_signature;
       const inferredProgramId = activePlan.id?.includes('garbhadhaan') ? 'garbhdhaan_sanskar' : 'garbh_sanskar';
 
       // Verify payment with backend (triggers atomic ACID transaction across payments + subscriptions)
@@ -533,11 +532,12 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
       setShowRazorpayModal(false);
       setShowSuccessModal(true);
     } catch (error: any) {
-      console.error('Razorpay confirmation error:', error);
-      Alert.alert(
-        'Payment Verification Failed',
-        error?.response?.data?.message || error?.message || 'Unable to verify payment. Please try again.'
-      );
+      const rawMsg = error?.response?.data?.message || error?.message || 'Unable to verify payment. Please try again.';
+      const friendlyMsg = rawMsg.includes('ERR_NAME_NOT_RESOLVED')
+        ? 'Cannot reach Razorpay checkout. Please check your internet / Wi-Fi connection on this device and try again.'
+        : rawMsg;
+      console.warn('Razorpay confirmation warning:', rawMsg);
+      Alert.alert('Payment Could Not Start', friendlyMsg);
     } finally {
       setIsProcessingRazorpay(false);
     }
@@ -555,7 +555,9 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleSkip = async () => {
     try {
-      await api.post('/api/v1/subscription/skip-trial', { phone: user?.phone || '9366128220' }).catch(() => {});
+      if (user?.phone) {
+        await api.post('/api/v1/subscription/skip-trial', { phone: user.phone }).catch(() => {});
+      }
       await setSubscriptionStatus('trial');
     } catch (e) {
       await setSubscriptionStatus('trial');
@@ -667,32 +669,32 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.segmentedTabsRow}>
           <TouchableOpacity
-            style={[styles.segmentedTab, activeTabTier === 'utkarsh' && styles.segmentedTabUtkarshActive]}
-            onPress={() => setActiveTabTier('utkarsh')}
+            style={[styles.segmentedTab, activeTabTier === 'garbhdivyam' && styles.segmentedTabUtkarshActive]}
+            onPress={() => setActiveTabTier('garbhdivyam')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.segmentedTabText, activeTabTier === 'utkarsh' && styles.segmentedTabTextActive]}>
-              UTKARSH
+            <Text style={[styles.segmentedTabText, activeTabTier === 'garbhdivyam' && styles.segmentedTabTextActive]}>
+              GARBHDIVYAM
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.segmentedTab, activeTabTier === 'aadhar' && styles.segmentedTabAadharActive]}
-            onPress={() => setActiveTabTier('aadhar')}
+            style={[styles.segmentedTab, activeTabTier === 'garbhprabha' && styles.segmentedTabAadharActive]}
+            onPress={() => setActiveTabTier('garbhprabha')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.segmentedTabText, activeTabTier === 'aadhar' && styles.segmentedTabTextActive]}>
-              AADHAR
+            <Text style={[styles.segmentedTabText, activeTabTier === 'garbhprabha' && styles.segmentedTabTextActive]}>
+              GARBHPRABHA
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.segmentedTab, activeTabTier === 'yagyansh' && styles.segmentedTabYagyanshActive]}
-            onPress={() => setActiveTabTier('yagyansh')}
+            style={[styles.segmentedTab, activeTabTier === 'garbhankur' && styles.segmentedTabYagyanshActive]}
+            onPress={() => setActiveTabTier('garbhankur')}
             activeOpacity={0.85}
           >
-            <Text style={[styles.segmentedTabText, activeTabTier === 'yagyansh' && styles.segmentedTabTextActive]}>
-              YAGYANSH
+            <Text style={[styles.segmentedTabText, activeTabTier === 'garbhankur' && styles.segmentedTabTextActive]}>
+              GARBHANKUR
             </Text>
           </TouchableOpacity>
         </View>
@@ -803,14 +805,6 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
               )}
             </View>
           )}
-        </View>
-
-        {/* Easy Installment / Downpayment Option */}
-        <View style={styles.installmentBannerCard}>
-          <Text style={styles.installmentTitle}>💳 Easy Installment / Downpayment Option</Text>
-          <Text style={styles.installmentSub}>
-            Pay only ₹{emiDownpayment} today, remaining in 2 easy monthly installments.
-          </Text>
         </View>
 
         {/* Coupon Code Input */}

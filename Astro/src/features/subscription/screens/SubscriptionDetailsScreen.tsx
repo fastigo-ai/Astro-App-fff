@@ -34,35 +34,20 @@ export const SubscriptionDetailsScreen = () => {
   // Format expiration date
   const formatExpiry = (isoString?: string) => {
     if (!isoString) {
-      // Default to 6 months from now
-      const d = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000);
-      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      return 'Active';
     }
     const d = new Date(isoString);
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    return isNaN(d.getTime())
+      ? 'Active'
+      : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   // Subscribed programs array
-  const activeList = Object.keys(activeSubscriptions).length > 0
-    ? Object.keys(activeSubscriptions).map((progId) => ({
-        id: progId,
-        program: PROGRAMS_DATA[progId] || PROGRAMS_DATA['garbh_sanskar'],
-        subDetails: activeSubscriptions[progId],
-      }))
-    : isActive
-    ? [
-        {
-          id: 'garbh_sanskar',
-          program: PROGRAMS_DATA['garbh_sanskar'],
-          subDetails: {
-            planName: 'Garbh Sanskar Utkarsh Journey',
-            durationMonths: 6,
-            amount: 2499,
-            expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
-          },
-        },
-      ]
-    : [];
+  const activeList = Object.keys(activeSubscriptions).map((progId) => ({
+    id: progId,
+    program: PROGRAMS_DATA[progId] || PROGRAMS_DATA['garbh_sanskar'],
+    subDetails: activeSubscriptions[progId],
+  }));
 
   return (
     <View style={styles.container}>

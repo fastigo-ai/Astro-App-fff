@@ -1143,8 +1143,15 @@ export const CoursePreviewScreen = () => {
   };
   const insets = useSafeAreaInsets();
 
-  // Selected Month State (Default to Month 2 Free Demo matching Krishna Coming)
-  const [selectedMonth, setSelectedMonth] = useState<number>(2);
+  // Selected Month State (from user journeyData / LMP, fallback 1)
+  const initialUserLmp = useAuthStore.getState().journeyData?.lmp_date || useAuthStore.getState().user?.lmp_date;
+  const initialConfirmedMonth = useAuthStore.getState().journeyData?.confirmed_month;
+  const computedInitialWeeks = initialUserLmp && !isNaN(new Date(initialUserLmp).getTime())
+    ? Math.max(1, Math.floor((Date.now() - new Date(initialUserLmp).getTime()) / (7 * 86400000)))
+    : (initialConfirmedMonth ? initialConfirmedMonth * 4 : 4);
+  const computedInitialMonth = initialConfirmedMonth || Math.min(9, Math.max(1, Math.ceil(computedInitialWeeks / 4.33)));
+
+  const [selectedMonth, setSelectedMonth] = useState<number>(computedInitialMonth);
   const [showMonthModal, setShowMonthModal] = useState<boolean>(false);
   const [modalStep, setModalStep] = useState<'select_month' | 'pregnancy_details'>('select_month');
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
@@ -1238,10 +1245,12 @@ export const CoursePreviewScreen = () => {
   };
 
   // Month & LMP Details inside modal
-  const [date, setDate] = useState(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
+  const [date, setDate] = useState(() =>
+    initialUserLmp && !isNaN(new Date(initialUserLmp).getTime()) ? new Date(initialUserLmp) : new Date()
+  );
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [tempMonth, setTempMonth] = useState<number>(2);
-  const [calculatedWeeks, setCalculatedWeeks] = useState<number>(8);
+  const [tempMonth, setTempMonth] = useState<number>(computedInitialMonth);
+  const [calculatedWeeks, setCalculatedWeeks] = useState<number>(computedInitialWeeks);
 
   const calculatePregnancyMonth = (selectedDate: Date) => {
     const diffTime = Date.now() - selectedDate.getTime();

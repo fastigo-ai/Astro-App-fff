@@ -82,7 +82,7 @@ const DEFAULT_NOTIFICATIONS = [
 
 export const reviewsRouter = Router();
 
-reviewsRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+reviewsRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     let items = ReviewsCollection.read().filter(r => !r.is_deleted);
     if (items.length === 0) {
@@ -91,10 +91,23 @@ reviewsRouter.get('/', async (_req: Request, res: Response, next: NextFunction) 
       }
       items = ReviewsCollection.read().filter(r => !r.is_deleted);
     }
-    const sorted = [...items].sort(
+    const programId = req.query.programId ? String(req.query.programId) : '';
+    const filtered = programId && programId !== 'all'
+      ? items.filter(r => !r.programId || r.programId === programId)
+      : items;
+    const sorted = [...filtered].sort(
       (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
     );
-    return res.status(200).json({ success: true, data: sorted });
+    const totalReviews = sorted.length;
+    const averageRating =
+      totalReviews > 0
+        ? Number((sorted.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / totalReviews).toFixed(1))
+        : 5.0;
+    return res.status(200).json({
+      success: true,
+      data: sorted,
+      stats: { averageRating, totalReviews },
+    });
   } catch (error) {
     next(error);
   }

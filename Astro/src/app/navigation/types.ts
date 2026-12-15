@@ -62,6 +62,11 @@ export type AppStackParamList = {
   PregnancySafety: undefined;
   WeightTracker: undefined;
   DadiNuskha: undefined;
+  DoctorSchool: undefined;
+  MamaGuide: undefined;
+  FertilityRecipes: undefined;
+  BeejDailyProgress: undefined;
+  ConceptionPoses: undefined;
   PregnancyGames: { initialGame?: 'cravings' | 'kick' | 'myths' | 'memory' | 'riddle' } | undefined;
   GarbhSanskarLibrary: undefined;
   GarbhSanskarAudio: undefined;

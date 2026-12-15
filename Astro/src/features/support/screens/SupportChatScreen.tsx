@@ -52,7 +52,7 @@ export const SupportChatScreen: React.FC = () => {
     {
       id: 'welcome_1',
       sender: 'admin',
-      senderName: 'Dr. Radhika Sen (AstroBaby Care)',
+      senderName: 'AstroBaby Care Team',
       text: isHindi
         ? 'नमस्ते! एस्ट्रोबेबी केयर में आपका स्वागत है। हम आपकी मातृत्व यात्रा और पाठ्यक्रम में सहायता के लिए 24/7 उपस्थित हैं। अपनी समस्या या प्रश्न साझा करें।'
         : 'Namaste! Welcome to AstroBaby Care & Doctor Helpdesk. How can we assist you with your pregnancy journey, plans, or consultations today?',
@@ -63,10 +63,14 @@ export const SupportChatScreen: React.FC = () => {
   // Fetch or initialize active ticket
   useEffect(() => {
     const fetchTickets = async () => {
+      if (!user?.phone) {
+        setIsLoading(false);
+        return;
+      }
       try {
         setIsLoading(true);
         const res = await api.get('/api/v1/support/tickets', {
-          params: { phone: user?.phone || '9366128220' },
+          params: { phone: user.phone },
         });
 
         if (res.data?.success && res.data?.data && res.data.data.length > 0) {
@@ -92,7 +96,7 @@ export const SupportChatScreen: React.FC = () => {
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}`,
       sender: 'user',
-      senderName: user?.name || 'Loving Mother',
+      senderName: user?.name || 'User',
       text: inputText.trim(),
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
@@ -111,14 +115,14 @@ export const SupportChatScreen: React.FC = () => {
         // Send reply to existing ticket
         await api.post(`/api/v1/support/tickets/${activeTicketId}/reply`, {
           sender: 'user',
-          senderName: user?.name || 'Loving Mother',
+          senderName: user?.name || 'User',
           text: userMsg.text,
         });
       } else {
         // Create new ticket
         const res = await api.post('/api/v1/support/tickets', {
-          userPhone: user?.phone || '9366128220',
-          userName: user?.name || 'Loving Mother',
+          userPhone: user?.phone || '',
+          userName: user?.name || 'User',
           category: selectedCategory,
           subject: `Issue regarding ${selectedCategory}`,
           initialMessage: userMsg.text,
@@ -129,20 +133,17 @@ export const SupportChatScreen: React.FC = () => {
         }
       }
     } catch (error) {
-      console.warn('Offline mock support dispatch:', error);
-      // Auto-responder mock if network offline
-      setTimeout(() => {
-        const autoReply: ChatMessage = {
-          id: `reply_${Date.now()}`,
-          sender: 'admin',
-          senderName: 'Dr. Radhika Sen (Care Counselor)',
-          text: isHindi
-            ? 'आपका संदेश प्राप्त हो गया है। हमारी टीम आपके प्रश्न की समीक्षा कर रही है और 10 मिनट में समाधान करेगी।'
-            : 'Your issue has been logged with our team (Ticket ID: ASTRO-' + Math.floor(1000 + Math.random() * 9000) + '). A specialist counselor is reviewing it right now.',
-          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        };
-        setMessages((prev) => [...prev, autoReply]);
-      }, 1200);
+      console.warn('Support ticket dispatch failed:', error);
+      const errNotice: ChatMessage = {
+        id: `err_${Date.now()}`,
+        sender: 'admin',
+        senderName: 'AstroBaby Care Team',
+        text: isHindi
+          ? 'संदेश भेजने में त्रुटि हुई। कृपया इंटरनेट जांचें और पुनः प्रयास करें।'
+          : 'Could not reach the support server. Please check your connection and try sending again.',
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setMessages((prev) => [...prev, errNotice]);
     } finally {
       setIsSending(false);
     }

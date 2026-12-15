@@ -9,12 +9,14 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Sparkles, CheckCircle2, PlayCircle, BookOpen, Clock, ChevronDown, Check } from 'lucide-react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { pastelPalette } from '~/shared/theme';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 import { CourseSwitcherModal } from '../components/CourseSwitcherModal';
+import { getCourseActivitiesForProgram, normalizeProgramKey } from '../data/courseActivities';
 
 const { width } = Dimensions.get('window');
 
@@ -373,11 +375,16 @@ export const SubscribedScreen = () => {
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
   const setActiveProgramId = useAuthStore((state) => state.setActiveProgramId);
   const subscribedPrograms = useAuthStore((state) => state.subscribedPrograms);
+  const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
+  const journeyData = useAuthStore((state) => state.journeyData);
+  const user = useAuthStore((state) => state.user);
   const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
   const isProgramSubscribed = useAuthStore((state) => state.isProgramSubscribed);
   const fetchSubscriptionStatus = useAuthStore((state) => state.fetchSubscriptionStatus);
+  const [completedDaysCount, setCompletedDaysCount] = useState(0);
 
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [careNotesExpanded, setCareNotesExpanded] = useState(false);
   const [careNotes, setCareNotes] = useState<{
     doctorNote?: string;
     medicalAdvice?: string;
@@ -427,51 +434,110 @@ export const SubscribedScreen = () => {
   );
   const [isTodayRoutineCompleted, setIsTodayRoutineCompleted] = useState(false);
 
-  const syncTodayRoutineAndNotes = useCallback(() => {
-    const baseTasks = (COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar']).map((t: any) => ({
-      ...t,
-      completed: false,
+  const syncTodayRoutineAndNotes = useCallback(async () => {
+    const progKey = currentProgram.id;
+    const normalizedProgId = normalizeProgramKey(progKey);
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const cacheKey = `@astro_daily_progress_${normalizedProgId}_${todayKey}`;
+
+    let cachedIds: string[] = [];
+    try {
+      const raw = await AsyncStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.completedIds)) cachedIds = parsed.completedIds;
+      }
+    } catch {}
+
+    const courseBaseList = getCourseActivitiesForProgram(progKey).map((a: any) => ({
+      id: a.id,
+      title: a.title,
+      duration: a.duration || '15m',
+      tag: a.time || 'Daily Routine',
+      bullets: [
+        `• ${a.time || 'Daily'}`,
+        `• ${a.duration || '15m'}`,
+      ],
+      completed: cachedIds.includes(a.id),
     }));
-    setTasks(baseTasks);
-    setIsTodayRoutineCompleted(false);
+
+    let mergedTasks = courseBaseList;
+    setTasks(mergedTasks);
+    setIsTodayRoutineCompleted(mergedTasks.length > 0 && mergedTasks.every((t: any) => t.completed));
 
     const userPhone = useAuthStore.getState().user?.phone || useAuthStore.getState().phoneNumber;
-    const todayKey = new Date().toISOString().slice(0, 10);
 
-    api
-      .get('/api/v1/activities/daily', {
+    try {
+      const res = await api.get('/api/v1/activities/daily', {
         params: {
-          programId: currentProgram.id,
+          programId: normalizedProgId,
           ...(userPhone ? { phone: userPhone } : {}),
         },
-      })
-      .then((res) => {
-        const completedDates: string[] = res.data?.data?.completedDates || [];
-        if (completedDates.includes(todayKey)) {
-          setIsTodayRoutineCompleted(true);
-          setTasks(baseTasks.map((t: any) => ({ ...t, completed: true })));
-        }
-      })
-      .catch(() => {});
+      });
+      const data = res.data?.data || {};
+      const completedDates: string[] = Array.isArray(data.completedDates) ? data.completedDates : [];
+      const serverDoneIds: string[] = Array.isArray(data.completedActivityIds) ? data.completedActivityIds : [];
+      const serverActivities: any[] = Array.isArray(data.activities) ? data.activities : [];
+      const dayDone = completedDates.includes(todayKey);
+      setCompletedDaysCount(completedDates.length);
 
-    if (currentProgram.id === 'parenting') {
-      api
-        .get('/api/v1/activities/parenting/trackers', {
+      mergedTasks = mergedTasks.map((t: any) => ({
+        ...t,
+        completed: dayDone || serverDoneIds.includes(t.id) || t.completed,
+      }));
+
+      const customExtras = serverActivities
+        .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
+        .map((a: any, idx: number) => ({
+          id: a.id || `act_custom_${idx + 1}`,
+          title: a.title || 'Daily Activity',
+          duration: a.duration || '15 mins',
+          tag: a.moduleName || a.type || 'Daily Routine',
+          bullets: [
+            a.moduleName ? `• ${a.moduleName}` : a.type ? `• ${a.type}` : '• Daily Practice',
+            a.time ? `• ${a.time}` : '• Guided Session',
+          ],
+          completed: dayDone || Boolean(a.completed) || serverDoneIds.includes(a.id) || cachedIds.includes(a.id),
+        }));
+
+      const existingIds = new Set(mergedTasks.map((t: any) => t.id));
+      mergedTasks = [...mergedTasks, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
+    } catch {}
+
+    if (normalizedProgId === 'parenting') {
+      try {
+        const ptRes = await api.get('/api/v1/activities/parenting/trackers', {
           params: userPhone ? { phone: userPhone } : undefined,
-        })
-        .then((res) => {
-          const completedIds: string[] = res.data?.data?.completedActivityIds || [];
-          if (completedIds.length >= 6) {
-            setIsTodayRoutineCompleted(true);
-            setTasks(baseTasks.map((t: any) => ({ ...t, completed: true })));
-          }
-        })
-        .catch(() => {});
+        });
+        const ptDoneIds: string[] = ptRes.data?.data?.completedActivityIds || [];
+        if (ptDoneIds.length > 0) {
+          mergedTasks = mergedTasks.map((t: any) => ({
+            ...t,
+            completed: t.completed || ptDoneIds.includes(t.id),
+          }));
+        }
+      } catch {}
+    }
+
+    setTasks(mergedTasks);
+    setIsTodayRoutineCompleted(mergedTasks.length > 0 && mergedTasks.every((t: any) => t.completed));
+
+    // Calculate real-time month and day from LMP / confirmed_month / calendar
+    let calcMonth = journeyData?.confirmed_month || 1;
+    let calcDay = 1;
+    const lmpStr = journeyData?.lmp_date || user?.lmp_date;
+    if (lmpStr) {
+      const lmp = new Date(lmpStr);
+      if (!isNaN(lmp.getTime())) {
+        const diffDays = Math.max(0, Math.floor((Date.now() - lmp.getTime()) / 86400000));
+        calcMonth = Math.min(9, Math.max(1, Math.floor(diffDays / 30) + 1));
+        calcDay = (diffDays % 30) + 1;
+      }
     }
 
     api
       .get('/api/v1/activities/care-notes', {
-        params: { month: 4, day: 1, programId: currentProgram.id },
+        params: { month: calcMonth, day: calcDay, programId: currentProgram.id },
       })
       .then((res) => {
         if (res.data?.success && res.data?.data) {
@@ -491,11 +557,29 @@ export const SubscribedScreen = () => {
     }, [syncTodayRoutineAndNotes])
   );
 
-  const handleToggleTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
+  const handleOpenActivityScreen = () => {
+    const parent = navigation.getParent();
+    if (parent) {
+      parent.navigate('Activity');
+    } else {
+      navigation.navigate('Activity');
+    }
   };
+
+  // Real-time course completion percentage based on subscription duration & completed days
+  const activeSub =
+    activeSubscriptions?.[currentProgram.id] ||
+    (currentProgram.id === 'garbhdhaan_sanskar' ? activeSubscriptions?.['garbhadhaan'] : undefined);
+  const totalCourseDays = activeSub?.durationDays || (activeSub?.durationMonths ? activeSub.durationMonths * 30 : 90);
+  const subStartMs = activeSub?.subscribedAt ? new Date(activeSub.subscribedAt).getTime() : 0;
+  const elapsedSubDays = subStartMs > 0 ? Math.max(0, Math.floor((Date.now() - subStartMs) / 86400000)) : 0;
+  const effectiveDaysDone = Math.max(completedDaysCount, elapsedSubDays);
+  const courseCompletionPercent =
+    effectiveDaysDone > 0
+      ? Math.min(100, Math.round((effectiveDaysDone / Math.max(1, totalCourseDays)) * 100))
+      : tasks.length > 0
+      ? Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100)
+      : 0;
 
   const handleOpenLibrary = () => {
     const parent = navigation.getParent();
@@ -625,14 +709,14 @@ export const SubscribedScreen = () => {
             <View style={styles.progressHeader}>
               <Text style={styles.progressLabel}>Course Completion</Text>
               <Text style={[styles.progressPercent, { color: currentProgram.color }]}>
-                {currentProgram.progress}%
+                {courseCompletionPercent}%
               </Text>
             </View>
             <View style={styles.progressBarBg}>
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${currentProgram.progress}%`, backgroundColor: currentProgram.color },
+                  { width: `${courseCompletionPercent}%`, backgroundColor: currentProgram.color },
                 ]}
               />
             </View>
@@ -658,7 +742,7 @@ export const SubscribedScreen = () => {
           <Text style={styles.sectionSubtitle}>
             {isTodayRoutineCompleted
               ? 'All scheduled activities for today are completed!'
-              : 'Tap card to toggle completed status'}
+              : `${tasks.filter((t) => t.completed).length} of ${tasks.length} completed • Synced from Activity screen`}
           </Text>
         </View>
 
@@ -667,7 +751,7 @@ export const SubscribedScreen = () => {
             key={task.id}
             style={[styles.taskCard, task.completed && styles.taskCardCompleted]}
             activeOpacity={0.8}
-            onPress={() => handleToggleTask(task.id)}
+            onPress={handleOpenActivityScreen}
             accessibilityRole="button"
             accessibilityLabel={`${task.title}, ${task.duration}`}
           >
@@ -717,25 +801,74 @@ export const SubscribedScreen = () => {
         {/* Daily Care Notes for Active Course */}
         {careNotes && (
           <View style={styles.careNotesCard}>
-            <Text style={styles.careNotesHeading}>Daily Care Notes • {currentProgram.shortTitle}</Text>
+            <View style={styles.careNotesHeaderRow}>
+              <Text style={styles.careNotesHeading}>
+                Daily Care Notes • {currentProgram.shortTitle}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setCareNotesExpanded((prev) => !prev)}
+                style={styles.careNotesTogglePill}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.careNotesToggleText}>
+                  {careNotesExpanded ? 'Show Less' : 'View More'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             {!!careNotes.affirmation && (
-              <Text style={styles.careNotesAffirmation}>✨ “{careNotes.affirmation}”</Text>
+              <View style={styles.careNotesAffirmationBox}>
+                <Text style={styles.careNotesAffirmation} numberOfLines={careNotesExpanded ? undefined : 2}>
+                  ✨ “{careNotes.affirmation}”
+                </Text>
+              </View>
             )}
-            {!!careNotes.dos && (
-              <Text style={styles.careNotesBody}>✅ Do&apos;s:{'\n'}{careNotes.dos}</Text>
-            )}
-            {!!(careNotes.medicalAdvice || careNotes.doctorNote) && (
-              <Text style={styles.careNotesBody}>🩺 Guidance: {careNotes.medicalAdvice || careNotes.doctorNote}</Text>
-            )}
-            {!!careNotes.superfoodTip && (
-              <Text style={styles.careNotesBody}>🥗 Nutrition Tip: {careNotes.superfoodTip}</Text>
-            )}
-            {!!(careNotes.fatherDuties || careNotes.garbhaSamvad) && (
-              <Text style={styles.careNotesBody}>💛 Family Bonding: {careNotes.fatherDuties || careNotes.garbhaSamvad}</Text>
-            )}
-            {!!careNotes.warningSigns && (
-              <Text style={styles.careNotesWarning}>⚠️ Watch Out: {careNotes.warningSigns}</Text>
-            )}
+
+            <View style={styles.careNotesGrid}>
+              {!!careNotes.superfoodTip && (
+                <View style={styles.careNotesItemBox}>
+                  <Text style={styles.careNotesItemLabel}>🥗 Nutrition</Text>
+                  <Text style={styles.careNotesBody} numberOfLines={careNotesExpanded ? undefined : 2}>
+                    {careNotes.superfoodTip}
+                  </Text>
+                </View>
+              )}
+
+              {!!careNotes.dos && (
+                <View style={styles.careNotesItemBox}>
+                  <Text style={styles.careNotesItemLabel}>✅ Today&apos;s Focus</Text>
+                  <Text style={styles.careNotesBody} numberOfLines={careNotesExpanded ? undefined : 2}>
+                    {careNotes.dos.replace(/\n+/g, ' • ')}
+                  </Text>
+                </View>
+              )}
+
+              {careNotesExpanded && !!(careNotes.medicalAdvice || careNotes.doctorNote) && (
+                <View style={styles.careNotesItemBox}>
+                  <Text style={styles.careNotesItemLabel}>🩺 Guidance</Text>
+                  <Text style={styles.careNotesBody}>
+                    {careNotes.medicalAdvice || careNotes.doctorNote}
+                  </Text>
+                </View>
+              )}
+
+              {careNotesExpanded && !!(careNotes.fatherDuties || careNotes.garbhaSamvad) && (
+                <View style={styles.careNotesItemBox}>
+                  <Text style={styles.careNotesItemLabel}>💛 Family Bonding</Text>
+                  <Text style={styles.careNotesBody}>
+                    {careNotes.fatherDuties || careNotes.garbhaSamvad}
+                  </Text>
+                </View>
+              )}
+
+              {careNotesExpanded && !!careNotes.warningSigns && (
+                <View style={styles.careNotesWarningBox}>
+                  <Text style={styles.careNotesWarning}>
+                    ⚠️ Watch Out: {careNotes.warningSigns}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
         )}
 
@@ -750,20 +883,6 @@ export const SubscribedScreen = () => {
           <BookOpen size={18} color={currentProgram.color} style={{ marginRight: 8 }} />
           <Text style={[styles.libraryButtonText, { color: currentProgram.color }]}>
             Open {currentProgram.title} Library & Syllabus
-          </Text>
-        </TouchableOpacity>
-
-        {/* Scheduled Live & Past Recorded Classes Button */}
-        <TouchableOpacity
-          style={[styles.libraryButton, { borderColor: '#7C3AED', marginTop: 12, backgroundColor: '#FAF5FF' }]}
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('Classes')}
-          accessibilityRole="button"
-          accessibilityLabel="View Scheduled & Past Recorded Classes"
-        >
-          <Sparkles size={18} color="#7C3AED" style={{ marginRight: 8 }} />
-          <Text style={[styles.libraryButtonText, { color: '#7C3AED' }]}>
-            Scheduled Live & Past Recorded Classes
           </Text>
         </TouchableOpacity>
 
@@ -787,38 +906,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
-  },
-  careNotesCard: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    padding: 14,
-    marginBottom: 14,
-    gap: 6,
-  },
-  careNotesHeading: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#92400E',
-    marginBottom: 2,
-  },
-  careNotesAffirmation: {
-    fontSize: 13,
-    fontStyle: 'italic',
-    color: '#78350F',
-    fontWeight: '600',
-  },
-  careNotesBody: {
-    fontSize: 13,
-    color: '#374151',
-    lineHeight: 18,
-  },
-  careNotesWarning: {
-    fontSize: 12,
-    color: '#B91C1C',
-    lineHeight: 17,
-    marginTop: 2,
   },
   screenHeader: {
     flexDirection: 'row',
@@ -1131,5 +1218,94 @@ const styles = StyleSheet.create({
   libraryButtonText: {
     fontSize: 15,
     fontWeight: '700',
+  },
+  careNotesCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    padding: 16,
+    marginTop: 8,
+    marginBottom: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  careNotesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  careNotesHeading: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#92400E',
+    flex: 1,
+  },
+  careNotesTogglePill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  careNotesToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  careNotesAffirmationBox: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
+  },
+  careNotesAffirmation: {
+    fontSize: 12.5,
+    fontStyle: 'italic',
+    fontWeight: '600',
+    color: '#78350F',
+    lineHeight: 18,
+  },
+  careNotesGrid: {
+    gap: 8,
+  },
+  careNotesItemBox: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+  },
+  careNotesItemLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#1F2937',
+    marginBottom: 2,
+  },
+  careNotesBody: {
+    fontSize: 12.5,
+    color: '#4B5563',
+    lineHeight: 18,
+  },
+  careNotesWarningBox: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  careNotesWarning: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#991B1B',
+    lineHeight: 17,
   },
 });

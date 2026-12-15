@@ -6,6 +6,7 @@ import {
   weightLogRepository,
 } from './mom.repository';
 import { PreconceiveCollection, UserJourneysCollection, GameScoresCollection } from '../../shared/db/dbStore';
+import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 
 function sortNewestFirst<T extends { createdAt?: string }>(items: T[]): T[] {
   return [...items].sort(
@@ -149,6 +150,7 @@ export const momService = {
     momNote?: string;
     hasAudioRecording?: boolean;
     durationSeconds?: number;
+    audioUrl?: string;
   }) {
     const record = await samvadNoteRepository.create({
       userId: params.userId,
@@ -157,8 +159,9 @@ export const momService = {
       title: params.title || 'Womb Conversation',
       promptSnippet: params.promptSnippet || '',
       momNote: params.momNote || '',
-      hasAudioRecording: Boolean(params.hasAudioRecording),
+      hasAudioRecording: Boolean(params.hasAudioRecording || params.audioUrl),
       durationSeconds: Number(params.durationSeconds) || 0,
+      ...(params.audioUrl ? { audioUrl: String(params.audioUrl).trim() } : {}),
     });
     console.log(`[GarbhSamvad] Saved note for ${params.phone}: "${params.title}"`);
     return record;
@@ -262,30 +265,210 @@ export const momService = {
     phone: string;
     lmpDate: string;
     cycleLength: number;
+    periodLength?: number;
   }) {
+    const normPhone = normalizePhoneNumber(params.phone) || params.phone;
     const cycleLength = Math.min(45, Math.max(20, Number(params.cycleLength) || 28));
+    const periodLength = Math.min(8, Math.max(2, Number(params.periodLength) || 5));
     await PreconceiveCollection.upsert(
-      { phone: params.phone } as any,
+      { phone: normPhone } as any,
       {
-        phone: params.phone,
+        phone: normPhone,
         lastPeriodDate: params.lmpDate,
         cycleLength,
+        periodLength,
       } as any
     );
     await UserJourneysCollection.upsert(
-      { phone: params.phone },
+      { phone: normPhone },
       { lmp_date: params.lmpDate } as any
     );
-    return { phone: params.phone, lmpDate: params.lmpDate, cycleLength };
+    return { phone: normPhone, lmpDate: params.lmpDate, cycleLength, periodLength };
+  },
+
+  async saveFertilityDailyLog(params: {
+    phone: string;
+    date: string;
+    flow?: string;
+    opkResult?: string;
+    cervicalMucus?: string;
+    bbtTemp?: string;
+    intimacy?: boolean;
+    symptoms?: string[];
+    notes?: string;
+  }) {
+    const normPhone = normalizePhoneNumber(params.phone) || params.phone;
+    const dateKey = params.date || new Date().toISOString().slice(0, 10);
+    const existing = (await PreconceiveCollection.findOne({ phone: normPhone } as any)) as any;
+    const prevLogs: Record<string, any> = existing?.dailyLogs || {};
+    const nextLog = {
+      date: dateKey,
+      flow: params.flow || 'none',
+      opkResult: params.opkResult || 'none',
+      cervicalMucus: params.cervicalMucus || 'none',
+      bbtTemp: params.bbtTemp || '',
+      intimacy: Boolean(params.intimacy),
+      symptoms: Array.isArray(params.symptoms) ? params.symptoms : [],
+      notes: params.notes || '',
+      updatedAt: new Date().toISOString(),
+    };
+    const nextLogs = { ...prevLogs, [dateKey]: nextLog };
+    await PreconceiveCollection.upsert(
+      { phone: normPhone } as any,
+      {
+        phone: normPhone,
+        dailyLogs: nextLogs,
+      } as any
+    );
+    return { date: dateKey, log: nextLog, dailyLogs: nextLogs };
   },
 
   async getFertilityProfile(phone: string) {
-    const rec = await PreconceiveCollection.findOne({ phone } as any);
-    const journey = await UserJourneysCollection.findOne({ phone });
+    const normPhone = normalizePhoneNumber(phone) || phone;
+    const rec = ((await PreconceiveCollection.findOne({ phone: normPhone } as any)) ||
+      (await PreconceiveCollection.findOne({ phone } as any))) as any;
+    const journey =
+      (await UserJourneysCollection.findOne({ phone: normPhone })) ||
+      (await UserJourneysCollection.findOne({ phone }));
+    const lmpDate: string | null = rec?.lastPeriodDate || journey?.lmp_date || null;
+    const cycleLength = Math.min(45, Math.max(20, Number(rec?.cycleLength) || 28));
+    const periodLength = Math.min(8, Math.max(2, Number(rec?.periodLength) || 5));
+    const dailyLogs: Record<string, any> = rec?.dailyLogs || {};
+
+    const lmpMs = lmpDate ? new Date(lmpDate).getTime() : Date.now();
+    const validLmpMs = isNaN(lmpMs) ? Date.now() : lmpMs;
+    const diffDays = Math.max(0, Math.floor((Date.now() - validLmpMs) / 86400000));
+    const cycleDay = (diffDays % cycleLength) + 1;
+    const ovulationDay = Math.max(10, cycleLength - 14);
+    const fertileStartDay = Math.max(periodLength + 1, ovulationDay - 4);
+    const fertileEndDay = Math.min(cycleLength - 4, ovulationDay + 1);
+    const lateLutealStartDay = Math.max(fertileEndDay + 2, cycleLength - 4);
+
+    type PhaseType =
+      | 'MENSTRUAL_PHASE'
+      | 'FOLLICULAR_PHASE'
+      | 'OVULATION_PHASE'
+      | 'LUTEAL_PHASE'
+      | 'LATE_LUTEAL_PHASE';
+
+    let currentPhase: PhaseType = 'LUTEAL_PHASE';
+    let nextPhase: PhaseType = 'LATE_LUTEAL_PHASE';
+    let isOvulating = false;
+
+    if (cycleDay <= periodLength) {
+      currentPhase = 'MENSTRUAL_PHASE';
+      nextPhase = 'FOLLICULAR_PHASE';
+    } else if (cycleDay < fertileStartDay) {
+      currentPhase = 'FOLLICULAR_PHASE';
+      nextPhase = 'OVULATION_PHASE';
+    } else if (cycleDay <= fertileEndDay) {
+      currentPhase = 'OVULATION_PHASE';
+      nextPhase = 'LUTEAL_PHASE';
+      isOvulating = true;
+    } else if (cycleDay < lateLutealStartDay) {
+      currentPhase = 'LUTEAL_PHASE';
+      nextPhase = 'LATE_LUTEAL_PHASE';
+    } else {
+      currentPhase = 'LATE_LUTEAL_PHASE';
+      nextPhase = 'MENSTRUAL_PHASE';
+    }
+
+    const daysUntilOvulation =
+      cycleDay <= ovulationDay
+        ? ovulationDay - cycleDay
+        : cycleLength - cycleDay + ovulationDay;
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayLog = dailyLogs[todayKey];
+    let fertilityScore = 20;
+    if (currentPhase === 'MENSTRUAL_PHASE') fertilityScore = 10;
+    else if (currentPhase === 'FOLLICULAR_PHASE') fertilityScore = 40;
+    else if (currentPhase === 'OVULATION_PHASE') {
+      fertilityScore = cycleDay === ovulationDay ? 94 : 82;
+    } else if (currentPhase === 'LUTEAL_PHASE') fertilityScore = 24;
+    else fertilityScore = 12;
+
+    if (todayLog?.opkResult === 'peak') fertilityScore = Math.max(fertilityScore, 96);
+    else if (todayLog?.opkResult === 'high') fertilityScore = Math.min(95, fertilityScore + 12);
+    if (todayLog?.cervicalMucus === 'eggwhite') fertilityScore = Math.min(98, fertilityScore + 10);
+
+    const nextPeriodDate = new Date(
+      validLmpMs + (cycleLength - cycleDay + 1 + diffDays) * 86400000
+    ).toISOString();
+    const ovulationDate = new Date(
+      Date.now() + (ovulationDay - cycleDay) * 86400000
+    ).toISOString();
+    const fertileStart = new Date(
+      Date.now() + (fertileStartDay - cycleDay) * 86400000
+    ).toISOString();
+    const fertileEnd = new Date(
+      Date.now() + (fertileEndDay - cycleDay) * 86400000
+    ).toISOString();
+
+    const phases = [
+      {
+        phaseType: 'MENSTRUAL_PHASE',
+        title: 'Menstrual Phase',
+        titleHi: 'मासिक धर्म चरण',
+        dayRange: `1–${periodLength}`,
+        conceptionChance: 'Low',
+        isCurrentPhase: currentPhase === 'MENSTRUAL_PHASE',
+      },
+      {
+        phaseType: 'FOLLICULAR_PHASE',
+        title: 'Follicular Phase',
+        titleHi: 'फॉलिक्युलर चरण',
+        dayRange: `${periodLength + 1}–${fertileStartDay - 1}`,
+        conceptionChance: 'Moderate',
+        isCurrentPhase: currentPhase === 'FOLLICULAR_PHASE',
+      },
+      {
+        phaseType: 'OVULATION_PHASE',
+        title: 'Ovulation Phase',
+        titleHi: 'ओव्यूलेशन (उत्तम समय)',
+        dayRange: `${fertileStartDay}–${fertileEndDay}`,
+        conceptionChance: 'Peak',
+        isCurrentPhase: currentPhase === 'OVULATION_PHASE',
+      },
+      {
+        phaseType: 'LUTEAL_PHASE',
+        title: 'Luteal Phase',
+        titleHi: 'ल्यूटियल चरण',
+        dayRange: `${fertileEndDay + 1}–${lateLutealStartDay - 1}`,
+        conceptionChance: 'Low',
+        isCurrentPhase: currentPhase === 'LUTEAL_PHASE',
+      },
+      {
+        phaseType: 'LATE_LUTEAL_PHASE',
+        title: 'Late Luteal Phase',
+        titleHi: 'उत्तर ल्यूटियल चरण',
+        dayRange: `${lateLutealStartDay}–${cycleLength}`,
+        conceptionChance: 'Very Low',
+        isCurrentPhase: currentPhase === 'LATE_LUTEAL_PHASE',
+      },
+    ];
+
     return {
       phone,
-      lmpDate: (rec as any)?.lastPeriodDate || journey?.lmp_date || null,
-      cycleLength: Number((rec as any)?.cycleLength) || 28,
+      lmpDate,
+      cycleLength,
+      periodLength,
+      cycleDay,
+      ovulationDay,
+      fertileStartDay,
+      fertileEndDay,
+      lateLutealStartDay,
+      daysUntilOvulation,
+      currentPhase,
+      nextPhase,
+      isOvulating,
+      fertilityScore,
+      nextPeriodDate,
+      ovulationDate,
+      fertileStart,
+      fertileEnd,
+      phases,
+      dailyLogs,
     };
   },
 

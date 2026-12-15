@@ -1,34 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  TextInput,
+  Alert,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import {
   HelpCircle,
   Plus,
   Minus,
-  MessageCircle,
-  Headphones,
-  Sparkles,
+  Send,
 } from 'lucide-react-native';
-
-interface FaqItem {
-  q: string;
-  a: string;
-}
+import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
+import { useDynamicFaqs, DynamicFaqItem } from '~/shared/hooks/useDynamicFaqs';
 
 export const DashboardFaqSection: React.FC = () => {
-  const navigation = useNavigation<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
+  const user = useAuthStore((s) => s.user);
 
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(0); // First one open by default
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+  const [questionInput, setQuestionInput] = useState('');
+  const [uiHeader, setUiHeader] = useState({
+    title: '',
+    subtitle: '',
+  });
 
-  const faqs: FaqItem[] = [
+  const fallbackFaqs: DynamicFaqItem[] = [
     {
       q: isHindi
         ? 'गर्भ संस्कार क्या है और इसे कब शुरू करना चाहिए?'
@@ -79,6 +81,41 @@ export const DashboardFaqSection: React.FC = () => {
     },
   ];
 
+  const { faqs, trackFaqAsk, submitUserQuestion } = useDynamicFaqs(
+    'dashboard',
+    fallbackFaqs,
+    isHindi
+  );
+
+  useEffect(() => {
+    api
+      .get('/api/v1/content/ui-config')
+      .then((res) => {
+        if (res?.data?.success && res.data.data) {
+          const d = res.data.data;
+          setUiHeader({
+            title: isHindi ? d.faqSectionTitleHi || '' : d.faqSectionTitle || '',
+            subtitle: isHindi ? d.faqSectionSubtitleHi || '' : d.faqSectionSubtitle || '',
+          });
+        }
+      })
+      .catch(() => {});
+  }, [isHindi]);
+
+  const handleAskSubmit = async () => {
+    if (!questionInput.trim()) return;
+    const ok = await submitUserQuestion(questionInput, user?.name || user?.phone);
+    if (ok) {
+      setQuestionInput('');
+      Alert.alert(
+        isHindi ? 'प्रश्न भेजा गया ✨' : 'Question Submitted ✨',
+        isHindi
+          ? 'हमारी टीम आपके प्रश्न का उत्तर जल्द ही FAQ में प्रकाशित करेगी।'
+          : 'Our team received your question! Popular questions are automatically answered & featured here.'
+      );
+    }
+  };
+
   return (
     <View style={styles.container}>
       {/* Section Header */}
@@ -88,12 +125,13 @@ export const DashboardFaqSection: React.FC = () => {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.sectionTitle}>
-            {isHindi ? 'अक्सर पूछे जाने वाले प्रश्न' : 'Frequently Asked Questions'}
+            {uiHeader.title || (isHindi ? 'अक्सर पूछे जाने वाले प्रश्न' : 'Frequently Asked Questions')}
           </Text>
           <Text style={styles.sectionSub}>
-            {isHindi
-              ? 'गर्भ संस्कार व मातृत्व यात्रा से जुड़े सामान्य प्रश्न'
-              : 'Everything you need to know about Garbh Sanskar & AstroBaby'}
+            {uiHeader.subtitle ||
+              (isHindi
+                ? 'गर्भ संस्कार व मातृत्व यात्रा से जुड़े सामान्य प्रश्न'
+                : 'Everything you need to know about Garbh Sanskar & AstroBaby')}
           </Text>
         </View>
       </View>
@@ -103,10 +141,14 @@ export const DashboardFaqSection: React.FC = () => {
         {faqs.map((faq, index) => {
           const isExpanded = expandedIndex === index;
           return (
-            <View key={index} style={styles.faqCard}>
+            <View key={faq.id || index} style={styles.faqCard}>
               <TouchableOpacity
                 style={styles.questionRow}
-                onPress={() => setExpandedIndex(isExpanded ? null : index)}
+                onPress={() => {
+                  const nextExpanded = isExpanded ? null : index;
+                  setExpandedIndex(nextExpanded);
+                  if (!isExpanded && faq.id) trackFaqAsk(faq.id);
+                }}
                 activeOpacity={0.8}
               >
                 <Text style={styles.questionText}>{faq.q}</Text>
@@ -127,6 +169,25 @@ export const DashboardFaqSection: React.FC = () => {
             </View>
           );
         })}
+      </View>
+
+      {/* Ask a Question Box */}
+      <View style={styles.askBox}>
+        <TextInput
+          style={styles.askInput}
+          placeholder={isHindi ? 'अपना कोई प्रश्न पूछें...' : 'Have another question? Ask us here...'}
+          placeholderTextColor="#94A3B8"
+          value={questionInput}
+          onChangeText={setQuestionInput}
+        />
+        <TouchableOpacity
+          style={[styles.askBtn, !questionInput.trim() && { opacity: 0.5 }]}
+          onPress={handleAskSubmit}
+          disabled={!questionInput.trim()}
+          activeOpacity={0.85}
+        >
+          <Send size={15} color="#FFFFFF" />
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -266,5 +327,31 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  askBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  askInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0F172A',
+    paddingVertical: 6,
+  },
+  askBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#BE123C',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

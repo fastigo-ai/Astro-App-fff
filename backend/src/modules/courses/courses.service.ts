@@ -432,10 +432,17 @@ export const coursesService = {
         currentPrice: price,
         originalPrice,
         discountPercent,
+        gstPercent: body.gstPercent !== undefined ? Number(body.gstPercent) : 0,
+        gstInclusive: body.gstInclusive !== undefined ? Boolean(body.gstInclusive) : true,
+        platformFee: body.platformFee !== undefined ? Number(body.platformFee) : 0,
       },
+      gstPercent: body.gstPercent !== undefined ? Number(body.gstPercent) : 0,
+      gstInclusive: body.gstInclusive !== undefined ? Boolean(body.gstInclusive) : true,
+      platformFee: body.platformFee !== undefined ? Number(body.platformFee) : 0,
       tiers: Array.isArray(body.tiers) && body.tiers.length > 0
         ? body.tiers.map((t: any, index: number) => {
             const tDuration = Number(t.durationMonths) || durationMonths;
+            const tDurationDays = Number(t.durationDays) || tDuration * 30;
             const tCalcPrice = Number(t.calculatedPrice) || Number(t.price) || price;
             const tOrigPrice = Number(t.originalPrice) || originalPrice;
             const tDiscount = Math.max(0, Math.round(((tOrigPrice - tCalcPrice) / tOrigPrice) * 100));
@@ -445,12 +452,16 @@ export const coursesService = {
               hindiName: t.hindiName || t.name || '',
               tagline: t.tagline || '',
               badge: t.badge || '',
-              duration: t.duration || `${tDuration} Months`,
+              duration: t.duration || (t.durationDays ? `${tDurationDays} Days` : `${tDuration} Months`),
+              durationDays: tDurationDays,
               durationMonths: tDuration,
               originalPrice: tOrigPrice,
               calculatedPrice: tCalcPrice,
               discountPercent: tDiscount,
-              monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / tDuration)}/mo`,
+              gstPercent: t.gstPercent !== undefined ? Number(t.gstPercent) : (body.gstPercent !== undefined ? Number(body.gstPercent) : 0),
+              gstInclusive: t.gstInclusive !== undefined ? Boolean(t.gstInclusive) : (body.gstInclusive !== undefined ? Boolean(body.gstInclusive) : true),
+              platformFee: t.platformFee !== undefined ? Number(t.platformFee) : (body.platformFee !== undefined ? Number(body.platformFee) : 0),
+              monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / Math.max(1, tDuration))}/mo`,
               highlightText: t.highlightText || t.tagline || '',
               features: Array.isArray(t.features) ? t.features : customFeatures,
             };
@@ -572,6 +583,7 @@ export const coursesService = {
     if (body.tiers && Array.isArray(body.tiers)) {
       updatedTiers = body.tiers.map((t: any, index: number) => {
         const tDurationMonths = Number(t.durationMonths) || Number(body.durationMonths) || existing.durationMonths || 1;
+        const tDurationDays = Number(t.durationDays) || tDurationMonths * 30;
         const tCalcPrice = Number(t.calculatedPrice) || Number(t.price) || 2499;
         const tOrigPrice = Number(t.originalPrice) || Number(t.calculatedPrice) || 4499;
         const tDiscount = Math.max(0, Math.round(((tOrigPrice - tCalcPrice) / tOrigPrice) * 100));
@@ -581,12 +593,16 @@ export const coursesService = {
           hindiName: t.hindiName || t.name || '',
           tagline: t.tagline || '',
           badge: t.badge || '',
-          duration: t.duration || `${tDurationMonths} Months`,
+          duration: t.duration || (t.durationDays ? `${tDurationDays} Days` : `${tDurationMonths} Months`),
+          durationDays: tDurationDays,
           durationMonths: tDurationMonths,
           originalPrice: tOrigPrice,
           calculatedPrice: tCalcPrice,
           discountPercent: tDiscount,
-          monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / tDurationMonths)}/mo`,
+          gstPercent: t.gstPercent !== undefined ? Number(t.gstPercent) : (body.gstPercent !== undefined ? Number(body.gstPercent) : (existing.gstPercent ?? 0)),
+          gstInclusive: t.gstInclusive !== undefined ? Boolean(t.gstInclusive) : (body.gstInclusive !== undefined ? Boolean(body.gstInclusive) : (existing.gstInclusive ?? true)),
+          platformFee: t.platformFee !== undefined ? Number(t.platformFee) : (body.platformFee !== undefined ? Number(body.platformFee) : (existing.platformFee ?? 0)),
+          monthlyRate: t.monthlyRate || `₹${Math.round(tCalcPrice / Math.max(1, tDurationMonths))}/mo`,
           highlightText: t.highlightText || t.tagline || '',
           features: Array.isArray(t.features) ? t.features : [],
         };
@@ -615,6 +631,9 @@ export const coursesService = {
 
     return courseRepository.updateById(id, {
       ...body,
+      ...(body.gstPercent !== undefined ? { gstPercent: Number(body.gstPercent) } : {}),
+      ...(body.gstInclusive !== undefined ? { gstInclusive: Boolean(body.gstInclusive) } : {}),
+      ...(body.platformFee !== undefined ? { platformFee: Number(body.platformFee) } : {}),
       tiers: updatedTiers,
       cardHighlights: updatedCardHighlights,
       experienceConfig: updatedExp,

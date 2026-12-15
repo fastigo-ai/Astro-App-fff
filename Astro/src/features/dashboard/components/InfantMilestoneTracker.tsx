@@ -18,9 +18,22 @@ export const InfantMilestoneTracker: React.FC = () => {
   const navigation = useNavigation<any>();
   const [showDetailModal, setShowDetailModal] = useState(false);
   const user = useAuthStore(state => state.user);
+  const journeyData = useAuthStore(state => state.journeyData);
 
-  // Bal Sanskar developmental leap: 6 Months milestone
-  const babyAge = user?.baby_dob || (isHindi ? '६ माह' : '6 Months');
+  // Auto-calculate baby age in months/weeks from baby_dob
+  const computeBabyAgeLabel = () => {
+    const dobRaw = user?.baby_dob || (journeyData as any)?.baby_dob;
+    if (!dobRaw) return isHindi ? 'आयु अपडेट करें' : 'Set Baby DOB';
+    const dob = new Date(dobRaw);
+    if (isNaN(dob.getTime())) return String(dobRaw);
+    const diffDays = Math.max(0, Math.floor((Date.now() - dob.getTime()) / 86400000));
+    const months = Math.floor(diffDays / 30);
+    const weeks = Math.floor(diffDays / 7);
+    if (months >= 1) return isHindi ? `${months} माह` : `${months} ${months === 1 ? 'Month' : 'Months'}`;
+    return isHindi ? `${weeks} सप्ताह` : `${weeks} ${weeks === 1 ? 'Week' : 'Weeks'}`;
+  };
+
+  const babyAge = computeBabyAgeLabel();
 
   return (
     <View style={styles.container}>

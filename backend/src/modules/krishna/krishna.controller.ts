@@ -73,8 +73,9 @@ export const krishnaController = {
 
   getKundliStatus: async (req: Request, res: Response) => {
     try {
-      const userId = (req as any).user?.userId || 'usr_guest';
-      const record = await krishnaService.getKundliStatus(userId);
+      const userId = (req as any).user?.userId || '';
+      const phone = req.query.phone ? String(req.query.phone) : (req as any).user?.phone || '';
+      const record = await krishnaService.getKundliStatus(userId, phone);
       return res.status(200).json({ success: true, data: record });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });

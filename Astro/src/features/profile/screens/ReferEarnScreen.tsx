@@ -28,13 +28,13 @@ type Props = NativeStackScreenProps<AppStackParamList, 'ReferEarn'>;
 
 export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
   const [referralInfo, setReferralInfo] = useState({
-    referralCode: 'ASTROMAA9',
-    rewardPerReferral: '₹500 / 1 Free Month',
-    friendDiscount: '₹500 Off',
-    totalReferrals: 3,
-    totalRewardsEarned: 1500,
-    freeMonthsUnlocked: 1,
-    shareMessage: '🌸 Join me on Astro Baby Garbh Sanskar! Use code ASTROMAA9 to get ₹500 off. Download: https://astrobaby.app',
+    referralCode: '',
+    rewardPerReferral: '',
+    friendDiscount: '',
+    totalReferrals: 0,
+    totalRewardsEarned: 0,
+    freeMonthsUnlocked: 0,
+    shareMessage: '',
   });
 
   useEffect(() => {
@@ -53,9 +53,10 @@ export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleShare = async () => {
+    if (!referralInfo.referralCode) return;
     try {
       await Share.share({
-        message: referralInfo.shareMessage,
+        message: referralInfo.shareMessage || `Join me on AstroBaby! Use referral code ${referralInfo.referralCode}.`,
       });
     } catch (e) {
       Alert.alert('Share', `Your code is ${referralInfo.referralCode}`);
@@ -63,6 +64,7 @@ export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleCopy = () => {
+    if (!referralInfo.referralCode) return;
     Alert.alert('Copied to Clipboard', `Referral code ${referralInfo.referralCode} copied!`);
   };
 
@@ -83,9 +85,13 @@ export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
             <Gift size={16} color={theme.colors.primary} />
             <Text style={styles.badgeText}>GIFT SANSKAR TO MOTHERS</Text>
           </View>
-          <Text style={styles.bannerTitle}>Earn ₹500 & Free Months</Text>
+          <Text style={styles.bannerTitle}>
+            {referralInfo.rewardPerReferral ? `Earn ${referralInfo.rewardPerReferral}` : 'Refer & Earn Rewards'}
+          </Text>
           <Text style={styles.bannerText}>
-            Invite expecting friends or pregnant mothers. When they join, they get ₹500 off and you receive ₹500 in your wallet + 1 month free Garbh Sanskar!
+            {referralInfo.friendDiscount || referralInfo.rewardPerReferral
+              ? `Invite expecting friends or mothers. When they join, they get ${referralInfo.friendDiscount || 'a special discount'} and you earn ${referralInfo.rewardPerReferral || 'rewards'}!`
+              : 'Invite expecting friends or mothers to AstroBaby and unlock exclusive referral rewards on your active plan.'}
           </Text>
         </View>
 
@@ -138,15 +144,21 @@ export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.stepRow}>
             <View style={styles.stepNum}><Text style={styles.stepNumText}>2</Text></View>
             <View style={styles.stepTextCol}>
-              <Text style={styles.stepTitle}>They get ₹500 instant discount</Text>
-              <Text style={styles.stepDesc}>When they enter your code during plan selection, they save ₹500 immediately.</Text>
+              <Text style={styles.stepTitle}>
+                {referralInfo.friendDiscount ? `They get ${referralInfo.friendDiscount}` : 'They get an instant discount'}
+              </Text>
+              <Text style={styles.stepDesc}>When they enter your code during plan selection, they save immediately.</Text>
             </View>
           </View>
           <View style={styles.stepRow}>
             <View style={styles.stepNum}><Text style={styles.stepNumText}>3</Text></View>
             <View style={styles.stepTextCol}>
               <Text style={styles.stepTitle}>You unlock rewards & free access</Text>
-              <Text style={styles.stepDesc}>₹500 is deposited into your wallet and free months get credited to your active plan!</Text>
+              <Text style={styles.stepDesc}>
+                {referralInfo.rewardPerReferral
+                  ? `${referralInfo.rewardPerReferral} is credited to your account when they subscribe!`
+                  : 'Your referral reward and bonus access are credited automatically to your account!'}
+              </Text>
             </View>
           </View>
         </View>

@@ -52,9 +52,11 @@ export const WaterIntakeScreen: React.FC = () => {
 
   const loadSavedWater = async () => {
     try {
-      const res = await api.get('/api/v1/mom/water', {
-        params: { phone: user?.phone || '9366128220', date: todayKey },
-      }).catch(() => null);
+      const res = user?.phone
+        ? await api.get('/api/v1/mom/water', {
+            params: { phone: user.phone, date: todayKey },
+          }).catch(() => null)
+        : null;
 
       if (res?.data?.success && res.data.data) {
         const todayData = res.data.data.today;
@@ -88,13 +90,15 @@ export const WaterIntakeScreen: React.FC = () => {
         `@astrobaby_water_${todayKey}`,
         JSON.stringify({ intake: newIntake, target: activeTarget, history: newHistory })
       );
-      await api.post('/api/v1/mom/water', {
-        phone: user?.phone || '9366128220',
-        date: todayKey,
-        intakeMl: newIntake,
-        targetMl: activeTarget,
-        history: newHistory,
-      }).catch(() => {});
+      if (user?.phone) {
+        await api.post('/api/v1/mom/water', {
+          phone: user.phone,
+          date: todayKey,
+          intakeMl: newIntake,
+          targetMl: activeTarget,
+          history: newHistory,
+        }).catch(() => {});
+      }
     } catch (e) {}
   };
 
@@ -228,7 +232,10 @@ export const WaterIntakeScreen: React.FC = () => {
               <TouchableOpacity
                 key={p}
                 style={[styles.targetChip, target === p && styles.targetChipActive]}
-                onPress={() => setTarget(p)}
+                onPress={() => {
+                  setTarget(p);
+                  persistWater(intake, history, p);
+                }}
                 activeOpacity={0.8}
               >
                 <Text style={[styles.targetChipText, target === p && styles.targetChipTextActive]}>

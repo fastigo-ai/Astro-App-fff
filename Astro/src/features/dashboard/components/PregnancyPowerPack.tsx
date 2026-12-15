@@ -13,7 +13,6 @@ import {
   ShieldQuestion,
   Footprints,
   Scale,
-  Music,
   Sparkles,
   GraduationCap,
   HeartHandshake,
@@ -22,9 +21,13 @@ import {
   Search,
   Droplets,
   CalendarHeart,
+  Utensils,
+  BarChart3,
+  Activity,
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '~/store/useAuthStore';
 
 interface SafeFoodItem {
   name: string;
@@ -48,6 +51,11 @@ export const PregnancyPowerPack: React.FC = () => {
   const navigation = useNavigation<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi') ?? false;
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const isBeejCourse =
+    activeProgramId === 'beej_sanskar' ||
+    activeProgramId === 'garbhdhaan_sanskar' ||
+    activeProgramId === 'garbhadhaan';
 
   const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [safetySearch, setSafetySearch] = useState('');
@@ -66,13 +74,6 @@ export const PregnancyPowerPack: React.FC = () => {
       action: () => navigation.navigate('WaterIntake'),
     },
     {
-      id: 'fertility',
-      title: isHindi ? 'ऋतु चक्र' : 'Fertility Wheel',
-      icon: <CalendarHeart size={26} color="#059669" />,
-      bg: '#ECFDF5',
-      action: () => navigation.navigate('FertilityTracker'),
-    },
-    {
       id: 'safety',
       title: isHindi ? 'खाद्य सुरक्षा' : 'Food Safety',
       icon: <ShieldQuestion size={26} color="#9333EA" />,
@@ -87,13 +88,6 @@ export const PregnancyPowerPack: React.FC = () => {
       action: () => navigation.navigate('WeightTracker'),
     },
     {
-      id: 'music',
-      title: isHindi ? 'वैदिक संगीत' : 'Vedic Music',
-      icon: <Music size={26} color="#059669" />,
-      bg: '#ECFDF5',
-      action: () => navigation.navigate('MoodTherapy'),
-    },
-    {
       id: 'nuskha',
       title: isHindi ? 'दादी के नुस्खे' : 'Dadi Nuskhe',
       icon: <Sparkles size={26} color="#D97706" />,
@@ -105,14 +99,14 @@ export const PregnancyPowerPack: React.FC = () => {
       title: isHindi ? 'डॉक्टर कक्षाएं' : 'Doctor School',
       icon: <GraduationCap size={26} color="#BE185D" />,
       bg: '#FFF1F2',
-      action: () => navigation.navigate('LiveSessions'),
+      action: () => navigation.navigate('DoctorSchool'),
     },
     {
       id: 'mamapedia',
       title: isHindi ? 'मामा गाइड' : 'Mama Guide',
       icon: <BookMarked size={26} color="#4F46E5" />,
       bg: '#EEF2FF',
-      action: () => navigation.navigate('AllPrograms'),
+      action: () => navigation.navigate('MamaGuide'),
     },
   ];
 
@@ -120,24 +114,67 @@ export const PregnancyPowerPack: React.FC = () => {
     item.name.toLowerCase().includes(safetySearch.toLowerCase())
   );
 
+  const BEEJ_TOOLS = [
+    {
+      id: 'fertility',
+      title: isHindi ? 'फर्टिलिटी ट्रैकर' : 'Fertility Tracker',
+      icon: <CalendarHeart size={26} color="#059669" />,
+      bg: '#ECFDF5',
+      action: () => navigation.navigate('FertilityTracker'),
+    },
+    {
+      id: 'recipes',
+      title: isHindi ? 'रेसिपी' : 'Recipes',
+      icon: <Utensils size={26} color="#D97706" />,
+      bg: '#FEF3C7',
+      action: () => navigation.navigate('FertilityRecipes'),
+    },
+    {
+      id: 'daily_progress',
+      title: isHindi ? 'प्रगति रिपोर्ट' : 'Daily Progress',
+      icon: <BarChart3 size={26} color="#2563EB" />,
+      bg: '#EFF6FF',
+      action: () => navigation.navigate('BeejDailyProgress'),
+    },
+    {
+      id: 'conception_poses',
+      title: isHindi ? 'गर्भाधान आसन' : 'Conception Poses',
+      icon: <Activity size={26} color="#B45309" />,
+      bg: '#FFFBEB',
+      action: () => navigation.navigate('ConceptionPoses'),
+    },
+  ];
+
+  const displayedTools = isBeejCourse ? BEEJ_TOOLS : POWER_TOOLS;
+
   return (
     <View style={styles.container}>
       <View style={styles.card}>
         {/* Section Header */}
         <View style={styles.header}>
           <Text style={styles.mainTitle}>
-            {isHindi ? 'प्रेग्नेंसी पॉवर पैक 🌸' : 'Pregnancy Power Pack 🌸'}
+            {isBeejCourse
+              ? isHindi
+                ? 'बीज संस्कार पॉवर टूल्स 🌸'
+                : 'Beej Sanskar Tools 🌸'
+              : isHindi
+                ? 'प्रेग्नेंसी पॉवर पैक 🌸'
+                : 'Pregnancy Power Pack 🌸'}
           </Text>
           <Text style={styles.subtitle}>
-            {isHindi
-              ? 'आपकी गर्भावस्था को सहज व सुखद बनाने के साधन'
-              : 'Essential Tools to Navigate Pregnancy with Ease'}
+            {isBeejCourse
+              ? isHindi
+                ? 'गर्भधारण पूर्व तैयारी, आहार, योग व दैनिक प्रगति'
+                : 'Essential Tools for Conscious Preconception & Vitality'
+              : isHindi
+                ? 'आपकी गर्भावस्था को सहज व सुखद बनाने के साधन'
+                : 'Essential Tools to Navigate Pregnancy with Ease'}
           </Text>
         </View>
 
         {/* 4-Column App Icon Grid with Single Text Label */}
         <View style={styles.iconGrid}>
-          {POWER_TOOLS.map((tool) => (
+          {displayedTools.map((tool) => (
             <TouchableOpacity
               key={tool.id}
               style={styles.toolIconItem}

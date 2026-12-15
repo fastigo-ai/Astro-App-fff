@@ -35,15 +35,15 @@ export const MotherProfileScreen: React.FC<Props> = ({ navigation }) => {
   const updateMotherDetails = useAuthStore((state) => state.updateMotherDetails);
   const fetchFamilyDetails = useAuthStore((state) => state.fetchFamilyDetails);
 
-  const [name, setName] = useState(motherDetails?.name || user?.name || 'Loving Mother');
-  const [dob, setDob] = useState(motherDetails?.dob || user?.dob || '14/08/1996');
-  const [bloodGroup, setBloodGroup] = useState(motherDetails?.bloodGroup || user?.bloodGroup || 'B+');
-  const [height, setHeight] = useState(motherDetails?.height || '5 ft 4 in');
-  const [weight, setWeight] = useState(motherDetails?.weight || '58 kg');
-  const [occupation, setOccupation] = useState(motherDetails?.occupation || 'Professional');
-  const [emergencyContact, setEmergencyContact] = useState(motherDetails?.emergencyContact || '+91 98765 43210');
-  const [medicalHistory, setMedicalHistory] = useState(motherDetails?.medicalHistory || 'None');
-  const [allergies, setAllergies] = useState(motherDetails?.allergies || 'None');
+  const [name, setName] = useState(motherDetails?.name || user?.name || '');
+  const [dob, setDob] = useState(motherDetails?.dob || user?.dob || '');
+  const [bloodGroup, setBloodGroup] = useState(motherDetails?.bloodGroup || user?.bloodGroup || '');
+  const [height, setHeight] = useState(motherDetails?.height || '');
+  const [weight, setWeight] = useState(motherDetails?.weight || '');
+  const [occupation, setOccupation] = useState(motherDetails?.occupation || '');
+  const [emergencyContact, setEmergencyContact] = useState(motherDetails?.emergencyContact || '');
+  const [medicalHistory, setMedicalHistory] = useState(motherDetails?.medicalHistory || '');
+  const [allergies, setAllergies] = useState(motherDetails?.allergies || '');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {

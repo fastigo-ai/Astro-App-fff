@@ -189,22 +189,29 @@ export const BabyDailyGrowthTracker: React.FC = () => {
   const journeyData = useAuthStore((state) => state.journeyData);
   const user = useAuthStore((state) => state.user);
 
-  // Compute current pregnancy week (default to week 8 or calculated)
-  const calculateCurrentWeek = () => {
-    if (journeyData?.confirmed_month) {
-      return Math.min(39, Math.max(8, (journeyData.confirmed_month - 1) * 4 + 3));
-    }
-    if (user?.lmp_date) {
-      const lmp = new Date(user.lmp_date);
-      const diffMs = Date.now() - lmp.getTime();
-      const weeks = Math.floor(diffMs / (7 * 24 * 60 * 60 * 1000));
-      if (weeks >= 4 && weeks <= 42) return weeks;
-    }
-    return 8; // Default week 8
-  };
+  // Compute current pregnancy week, day, and days left dynamically from LMP / EDD / confirmed_month
+  const lmpStr = journeyData?.lmp_date || user?.lmp_date;
+  const eddStr = journeyData?.edd_date;
+  let elapsedDays = 0;
 
-  const currentWeek = calculateCurrentWeek();
-  const currentDay = 4; // Day 4 of the running week
+  if (lmpStr) {
+    const lmp = new Date(lmpStr);
+    if (!isNaN(lmp.getTime())) {
+      elapsedDays = Math.max(7, Math.min(294, Math.floor((Date.now() - lmp.getTime()) / 86400000)));
+    }
+  } else if (eddStr) {
+    const edd = new Date(eddStr);
+    if (!isNaN(edd.getTime())) {
+      const rem = Math.ceil((edd.getTime() - Date.now()) / 86400000);
+      elapsedDays = Math.max(7, Math.min(294, 280 - rem));
+    }
+  } else if (journeyData?.confirmed_month) {
+    elapsedDays = Math.min(280, Math.max(28, (journeyData.confirmed_month - 1) * 30 + 15));
+  }
+
+  const currentWeek = elapsedDays > 0 ? Math.min(42, Math.max(4, Math.floor(elapsedDays / 7))) : 8;
+  const currentDay = elapsedDays > 0 ? (elapsedDays % 7) + 1 : 1;
+  const daysLeft = elapsedDays > 0 ? Math.max(0, 280 - elapsedDays) : 224;
 
   // Find nearest milestone
   const milestoneKeys = [8, 12, 16, 20, 24, 29, 34, 38];
@@ -216,7 +223,7 @@ export const BabyDailyGrowthTracker: React.FC = () => {
   const [showLetterModal, setShowLetterModal] = useState(false);
 
   // Calculate pregnancy progress percentage
-  const journeyPercent = Math.min(100, Math.max(5, Math.round((currentWeek / 40) * 100)));
+  const journeyPercent = Math.min(100, Math.max(1, Math.round(((elapsedDays || currentWeek * 7) / 280) * 100)));
 
   return (
     <View style={styles.container}>
@@ -290,24 +297,11 @@ export const BabyDailyGrowthTracker: React.FC = () => {
           </View>
         </View>
 
-        {/* Today's Miracle Milestone Card - Airy, Soft Cream Background */}
-        <View style={styles.milestoneCard}>
-          <View style={styles.milestoneHeaderRow}>
-            <Sparkles size={14} color="#B45309" />
-            <Text style={styles.milestoneHeaderTitle}>
-              {isHindi ? 'आज का दिव्य विकास' : "Today's Miracle Milestone"}
-            </Text>
-          </View>
-          <Text style={styles.milestoneText}>
-            {isHindi ? data.milestone.hi : data.milestone.en}
-          </Text>
-        </View>
-
         {/* Journey Progress Bar & Letter CTA */}
         <View style={styles.bottomSection}>
           <View style={styles.bottomRow}>
             <Text style={styles.daysLeftText}>
-              ⏳ {data.daysLeft} {isHindi ? 'दिन शेष' : 'days left till birth'}
+              ⏳ {daysLeft} {isHindi ? 'दिन शेष' : 'days left till birth'}
             </Text>
             <TouchableOpacity
               onPress={() => setShowLetterModal(true)}

@@ -15,6 +15,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  NativeModules,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,6 +43,14 @@ import {
 import { PROGRAMS_DATA, ProgramTier, ProgramDetail } from '../data/programsData';
 import { useAuthStore } from '~/store/useAuthStore';
 import { api, baseURL } from '~/shared/api';
+import { useDynamicFaqs } from '~/shared/hooks/useDynamicFaqs';
+import {
+  GooglePayIcon,
+  PhonePeIcon,
+  PaytmIcon,
+  CredIcon,
+  RazorpayBadge,
+} from '~/shared/components/PaymentBrandIcons';
 import RazorpayCheckout from 'react-native-razorpay';
 
 const { width } = Dimensions.get('window');
@@ -152,6 +161,47 @@ export const CourseScreen: React.FC = () => {
   const [selectedTier, setSelectedTier] = useState<ProgramTier>(program.tiers[0] || {} as ProgramTier);
   const [expandedModule, setExpandedModule] = useState<number | null>(0);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
+  const { faqs: dynamicCourseFaqs, trackFaqAsk } = useDynamicFaqs(
+    `course_${program.id}`,
+    program.faqs || [],
+    isHindi
+  );
+  const [courseReviews, setCourseReviews] = useState<any[]>([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewInput, setReviewInput] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/api/v1/reviews', { params: { programId: program.id } })
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          setCourseReviews(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, [program.id]);
+
+  const handlePostCourseReview = async () => {
+    if (!reviewInput.trim()) return;
+    try {
+      const res = await api.post('/api/v1/reviews', {
+        phone: user?.phone,
+        programId: program.id,
+        name: user?.name || 'Mother',
+        avatar: user?.avatar,
+        rating: reviewRating,
+        text: reviewInput.trim(),
+        type: 'ongoing',
+      });
+      if (res?.data?.success && res.data.data) {
+        setCourseReviews((prev) => [res.data.data, ...prev]);
+        setReviewInput('');
+        Alert.alert('Thank You! 💖', 'Your course review is now visible to everyone.');
+      }
+    } catch {
+      Alert.alert('Error', 'Unable to post review right now.');
+    }
+  };
 
   useEffect(() => {
     if (program.tiers && program.tiers.length > 0) {
@@ -228,7 +278,7 @@ export const CourseScreen: React.FC = () => {
     }, 700);
   };
 
-  // Handle Enrollment
+  // Handle Enrollment — go directly to official Razorpay Native Checkout
   const handleEnrollPress = async () => {
     if (isSubscribed) {
       await useAuthStore.getState().setActiveProgramId(program.id);
@@ -239,8 +289,8 @@ export const CourseScreen: React.FC = () => {
       }
       return;
     }
-    setPaymentStep('options');
     setShowPaymentModal(true);
+    processPayment();
   };
 
   // Open Official Razorpay Test Checkout Page
@@ -248,7 +298,7 @@ export const CourseScreen: React.FC = () => {
     try {
       const amount = selectedTier.calculatedPrice;
       const planName = `${program.title} - ${selectedTier.name}`;
-      const phone = user?.phone || '9366128220';
+      const phone = user?.phone || '';
       const url = `${baseURL}/checkout.html?amount=${amount}&planName=${encodeURIComponent(planName)}&phone=${phone}&autoOpen=true`;
 
       const supported = await Linking.canOpenURL(url).catch(() => true);
@@ -262,6 +312,26 @@ export const CourseScreen: React.FC = () => {
     }
   };
 
+  // Dynamic per-course & per-tier GST / Platform Fee / Discount breakdown
+  const tierBill = useMemo(() => {
+    const basePrice = Number(selectedTier?.calculatedPrice || 0);
+    const originalPrice = Number(selectedTier?.originalPrice || basePrice);
+    const discount = Math.max(0, originalPrice - basePrice);
+    const gstPercent = Number(selectedTier?.gstPercent ?? program?.gstPercent ?? 0);
+    const gstInclusive = selectedTier?.gstInclusive ?? program?.gstInclusive ?? true;
+    const platformFee = Number(selectedTier?.platformFee ?? program?.platformFee ?? 0);
+    const gstAmount =
+      gstPercent > 0
+        ? gstInclusive
+          ? Math.round(basePrice - basePrice / (1 + gstPercent / 100))
+          : Math.round((basePrice * gstPercent) / 100)
+        : 0;
+    const totalPayable = gstInclusive
+      ? basePrice + platformFee
+      : basePrice + gstAmount + platformFee;
+    return { basePrice, originalPrice, discount, gstPercent, gstInclusive, platformFee, gstAmount, totalPayable };
+  }, [selectedTier, program]);
+
   // Process Razorpay Payment (Native In-App Razorpay SDK Checkout)
   const processPayment = async () => {
     try {
@@ -269,11 +339,11 @@ export const CourseScreen: React.FC = () => {
       setAuthStep(1);
       setAuthCountdown(10);
 
-      const phone = user?.phone || '9366128220';
-      const orderAmount = selectedTier.calculatedPrice;
+      const phone = user?.phone || '';
+      const orderAmount = tierBill.totalPayable;
       const planName = `${program.title} - ${selectedTier.name}`;
 
-      // 1. Create order on backend Razorpay API
+      // 1. Create real Razorpay order on backend
       const orderIdempotencyKey = `order_${program.id}_${selectedTier.id}_${phone}_${Math.floor(Date.now() / 10000)}`;
       const orderRes = await api.post('/api/v1/subscription/razorpay/create-order', {
         planId: selectedTier.id,
@@ -283,92 +353,81 @@ export const CourseScreen: React.FC = () => {
         programId: program.id,
       }, {
         headers: { 'Idempotency-Key': orderIdempotencyKey },
-      }).catch((err) => {
-        if (!__DEV__) throw err;
-        console.warn('Backend create-order fallback in dev:', err?.message);
-        return {
-          data: {
-            success: true,
-            data: {
-              orderId: `order_${Date.now()}`,
-              amountInPaise: orderAmount * 100,
-              currency: 'INR',
-              keyId: 'rzp_test_YourKey',
-            },
-          },
-        };
       });
 
       const orderData = orderRes.data?.data;
-      const orderId = orderData?.orderId || `order_${Date.now()}`;
-      const razorpayKey = orderData?.keyId || 'rzp_test_YourKey';
-      const checkoutUrl = `${baseURL}/checkout.html?amount=${orderAmount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&autoOpen=true`;
+      const orderId = orderData?.orderId;
+      const razorpayKey = orderData?.keyId;
+      if (!orderId || !razorpayKey) {
+        throw new Error(orderRes.data?.error || 'Payment gateway order initialization failed.');
+      }
 
-      let paymentSuccessData: any = null;
-
-      // 2. Open Native In-App Razorpay SDK
-      try {
-        if (RazorpayCheckout && typeof RazorpayCheckout.open === 'function') {
-          const razorpayOptions = {
-            description: planName,
-            image: 'https://astrobaby-pj0t.onrender.com/logo.png',
-            currency: orderData?.currency || 'INR',
-            key: razorpayKey,
-            amount: (orderData?.amountInPaise || orderAmount * 100),
-            name: 'AstroBaby',
-            order_id: orderId,
-            prefill: {
-              email: user?.email || 'care@astrobaby.in',
-              contact: phone,
-              name: user?.name || 'Maa',
-            },
-            theme: { color: program.color || '#E11D48' },
-            modal: {
-              backdropclose: false,
-              escape: false,
-              handleback: true,
-            },
-            retry: {
-              enabled: true,
-              max_count: 2,
-            },
-          };
-
-          paymentSuccessData = await RazorpayCheckout.open(razorpayOptions);
-        } else {
-          throw new Error('Native Razorpay SDK module not found');
-        }
-      } catch (sdkError: any) {
-        // If user cancelled in native sheet, stay in app on options without error
-        if (sdkError?.code === 0 || sdkError?.description?.toLowerCase()?.includes('cancel')) {
+      if (selectedPaymentMethod === 'upi' && selectedUpiApp === 'vpa' && upiId.trim()) {
+        if (!/^[\w.\-]+@[\w.\-]+$/.test(upiId.trim())) {
           setPaymentStep('options');
+          Alert.alert('Invalid UPI ID', 'Please enter a valid UPI ID (e.g. name@okhdfcbank).');
           return;
         }
+      }
 
-        console.log('[Razorpay Native SDK] Falling back to checkout URL:', sdkError?.message || sdkError);
-        // Fallback for environment where native binary isn't linked (e.g. Expo Go / web)
-        Linking.canOpenURL(checkoutUrl).then(supported => {
-          if (supported) {
-            try { Linking.openURL(checkoutUrl)?.catch?.(() => {}); } catch (e) {}
-          }
-        }).catch(() => {});
+      let paymentSuccessData: any = null;
+      const checkoutUrl = `${baseURL}/checkout.html?amount=${orderAmount}&planName=${encodeURIComponent(planName)}&phone=${phone}&orderId=${orderId}&keyId=${encodeURIComponent(razorpayKey)}&programId=${encodeURIComponent(program.id)}&autoOpen=true`;
+
+      // 2. Always try Native In-App Razorpay SDK first; only fall back to browser checkout if native binary is missing RNRazorpayCheckout
+      try {
+        const razorpayOptions = {
+          description: planName,
+          image: 'https://astrobaby-pj0t.onrender.com/logo.png',
+          currency: orderData?.currency || 'INR',
+          key: razorpayKey,
+          amount: orderData?.amountInPaise || orderAmount * 100,
+          name: 'AstroBaby',
+          order_id: orderId,
+          prefill: {
+            email: user?.email || 'care@astrobaby.in',
+            contact: phone,
+            name: user?.name || 'Mother',
+          },
+          theme: { color: program.color || '#E11D48' },
+          modal: {
+            backdropclose: false,
+            escape: false,
+            handleback: true,
+          },
+          retry: {
+            enabled: true,
+            max_count: 2,
+          },
+        };
+
+        paymentSuccessData = await RazorpayCheckout.open(razorpayOptions as any);
+      } catch (sdkError: any) {
+        const msg = String(sdkError?.description || sdkError?.message || '');
+        if (sdkError?.code === 0 || msg.toLowerCase().includes('cancel')) {
+          setShowPaymentModal(false);
+          return;
+        }
+        if (msg.toLowerCase().includes('null') || msg.toLowerCase().includes('unavailable')) {
+          setShowPaymentModal(false);
+          await Linking.openURL(checkoutUrl);
+          return;
+        }
+        throw new Error(msg || 'Razorpay checkout failed.');
+      }
+
+      if (!paymentSuccessData?.razorpay_payment_id || !paymentSuccessData?.razorpay_signature) {
+        throw new Error('Incomplete payment response from Razorpay.');
       }
 
       setAuthStep(2);
-      await new Promise(r => setTimeout(r, 600));
-
       setAuthStep(3);
 
-      if (!paymentSuccessData && !__DEV__) {
-        throw new Error('Payment checkout could not be completed. Please try again.');
-      }
+      const razorpayPaymentId = paymentSuccessData.razorpay_payment_id;
+      const razorpaySignature = paymentSuccessData.razorpay_signature;
 
-      const razorpayPaymentId = paymentSuccessData?.razorpay_payment_id || `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const razorpaySignature = paymentSuccessData?.razorpay_signature || `mock_sig_${Date.now()}_razorpay_verified`;
-
-      // 3. Verify payment on backend with ACID transaction
+      // 3. Verify HMAC signature & activate subscription on backend
       const verifyRes = await api.post('/api/v1/subscription/razorpay/verify-payment', {
-        razorpay_order_id: paymentSuccessData?.razorpay_order_id || orderId,
+        razorpay_order_id: paymentSuccessData.razorpay_order_id || orderId,
         razorpay_payment_id: razorpayPaymentId,
         razorpay_signature: razorpaySignature,
         planId: selectedTier.id,
@@ -382,13 +441,9 @@ export const CourseScreen: React.FC = () => {
         method: selectedPaymentMethod === 'upi' ? `upi_${selectedUpiApp}` : selectedPaymentMethod,
       }, {
         headers: { 'Idempotency-Key': `verify_${razorpayPaymentId}` },
-      }).catch((err) => {
-        if (!__DEV__ || err?.response?.status === 400) throw err;
-        console.warn('Backend verify-payment fallback in dev:', err?.message);
-        return { data: { success: true } };
       });
 
-      if (!verifyRes?.data?.success && !__DEV__) {
+      if (!verifyRes?.data?.success) {
         throw new Error(verifyRes?.data?.message || 'Payment verification failed');
       }
 
@@ -413,10 +468,14 @@ export const CourseScreen: React.FC = () => {
       });
 
       setPaymentStep('success');
-    } catch (error) {
-      console.error('Enrollment error:', error);
-      setPaymentStep('options');
-      Alert.alert('Payment Error', 'Unable to complete transaction. Please try again.');
+    } catch (error: any) {
+      const rawMsg = error?.response?.data?.message || error?.message || 'Unable to complete transaction. Please try again.';
+      const friendlyMsg = rawMsg.includes('ERR_NAME_NOT_RESOLVED')
+        ? 'Cannot reach Razorpay checkout. Please check your internet / Wi-Fi connection on this device and try again.'
+        : rawMsg;
+      console.warn('Enrollment warning:', rawMsg);
+      setShowPaymentModal(false);
+      Alert.alert('Payment Could Not Start', friendlyMsg);
     }
   };
 
@@ -781,6 +840,58 @@ export const CourseScreen: React.FC = () => {
                 );
               })}
 
+              {/* Price Breakup right where the package is selected */}
+              <View style={styles.billDetailsCard}>
+                <View style={styles.billDetailsHeader}>
+                  <Text style={styles.billDetailsTitle}>Price Breakup ({selectedTier.name})</Text>
+                  <Text style={[styles.billDetailsToggle, { color: program.color }]}>
+                    {selectedTier.durationDays ? `${selectedTier.durationDays} Days` : selectedTier.duration}
+                  </Text>
+                </View>
+
+                <View style={styles.billBreakdownList}>
+                  <View style={styles.billRow}>
+                    <Text style={styles.billLabel}>Program Package Fee</Text>
+                    <Text style={styles.billValue}>₹{tierBill.originalPrice}</Text>
+                  </View>
+                  {tierBill.discount > 0 && (
+                    <View style={styles.billRow}>
+                      <Text style={[styles.billLabel, { color: '#16A34A' }]}>Special Discount</Text>
+                      <Text style={[styles.billValue, { color: '#16A34A' }]}>-₹{tierBill.discount}</Text>
+                    </View>
+                  )}
+                  <View style={styles.billRow}>
+                    <Text style={styles.billLabel}>Platform & Gateway Fee</Text>
+                    <Text style={[styles.billValue, tierBill.platformFee === 0 ? { color: '#16A34A' } : undefined]}>
+                      {tierBill.platformFee > 0 ? `+₹${tierBill.platformFee}` : 'FREE (₹0)'}
+                    </Text>
+                  </View>
+                  <View style={styles.billRow}>
+                    <Text style={styles.billLabel}>GST ({tierBill.gstPercent}%)</Text>
+                    <Text style={styles.billValue}>
+                      {tierBill.gstPercent > 0
+                        ? tierBill.gstInclusive
+                          ? `Included (₹${tierBill.gstAmount})`
+                          : `+₹${tierBill.gstAmount}`
+                        : '₹0 (Exempt)'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.billTotalRow}>
+                  <Text style={styles.billTotalLabel}>Total Amount Payable</Text>
+                  <Text style={[styles.billTotalValue, { color: program.color }]}>₹{tierBill.totalPayable}</Text>
+                </View>
+
+                {tierBill.discount > 0 && (
+                  <View style={styles.savingsCalloutBox}>
+                    <Text style={styles.savingsCalloutText}>
+                      🎉 You are saving ₹{tierBill.discount} on this package today!
+                    </Text>
+                  </View>
+                )}
+              </View>
+
               {/* User Registration Details Card */}
               <View
                 style={{
@@ -846,14 +957,17 @@ export const CourseScreen: React.FC = () => {
               </View>
 
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Frequently Asked Questions</Text>
-              {program.faqs.map((faq, index) => {
+              {dynamicCourseFaqs.map((faq, index) => {
                 const isExpanded = expandedFaq === index;
                 return (
                   <TouchableOpacity
-                    key={index}
+                    key={faq.id || index}
                     activeOpacity={0.9}
                     style={styles.faqCard}
-                    onPress={() => setExpandedFaq(isExpanded ? null : index)}
+                    onPress={() => {
+                      setExpandedFaq(isExpanded ? null : index);
+                      if (!isExpanded && faq.id) trackFaqAsk(faq.id);
+                    }}
                   >
                     <View style={styles.faqHeader}>
                       <Text style={styles.faqQuestion}>{faq.q}</Text>
@@ -867,6 +981,47 @@ export const CourseScreen: React.FC = () => {
                   </TouchableOpacity>
                 );
               })}
+
+              {/* Course Reviews Section */}
+              <Text style={[styles.sectionHeading, { marginTop: 28 }]}>
+                Parent Reviews ({courseReviews.length})
+              </Text>
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#111827', marginBottom: 8 }}>
+                  Write a Review for {program.title}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <TouchableOpacity key={s} onPress={() => setReviewRating(s)}>
+                      <Star size={20} color="#F59E0B" fill={s <= reviewRating ? '#F59E0B' : 'transparent'} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <TextInput
+                    style={{ flex: 1, backgroundColor: '#F9FAFB', borderRadius: 10, borderWidth: 1, borderColor: '#E5E7EB', paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, color: '#111827' }}
+                    placeholder="Share your experience with this course..."
+                    placeholderTextColor="#9CA3AF"
+                    value={reviewInput}
+                    onChangeText={setReviewInput}
+                  />
+                  <TouchableOpacity
+                    onPress={handlePostCourseReview}
+                    style={{ backgroundColor: program.color || '#BE123C', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Post</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              {courseReviews.map((rev, idx) => (
+                <View key={rev.id || idx} style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#F1F5F9', marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <Text style={{ fontWeight: '700', fontSize: 13, color: '#111827' }}>{rev.name}</Text>
+                    <Text style={{ fontWeight: '700', fontSize: 12, color: '#D97706' }}>⭐ {rev.rating}.0</Text>
+                  </View>
+                  <Text style={{ fontSize: 13, color: '#4B5563', lineHeight: 18 }}>"{rev.text}"</Text>
+                </View>
+              ))}
             </View>
           )}
 
@@ -882,7 +1037,7 @@ export const CourseScreen: React.FC = () => {
           </Text>
           <View style={styles.priceRow}>
             <Text style={[styles.bottomPriceValue, { color: program.color }]}>
-              {isSubscribed ? 'UNLOCKED' : `₹${selectedTier.calculatedPrice}`}
+              {isSubscribed ? 'UNLOCKED' : `₹${tierBill.totalPayable}`}
             </Text>
             {!isSubscribed && (
               <Text style={styles.bottomOriginalPrice}>₹{selectedTier.originalPrice}</Text>
@@ -928,9 +1083,7 @@ export const CourseScreen: React.FC = () => {
                 <View style={styles.modalHeader}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.trustBadgeRow}>
-                      <View style={styles.razorpayLogoBadge}>
-                        <Text style={styles.razorpayLogoText}>⚡ razorpay</Text>
-                      </View>
+                      <RazorpayBadge />
                       <View style={styles.sslBadge}>
                         <Lock size={11} color="#059669" />
                         <Text style={styles.sslBadgeText}>256-Bit SSL</Text>
@@ -950,10 +1103,12 @@ export const CourseScreen: React.FC = () => {
                     <View style={styles.summaryTopRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.summaryPlanName}>{selectedTier.name} Package</Text>
-                        <Text style={styles.summaryPlanDuration}>⏱ {selectedTier.duration} Full Access</Text>
+                        <Text style={styles.summaryPlanDuration}>
+                          ⏱ {selectedTier.durationDays ? `${selectedTier.durationDays} Days` : selectedTier.duration} Full Access
+                        </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={[styles.summaryPayablePrice, { color: program.color }]}>₹{selectedTier.calculatedPrice}</Text>
+                        <Text style={[styles.summaryPayablePrice, { color: program.color }]}>₹{tierBill.totalPayable}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
                           <Text style={styles.summaryOriginalPrice}>₹{selectedTier.originalPrice}</Text>
                           <View style={styles.summaryDiscountBadge}>
@@ -1007,10 +1162,10 @@ export const CourseScreen: React.FC = () => {
                       <Text style={styles.subMethodHeading}>Instant 1-Click Pay</Text>
                       <View style={styles.upiAppsGrid}>
                         {[
-                          { id: 'gpay', name: 'Google Pay', icon: '🟢', sub: 'Instant' },
-                          { id: 'phonepe', name: 'PhonePe', icon: '🟣', sub: 'Instant' },
-                          { id: 'paytm', name: 'Paytm UPI', icon: '🔵', sub: 'Instant' },
-                          { id: 'cred', name: 'CRED UPI', icon: '⚫', sub: 'Cashback' },
+                          { id: 'gpay', name: 'Google Pay', sub: 'Instant', renderIcon: () => <GooglePayIcon size={34} /> },
+                          { id: 'phonepe', name: 'PhonePe', sub: 'Instant', renderIcon: () => <PhonePeIcon size={34} /> },
+                          { id: 'paytm', name: 'Paytm UPI', sub: 'Instant', renderIcon: () => <PaytmIcon size={34} /> },
+                          { id: 'cred', name: 'CRED UPI', sub: 'Cashback', renderIcon: () => <CredIcon size={34} /> },
                         ].map((app) => {
                           const isAppActive = selectedUpiApp === app.id;
                           return (
@@ -1020,7 +1175,7 @@ export const CourseScreen: React.FC = () => {
                               onPress={() => setSelectedUpiApp(app.id as any)}
                               activeOpacity={0.85}
                             >
-                              <Text style={styles.upiAppIcon}>{app.icon}</Text>
+                              <View style={{ marginBottom: 6 }}>{app.renderIcon()}</View>
                               <Text style={styles.upiAppName}>{app.name}</Text>
                               <Text style={styles.upiAppSub}>{app.sub}</Text>
                               {isAppActive && (
@@ -1083,48 +1238,21 @@ export const CourseScreen: React.FC = () => {
                     </View>
                   )}
 
-                  {/* TAB 2: CREDIT / DEBIT CARDS */}
+                  {/* TAB 2: CREDIT / DEBIT CARDS (PCI-DSS Razorpay Native Sheet) */}
                   {selectedPaymentMethod === 'card' && (
                     <View style={styles.methodContentBox}>
-                      <Text style={styles.subMethodHeading}>Card Details</Text>
-                      <TextInput
-                        style={styles.cardInput}
-                        placeholder="Card Number (16 Digits)"
-                        placeholderTextColor="#94A3B8"
-                        keyboardType="numeric"
-                        maxLength={19}
-                        value={cardNumber}
-                        onChangeText={formatCardNumber}
-                      />
-                      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                        <TextInput
-                          style={[styles.cardInput, { flex: 1 }]}
-                          placeholder="MM/YY"
-                          placeholderTextColor="#94A3B8"
-                          keyboardType="numeric"
-                          maxLength={5}
-                          value={cardExpiry}
-                          onChangeText={formatExpiry}
-                        />
-                        <TextInput
-                          style={[styles.cardInput, { flex: 1 }]}
-                          placeholder="CVV"
-                          placeholderTextColor="#94A3B8"
-                          keyboardType="numeric"
-                          maxLength={4}
-                          secureTextEntry
-                          value={cardCvv}
-                          onChangeText={setCardCvv}
-                        />
+                      <Text style={styles.subMethodHeading}>Credit / Debit Cards</Text>
+                      <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 4 }}>
+                          PCI-DSS Encrypted Card Checkout
+                        </Text>
+                        <Text style={{ fontSize: 12, color: '#475569', lineHeight: 18 }}>
+                          Tap Pay below to enter your card details securely inside Razorpay&apos;s official encrypted payment sheet.
+                        </Text>
+                        <Text style={[styles.acceptedCardsText, { marginTop: 10 }]}>
+                          💳 Accepts Visa, MasterCard, RuPay, Amex
+                        </Text>
                       </View>
-                      <TextInput
-                        style={[styles.cardInput, { marginTop: 10 }]}
-                        placeholder="Name on Card"
-                        placeholderTextColor="#94A3B8"
-                        value={cardName}
-                        onChangeText={setCardName}
-                      />
-                      <Text style={styles.acceptedCardsText}>💳 Accepts Visa, MasterCard, RuPay, Maestro</Text>
                     </View>
                   )}
 
@@ -1170,33 +1298,47 @@ export const CourseScreen: React.FC = () => {
                       <View style={styles.billBreakdownList}>
                         <View style={styles.billRow}>
                           <Text style={styles.billLabel}>Program Package Fee</Text>
-                          <Text style={styles.billValue}>₹{selectedTier.originalPrice}</Text>
+                          <Text style={styles.billValue}>₹{tierBill.originalPrice}</Text>
                         </View>
-                        <View style={styles.billRow}>
-                          <Text style={[styles.billLabel, { color: '#16A34A' }]}>Vedic Special Discount</Text>
-                          <Text style={[styles.billValue, { color: '#16A34A' }]}>-₹{selectedTier.originalPrice - selectedTier.calculatedPrice}</Text>
-                        </View>
+                        {tierBill.discount > 0 && (
+                          <View style={styles.billRow}>
+                            <Text style={[styles.billLabel, { color: '#16A34A' }]}>Special Discount</Text>
+                            <Text style={[styles.billValue, { color: '#16A34A' }]}>-₹{tierBill.discount}</Text>
+                          </View>
+                        )}
                         <View style={styles.billRow}>
                           <Text style={styles.billLabel}>Payment Gateway & Platform Fee</Text>
-                          <Text style={[styles.billValue, { color: '#16A34A' }]}>FREE (₹0)</Text>
+                          <Text style={[styles.billValue, tierBill.platformFee === 0 ? { color: '#16A34A' } : undefined]}>
+                            {tierBill.platformFee > 0 ? `+₹${tierBill.platformFee}` : 'FREE (₹0)'}
+                          </Text>
                         </View>
                         <View style={styles.billRow}>
-                          <Text style={styles.billLabel}>GST & Care Taxes</Text>
-                          <Text style={styles.billValue}>Included (₹0 Extra)</Text>
+                          <Text style={styles.billLabel}>
+                            GST ({tierBill.gstPercent}%)
+                          </Text>
+                          <Text style={styles.billValue}>
+                            {tierBill.gstPercent > 0
+                              ? tierBill.gstInclusive
+                                ? `Included (₹${tierBill.gstAmount})`
+                                : `+₹${tierBill.gstAmount}`
+                              : '₹0 (Exempt)'}
+                          </Text>
                         </View>
                       </View>
                     )}
 
                     <View style={styles.billTotalRow}>
                       <Text style={styles.billTotalLabel}>Total Amount Payable</Text>
-                      <Text style={[styles.billTotalValue, { color: program.color }]}>₹{selectedTier.calculatedPrice}</Text>
+                      <Text style={[styles.billTotalValue, { color: program.color }]}>₹{tierBill.totalPayable}</Text>
                     </View>
 
-                    <View style={styles.savingsCalloutBox}>
-                      <Text style={styles.savingsCalloutText}>
-                        🎉 You are saving ₹{selectedTier.originalPrice - selectedTier.calculatedPrice} on this package today!
-                      </Text>
-                    </View>
+                    {tierBill.discount > 0 && (
+                      <View style={styles.savingsCalloutBox}>
+                        <Text style={styles.savingsCalloutText}>
+                          🎉 You are saving ₹{tierBill.discount} on this package today!
+                        </Text>
+                      </View>
+                    )}
                   </TouchableOpacity>
 
                   <View style={styles.securityRow}>
@@ -1215,7 +1357,7 @@ export const CourseScreen: React.FC = () => {
                 >
                   <Lock size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
                   <Text style={styles.payNowButtonText}>
-                    🔒 Pay ₹{selectedTier.calculatedPrice} via Razorpay
+                    Pay ₹{tierBill.totalPayable} via Razorpay
                   </Text>
                 </TouchableOpacity>
               </View>

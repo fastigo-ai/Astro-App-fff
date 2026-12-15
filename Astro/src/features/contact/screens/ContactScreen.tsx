@@ -20,7 +20,7 @@ export const ContactScreen = () => {
     setSubmitting(true);
     try {
       const res = await api.post('/api/v1/contact', {
-        phone: user?.phone || '9366128220',
+        phone: user?.phone || '',
         name: user?.name || 'Mother',
         topic: 'App Support / Callback',
         message: queryMessage.trim(),

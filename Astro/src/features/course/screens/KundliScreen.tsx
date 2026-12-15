@@ -12,9 +12,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppStackParamList } from '~/app/navigation/types';
 import { theme } from '~/shared/theme';
-import { api } from '~/shared/api';
+import { api, baseURL } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 import {
   Sparkles,
   Compass,
@@ -29,8 +31,10 @@ import {
 type Props = NativeStackScreenProps<AppStackParamList, 'Kundli'>;
 
 export const KundliScreen: React.FC<Props> = ({ navigation }) => {
-  const [motherName, setMotherName] = useState('');
-  const [fatherName, setFatherName] = useState('');
+  const user = useAuthStore((s) => s.user);
+  const activeProgramId = useAuthStore((s) => s.activeProgramId);
+  const [motherName, setMotherName] = useState(user?.name || '');
+  const [fatherName, setFatherName] = useState(user?.partnerName || '');
   const [placeOfBirth, setPlaceOfBirth] = useState('');
   const [gotra, setGotra] = useState('');
   const [questions, setQuestions] = useState('');
@@ -42,22 +46,32 @@ export const KundliScreen: React.FC<Props> = ({ navigation }) => {
     fetchKundliStatus();
   }, []);
 
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchKundliStatus();
+    }, [user?.phone])
+  );
+
+  // Auto-refresh while waiting for Astrologer to upload PDF
+  useEffect(() => {
+    if (!kundliRecord || kundliRecord.kundliPdfUrl) return;
+    const timer = setInterval(() => {
+      fetchKundliStatus();
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [kundliRecord?.id, kundliRecord?.kundliPdfUrl]);
+
   const fetchKundliStatus = async () => {
     try {
       setIsLoading(true);
-      const res = await api.get('/api/v1/krishna/kundli/status');
+      const res = await api.get('/api/v1/krishna/kundli/status', {
+        params: user?.phone ? { phone: user.phone } : undefined,
+      });
       if (res.data?.success && res.data?.data) {
         setKundliRecord(res.data.data);
       }
     } catch (e) {
-      // Fallback sample record
-      setKundliRecord({
-        status: 'ready',
-        motherName: 'Pooja Sharma',
-        placeOfBirth: 'New Delhi, India',
-        astrologerNotes: 'Auspicious Jupiter (Guru) aspect on 5th house (Santan Bhava). Auspicious planetary alignment predicts highly creative and noble child.',
-        kundliPdfUrl: 'https://krishnacoming.com/reports/sample_garbh_kundli.pdf'
-      });
+      // No existing Kundli record yet
     } finally {
       setIsLoading(false);
     }
@@ -72,6 +86,8 @@ export const KundliScreen: React.FC<Props> = ({ navigation }) => {
     try {
       setIsSubmitting(true);
       const res = await api.post('/api/v1/krishna/kundli/register', {
+        phone: user?.phone,
+        programId: activeProgramId || 'garbh_sanskar',
         motherName,
         fatherName,
         placeOfBirth,
@@ -84,35 +100,41 @@ export const KundliScreen: React.FC<Props> = ({ navigation }) => {
         setKundliRecord(res.data.data);
       }
     } catch (err: any) {
-      Alert.alert('Submitted', 'Your details have been saved for the astrologer panel.');
+      Alert.alert('Submission Failed', err?.response?.data?.message || 'Unable to submit Garbh Kundli. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleViewReport = () => {
-    const url = kundliRecord?.kundliPdfUrl || 'https://krishnacoming.com/reports/sample_garbh_kundli.pdf';
+    const rawUrl = kundliRecord?.kundliPdfUrl;
+    if (!rawUrl) {
+      Alert.alert(
+        'Report In Progress',
+        kundliRecord?.astrologerNotes || 'Our Vedic Astrologer is preparing your Garbh Kundli PDF report. It will appear here once uploaded.'
+      );
+      return;
+    }
+    const resolvedUrl =
+      rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+        ? rawUrl
+        : `${baseURL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+
     Alert.alert(
       'Vedic Horoscope Analysis',
-      kundliRecord?.astrologerNotes 
-        ? `${kundliRecord.astrologerNotes}\n\nTap View to open the complete astrological PDF report.`
-        : 'Open the complete planetary chart and Vedic analysis report?',
+      kundliRecord?.astrologerNotes
+        ? `${kundliRecord.astrologerNotes}\n\nTap Download / View to open the PDF report.`
+        : 'Open your personalized Garbh Kundli PDF report?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'View Report', 
+        {
+          text: 'Download / View PDF',
           onPress: () => {
-            Linking.canOpenURL(url).then(supported => {
-              if (supported) {
-                Linking.openURL(url);
-              } else {
-                Alert.alert('Report Analysis', kundliRecord?.astrologerNotes || 'Astrological analysis ready.');
-              }
-            }).catch(() => {
-              Alert.alert('Report Analysis', kundliRecord?.astrologerNotes || 'Astrological analysis ready.');
+            Linking.openURL(resolvedUrl).catch(() => {
+              Alert.alert('Report Analysis', kundliRecord?.astrologerNotes || 'Unable to open PDF link.');
             });
-          }
-        }
+          },
+        },
       ]
     );
   };
@@ -137,39 +159,35 @@ export const KundliScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Vedic Banner */}
-        <View style={styles.heroBanner}>
-          <View style={styles.badgeRow}>
-            <Sparkles size={16} color={theme.colors.primary} />
-            <Text style={styles.badgeText}>VEDIC ASTROLOGICAL GUIDANCE</Text>
-          </View>
-          <Text style={styles.heroTitle}>Garbh Kundli & Planetary Influence</Text>
-          <Text style={styles.heroSubtitle}>
-            Harness ancient Jyotish wisdom to understand auspicious planetary timings, Nakshatra qualities, and sacred mantras tailored to your baby's soul.
-          </Text>
-        </View>
-
         {/* Existing Kundli Status Card */}
         {kundliRecord && (
           <View style={styles.statusCard}>
             <View style={styles.statusHeader}>
               <Compass size={20} color={theme.colors.secondary} />
-              <Text style={styles.statusTitle}>Astrologer Report: Ready</Text>
+              <Text style={styles.statusTitle}>
+                {kundliRecord.kundliPdfUrl || kundliRecord.status === 'completed' || kundliRecord.status === 'ready'
+                  ? 'Astrologer Report: Ready'
+                  : 'Status: Submitted to Astrologer Panel'}
+              </Text>
               <CheckCircle size={18} color={theme.colors.success} style={{ marginLeft: 'auto' }} />
             </View>
             <Text style={styles.statusNotes}>
-              "{kundliRecord.astrologerNotes || 'Planetary alignment indicates noble intellect (Dhi Shakti) and calm temperament.'}"
+              {kundliRecord.astrologerNotes
+                ? `"${kundliRecord.astrologerNotes}"`
+                : 'Your Garbh Kundli request has been submitted to our Vedic Astrologer panel. Your personalized PDF report will appear here once ready.'}
             </Text>
-            <TouchableOpacity 
-              style={styles.reportRow}
-              onPress={handleViewReport}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Vedic Horoscope Analysis"
-            >
-              <FileText size={16} color={theme.colors.primary} />
-              <Text style={styles.reportText}>Vedic Horoscope Analysis (PDF Available)</Text>
-            </TouchableOpacity>
+            {Boolean(kundliRecord.kundliPdfUrl) && (
+              <TouchableOpacity
+                style={styles.reportRow}
+                onPress={handleViewReport}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Vedic Horoscope Analysis"
+              >
+                <FileText size={16} color={theme.colors.primary} />
+                <Text style={styles.reportText}>Download / View Kundli PDF</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 

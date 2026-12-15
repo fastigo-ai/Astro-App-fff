@@ -7,14 +7,43 @@ import { useAuthStore } from '~/store/useAuthStore';
 
 const { width } = Dimensions.get('window');
 
-// Default high-resolution maternal images matching reference media_1794783676454_54307c45.jpg
-const DEFAULT_AUDIO_IMAGE = {
-  uri: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80',
+const PROGRAM_BANNER_IMAGES: Record<string, { audio: any; library: any }> = {
+  beej_sanskar: {
+    audio: require('../../../assets/programs/beej_sanskar.jpg'),
+    library: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
+  },
+  garbhdhaan_sanskar: {
+    audio: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
+    library: require('../../../assets/programs/beej_sanskar.jpg'),
+  },
+  garbhadhaan: {
+    audio: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
+    library: require('../../../assets/programs/beej_sanskar.jpg'),
+  },
+  bal_sanskar: {
+    audio: require('../../../assets/programs/bal_sanskar.jpg'),
+    library: require('../../../assets/programs/infant_care.jpg'),
+  },
+  parenting: {
+    audio: require('../../../assets/programs/infant_care.jpg'),
+    library: require('../../../assets/programs/bal_sanskar.jpg'),
+  },
+  prodigy: {
+    audio: require('../../../assets/programs/bal_sanskar.jpg'),
+    library: require('../../../assets/programs/consultations.jpg'),
+  },
+  post_natal: {
+    audio: require('../../../assets/programs/infant_care.jpg'),
+    library: require('../../../assets/programs/garbh_sanskar.jpg'),
+  },
+  astrology: {
+    audio: require('../../../assets/programs/consultations.jpg'),
+    library: require('../../../assets/programs/garbhdhaan_sanskar.jpg'),
+  },
 };
 
-const DEFAULT_LIBRARY_IMAGE = {
-  uri: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&auto=format&fit=crop&q=80',
-};
+const DEFAULT_AUDIO_IMAGE = require('../../../assets/programs/garbh_sanskar.jpg');
+const DEFAULT_LIBRARY_IMAGE = require('../../../assets/programs/consultations.jpg');
 
 export interface GarbhSanskarLibraryBannersProps {
   audioImage?: any;
@@ -101,6 +130,9 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
   };
 
   const config = getBannersConfig();
+  const courseImgs = activeProgramId ? PROGRAM_BANNER_IMAGES[activeProgramId] : undefined;
+  const resolvedAudioImg = audioImage || courseImgs?.audio || DEFAULT_AUDIO_IMAGE;
+  const resolvedLibraryImg = libraryImage || courseImgs?.library || DEFAULT_LIBRARY_IMAGE;
 
   const handleAudioPress = () => {
     navigation.navigate('GarbhSanskarAudio');
@@ -124,7 +156,7 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
         {/* Left Half: Diagonal Image Container */}
         <View style={styles.imageHalfContainer}>
           <Image
-            source={audioImage || DEFAULT_AUDIO_IMAGE}
+            source={resolvedAudioImg}
             style={styles.bannerImage}
             resizeMode="cover"
           />
@@ -166,7 +198,7 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
         {/* Left Half: Diagonal Image Container */}
         <View style={styles.imageHalfContainer}>
           <Image
-            source={libraryImage || DEFAULT_LIBRARY_IMAGE}
+            source={resolvedLibraryImg}
             style={styles.bannerImage}
             resizeMode="cover"
           />
@@ -254,8 +286,8 @@ const styles = StyleSheet.create({
   },
   rightContentArea: {
     flex: 1,
-    paddingLeft: 14,
-    paddingRight: 18,
+    paddingLeft: 12,
+    paddingRight: 40,
     justifyContent: 'center',
     zIndex: 3,
   },

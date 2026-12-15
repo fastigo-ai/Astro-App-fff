@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { theme } from '~/shared/theme';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { Footprints, Bell, ChevronDown, Sparkles, Heart } from 'lucide-react-nat
 import { useAuthStore } from '~/store/useAuthStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CourseSwitcherModal } from './CourseSwitcherModal';
+import { api } from '~/shared/api';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
 
@@ -23,6 +24,20 @@ export const DashboardHeader: React.FC = () => {
   const journeyData = useAuthStore(state => state.journeyData);
   const insets = useSafeAreaInsets();
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const phone = user?.phone;
+    if (!phone) return;
+    api
+      .get('/api/v1/notifications', { params: { phone } })
+      .then(res => {
+        const list = res.data?.data || [];
+        const unread = Array.isArray(list) ? list.filter((n: any) => !n.read).length : 0;
+        setUnreadCount(unread);
+      })
+      .catch(() => {});
+  }, [user?.phone]);
 
   const getCourseConfig = (id: string) => {
     switch (id) {
@@ -198,7 +213,7 @@ export const DashboardHeader: React.FC = () => {
           activeOpacity={0.7}
         >
           <Bell size={24} color="#111827" strokeWidth={1.5} />
-          <View style={styles.dotBadge} />
+          {unreadCount > 0 && <View style={styles.dotBadge} />}
         </TouchableOpacity>
       </View>
 

@@ -36,13 +36,13 @@ export const FatherProfileScreen: React.FC<Props> = ({ navigation }) => {
   const updateFatherDetails = useAuthStore((state) => state.updateFatherDetails);
   const fetchFamilyDetails = useAuthStore((state) => state.fetchFamilyDetails);
 
-  const [name, setName] = useState(fatherDetails?.name || user?.partnerName || 'Vipul Sharma');
-  const [phone, setPhone] = useState(fatherDetails?.phone || '+91 98765 12345');
-  const [email, setEmail] = useState(fatherDetails?.email || 'partner@astrobaby.in');
-  const [dob, setDob] = useState(fatherDetails?.dob || '22/11/1993');
-  const [bloodGroup, setBloodGroup] = useState(fatherDetails?.bloodGroup || 'O+');
-  const [occupation, setOccupation] = useState(fatherDetails?.occupation || 'Engineer / Professional');
-  const [notes, setNotes] = useState(fatherDetails?.notes || 'Participates in evening Garbh Samvad and chanting');
+  const [name, setName] = useState(fatherDetails?.name || user?.partnerName || '');
+  const [phone, setPhone] = useState(fatherDetails?.phone || '');
+  const [email, setEmail] = useState(fatherDetails?.email || '');
+  const [dob, setDob] = useState(fatherDetails?.dob || '');
+  const [bloodGroup, setBloodGroup] = useState(fatherDetails?.bloodGroup || '');
+  const [occupation, setOccupation] = useState(fatherDetails?.occupation || '');
+  const [notes, setNotes] = useState(fatherDetails?.notes || '');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {

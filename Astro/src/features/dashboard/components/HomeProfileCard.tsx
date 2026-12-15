@@ -1,16 +1,30 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { User, MapPin, Calendar, Phone, ChevronRight, Sparkles } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
 import { getProgramById } from '~/features/course/data/programsData';
+import { CircularAvatarProgress } from '~/features/profile/components/CircularAvatarProgress';
+import { getProfileCompletion } from '~/features/profile/utils/profileCompletion';
 
 export const HomeProfileCard: React.FC = () => {
   const navigation = useNavigation<any>();
   const user = useAuthStore((s) => s.user);
+  const motherDetails = useAuthStore((s) => s.motherDetails);
+  const fatherDetails = useAuthStore((s) => s.fatherDetails);
+  const doctorDetails = useAuthStore((s) => s.doctorDetails);
   const journeyData = useAuthStore((s) => s.journeyData);
+  const fetchFamilyDetails = useAuthStore((s) => s.fetchFamilyDetails);
   const activeProgramId = useAuthStore((s) => s.activeProgramId);
   const subscriptionStatus = useAuthStore((s) => s.subscriptionStatus);
+
+  useEffect(() => {
+    if (user?.phone) {
+      fetchFamilyDetails().catch(() => {});
+    }
+  }, [user?.phone, fetchFamilyDetails]);
+
+  const completion = getProfileCompletion(user, motherDetails, fatherDetails, journeyData, doctorDetails);
 
   const program = getProgramById(activeProgramId);
   const displayName = user?.name?.trim() || 'Astrobaby Parent';
@@ -32,13 +46,28 @@ export const HomeProfileCard: React.FC = () => {
       onPress={() => navigation.navigate('ProfileSettings')}
     >
       <View style={styles.topRow}>
-        {user?.avatar ? (
-          <Image source={{ uri: user.avatar }} style={styles.avatarImg} />
-        ) : (
-          <View style={[styles.avatarFallback, { backgroundColor: `${program.color}18`, borderColor: `${program.color}40` }]}>
-            <Text style={[styles.avatarInitials, { color: program.color }]}>{initials}</Text>
+        <View style={styles.avatarRingCol}>
+          <CircularAvatarProgress
+            size={58}
+            strokeWidth={3.5}
+            percent={completion.percent}
+            progressColor={completion.ringColor}
+            trackColor="#E2E8F0"
+          >
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatarImg} />
+            ) : (
+              <View style={[styles.avatarFallback, { backgroundColor: `${program.color}18` }]}>
+                <Text style={[styles.avatarInitials, { color: program.color }]}>{initials}</Text>
+              </View>
+            )}
+          </CircularAvatarProgress>
+          <View style={[styles.percentPill, { backgroundColor: `${completion.ringColor}18` }]}>
+            <Text style={[styles.percentPillText, { color: completion.ringColor }]}>
+              {completion.percent}%
+            </Text>
           </View>
-        )}
+        </View>
 
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>
@@ -97,7 +126,26 @@ export const HomeProfileCard: React.FC = () => {
         </View>
       </View>
 
-      {user?.partnerName ? (
+      {completion.percent < 100 ? (
+        <TouchableOpacity
+          style={styles.completionBar}
+          activeOpacity={0.8}
+          onPress={() => {
+            const firstRoute = completion.missingSections[0]?.route;
+            navigation.navigate(
+              !firstRoute || firstRoute === 'PICK_AVATAR' ? 'ProfileSettings' : firstRoute
+            );
+          }}
+        >
+          <Text style={styles.completionText} numberOfLines={1}>
+            Profile {completion.percent}% complete • Add{' '}
+            <Text style={styles.completionBold}>
+              {completion.missingSections.map((m) => m.label).slice(0, 2).join(', ') || 'Details'}
+            </Text>
+          </Text>
+          <Text style={styles.editHint}>Complete →</Text>
+        </TouchableOpacity>
+      ) : user?.partnerName ? (
         <View style={styles.partnerBar}>
           <Text style={styles.partnerText} numberOfLines={1}>
             Partner: <Text style={styles.partnerBold}>{user.partnerName}</Text>
@@ -130,19 +178,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  avatarRingCol: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  percentPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+  },
+  percentPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
   avatarImg: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: '#F1F5F9',
   },
   avatarFallback: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  completionBar: {
+    marginTop: 10,
+    paddingTop: 9,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  completionText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  completionBold: {
+    color: '#B45309',
+    fontWeight: '800',
   },
   avatarInitials: {
     fontSize: 16,

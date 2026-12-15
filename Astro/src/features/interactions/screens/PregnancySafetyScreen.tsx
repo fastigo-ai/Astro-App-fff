@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '~/shared/api';
+import { useDynamicFaqs } from '~/shared/hooks/useDynamicFaqs';
 import {
   View,
   Text,
@@ -232,7 +233,7 @@ export const PregnancySafetyScreen = () => {
     return matchesCategory && matchesSearch;
   });
 
-  const faqs = [
+  const fallbackFaqs = [
     {
       q: 'Can I eat spicy or sour food while pregnant?',
       a: 'Mild to moderate spices like turmeric, coriander, and cumin are healthy and aid digestion. However, excessive red chilies and very oily sour foods aggravate acid reflux, heartburn, and gastritis. Listen to your body and keep it balanced.',
@@ -258,6 +259,8 @@ export const PregnancySafetyScreen = () => {
       a: 'Not all herbs are safe. Ginger, peppermint, and chamomile in moderation are soothing. However, herbs like fenugreek tea in high amounts, sage, pennyroyal, and licorice root can stimulate uterine muscle tone and should be avoided.',
     },
   ];
+
+  const { faqs } = useDynamicFaqs('pregnancy_safety', fallbackFaqs, isHindi);
 
   return (
     <SafeAreaView style={styles.safeArea}>

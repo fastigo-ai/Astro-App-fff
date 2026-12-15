@@ -9,19 +9,28 @@ const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 56) / 2;
 
 const DEFAULT_DIGNITARIES = [
-  { id: 'dig_1', title: 'Hon. Prime Minister', name: 'Shri. Narendra Modi', photoUrl: '', bgColor: '#F0FBFC' },
-  { id: 'dig_2', title: 'Hon. RSS Chief', name: 'Shri. Mohan Bhagwat', photoUrl: '', bgColor: '#FFF9F0' },
+  { id: 'dig_1', title: 'Yoga & Lifestyle Expert', name: 'Dr. Anjali Dwivedi', photoUrl: '', localImage: require('~/assets/images/dr_anjali.jpg'), bgColor: '#F0FBFC' },
+  { id: 'dig_2', title: 'Vedic Astrologer', name: 'Dr. Shashi Kumar Dwivedi', photoUrl: '', localImage: require('~/assets/images/dr_shashi.jpg'), bgColor: '#FFF9F0' },
+  { id: 'dig_3', title: 'Academic Mentor', name: 'Prof. Vipin Joshi', photoUrl: '', localImage: require('~/assets/images/mentor_prof.png'), bgColor: '#F5F3FF' },
 ];
 
 export const Dignitaries = () => {
   const [dignitaries, setDignitaries] = useState<any[]>(DEFAULT_DIGNITARIES);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const fetchDignitaries = useCallback(() => {
     api
       .get('/api/v1/content/dignitaries')
       .then((res) => {
         if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-          setDignitaries(res.data.data);
+          const hasLegacy = res.data.data.some(
+            (d: any) =>
+              d.name === 'Shri. Narendra Modi' ||
+              d.name === 'Shri. Mohan Bhagwat'
+          );
+          if (!hasLegacy) {
+            setDignitaries(res.data.data);
+          }
         }
       })
       .catch(() => {});
@@ -58,21 +67,30 @@ export const Dignitaries = () => {
       >
         {dignitaries.map((item, idx) => {
           const photoUri = resolvePhotoUri(item.photoUrl);
+          const fallbackAsset =
+            item.localImage ||
+            (idx % 3 === 0
+              ? require('~/assets/images/dr_anjali.jpg')
+              : idx % 3 === 1
+              ? require('~/assets/images/dr_shashi.jpg')
+              : require('~/assets/images/mentor_prof.png'));
+          const useLocal = !photoUri || failedImages[item.id || idx];
           return (
             <View
               key={item.id || idx}
               style={[styles.card, { backgroundColor: item.bgColor || (idx % 2 === 0 ? '#F0FBFC' : '#FFF9F0') }]}
             >
-              <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-              {photoUri ? (
-                <Image source={{ uri: photoUri }} style={styles.photoImage} resizeMode="cover" />
-              ) : (
-                <View style={styles.imagePlaceholder}>
-                  <Text style={styles.imgText}>[ Photo ]</Text>
-                </View>
-              )}
+              <Image
+                source={useLocal ? fallbackAsset : { uri: photoUri! }}
+                style={styles.photoImage}
+                resizeMode="cover"
+                onError={() => setFailedImages(prev => ({ ...prev, [item.id || idx]: true }))}
+              />
               <View style={styles.bannerBottom}>
                 <Text style={styles.bannerText} numberOfLines={1}>{item.name}</Text>
+                {!!item.title && (
+                  <Text style={styles.bannerSubText} numberOfLines={1}>{item.title}</Text>
+                )}
               </View>
             </View>
           );
@@ -111,57 +129,34 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_WIDTH,
-    height: 180,
-    borderRadius: 24,
+    height: 220,
+    borderRadius: 22,
     marginRight: theme.spacing.md,
     overflow: 'hidden',
     position: 'relative',
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.03)',
+    borderColor: 'rgba(0,0,0,0.04)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
     elevation: 2,
-  },
-  title: {
-    position: 'absolute',
-    top: 16,
-    left: 8,
-    right: 8,
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#333',
-    zIndex: 10,
-  },
-  imagePlaceholder: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 20, // space for the title
-    marginBottom: 40, // space for the bottom pill
+    padding: 8,
   },
   photoImage: {
-    flex: 1,
     width: '100%',
-    marginTop: 38,
-    marginBottom: 48,
-    borderRadius: 12,
-  },
-  imgText: {
-    color: '#A0AAB5',
-    fontSize: 12,
-    fontWeight: '600',
+    height: 150,
+    borderRadius: 16,
   },
   bannerBottom: {
     position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
+    bottom: 10,
+    left: 10,
+    right: 10,
     backgroundColor: '#FFF',
-    borderRadius: 16,
-    paddingVertical: 8,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -172,9 +167,15 @@ const styles = StyleSheet.create({
     borderColor: '#F0F0F0',
   },
   bannerText: {
-    color: '#D32F2F', // Red text for name
-    fontWeight: '900',
+    color: '#BE123C',
+    fontWeight: '800',
     fontSize: 12,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
+  },
+  bannerSubText: {
+    color: '#64748B',
+    fontWeight: '600',
+    fontSize: 10,
+    marginTop: 1,
   },
 });

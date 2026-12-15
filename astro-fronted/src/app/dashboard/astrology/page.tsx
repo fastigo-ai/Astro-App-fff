@@ -238,7 +238,10 @@ export default function AstrologyConsultsPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-600">
-                      {item.withKundaliPdf ? 'With Kundali PDF (₹3,100)' : 'Without PDF (₹2,100)'}
+                      <span className="font-semibold text-purple-700 capitalize">
+                        {(item.programId || 'garbh_sanskar').replace(/_/g, ' ')}
+                      </span>{' '}
+                      • {item.withKundaliPdf ? 'With Kundali PDF (₹3,100)' : 'Without PDF (₹2,100)'}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
@@ -270,6 +273,11 @@ export default function AstrologyConsultsPage() {
                         <span className="font-semibold">{selected.phone || '—'}</span> • ID: {selected.userId}
                       </p>
                       <p className="text-xs text-slate-500">
+                        Course:{' '}
+                        <span className="font-semibold text-indigo-700 capitalize">
+                          {(selected.programId || 'garbh_sanskar').replace(/_/g, ' ')}
+                        </span>{' '}
+                        • Gotra: <span className="font-semibold">{selected.gotra || '—'}</span> •{' '}
                         {selected.withKundaliPdf
                           ? 'Plan: With Kundali PDF (₹3,100)'
                           : 'Plan: Without Kundali PDF (₹2,100)'}{' '}

@@ -19,9 +19,13 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
   const [timer, setTimer] = useState(28);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [isSuccess, setIsSuccess] = useState(false);
-  
+  const [resending, setResending] = useState(false);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
+
   const dispatch = useDispatch();
   const { status, errorReason, phoneNumber } = useSelector((state: RootState) => state.auth);
+  const zustandPhone = useAuthStore((state) => state.phoneNumber);
+  const effectivePhone = phoneNumber || zustandPhone;
 
   useEffect(() => {
     let interval = setInterval(() => {
@@ -92,24 +96,41 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleResend = async () => {
-    if (phoneNumber) {
-      dispatch(resetState());
-      try {
-        await useAuthStore.getState().sendOtp(phoneNumber);
-      } catch (err) {
-        console.error('Failed to resend OTP:', err);
+    if (!effectivePhone || resending) return;
+    setResending(true);
+    setResendMsg(null);
+    dispatch(resetState());
+    try {
+      await useAuthStore.getState().sendOtp(effectivePhone);
+      const nextState = useAuthStore.getState();
+      if (nextState.status === 'otp_sent') {
+        setOtp('');
+        setTimer(28);
+        setResendMsg('✓ New OTP sent!');
+      } else if (nextState.errorReason === 'rate_limit_exceeded') {
+        dispatch(setErrorReason('rate_limit_exceeded' as any));
+      } else {
+        dispatch(setErrorReason('network_error'));
       }
-      setTimer(28);
+    } catch (err) {
+      console.error('Failed to resend OTP:', err);
+      dispatch(setErrorReason('network_error'));
+    } finally {
+      setResending(false);
     }
   };
 
   const handleSupportFallback = () => {
-    Linking.openURL(`whatsapp://send?text=Hello GarbhCompanion Support, I need help logging in with number ${phoneNumber}&phone=919999999999`);
+    Linking.openURL(`whatsapp://send?text=Hello GarbhCompanion Support, I need help logging in with number ${effectivePhone}&phone=919999999999`);
   };
 
   const getErrorMessage = () => {
     if (errorReason === 'invalid_otp') return 'Incorrect OTP entered.';
     if (errorReason === 'expired_otp') return 'OTP has expired. Please request a new one.';
+    if ((errorReason as string) === 'rate_limit_exceeded') return 'Too many OTP requests. Please wait a minute.';
+    if ((errorReason as string) === 'network' || (errorReason as string) === 'network_error') {
+      return 'Unable to resend OTP. Please check your connection and try again.';
+    }
     return undefined;
   };
 
@@ -137,7 +158,7 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.title}>Verify Phone</Text>
               <Text style={styles.subtitle}>
                 We have sent a 4-digit code to{'\n'}
-                <Text style={styles.phoneHighlight}>{phoneNumber || '+91 620009993'}</Text>
+                <Text style={styles.phoneHighlight}>{effectivePhone || '+91 620009993'}</Text>
               </Text>
 
               {/* OTP Input Boxes */}
@@ -170,15 +191,24 @@ export const OtpVerificationScreen: React.FC<Props> = ({ navigation }) => {
               </View>
 
               {getErrorMessage() ? <Text style={styles.errorText}>{getErrorMessage()}</Text> : null}
+              {resendMsg ? (
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#059669', marginBottom: 8, textAlign: 'center' }}>
+                  {resendMsg}
+                </Text>
+              ) : null}
 
               <View style={styles.resendContainer}>
                 <Text style={styles.resendPrompt}>Didn't receive the code?</Text>
                 {timer > 0 ? (
                   <Text style={styles.timerText}>Resend in {timer}s</Text>
                 ) : (
-                  <TouchableOpacity onPress={handleResend} disabled={(errorReason as string) === 'rate_limit_exceeded'}>
+                  <TouchableOpacity onPress={handleResend} disabled={resending || (errorReason as string) === 'rate_limit_exceeded'}>
                     <Text style={styles.resendLink}>
-                      {(errorReason as string) === 'rate_limit_exceeded' ? 'Too many attempts' : 'Resend Code'}
+                      {resending
+                        ? 'Sending...'
+                        : (errorReason as string) === 'rate_limit_exceeded'
+                        ? 'Too many attempts'
+                        : 'Resend Code'}
                     </Text>
                   </TouchableOpacity>
                 )}

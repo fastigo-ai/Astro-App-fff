@@ -402,37 +402,52 @@ class ApiClient {
   }
 
   // ==========================
-  // 8. Content CMS (Stories, Audios, Safety, Remedies, Bump Frames)
+  // 8. Content CMS (Stories, Audios, Safety, Remedies, Bump Frames, Dignitaries, Professors, FAQs, UI Config)
   // ==========================
-  async getContentList(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors') {
+  async getContentList(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors' | 'faqs' | 'shlokas' | 'samvad' | 'doctor-school' | 'mama-guide' | 'recipes' | 'conception-poses') {
+    if (type === 'faqs') {
+      return this.request<{ success: boolean; data: any[] }>('/content/faqs?includePending=true');
+    }
     return this.request<{ success: boolean; data: any[] }>(`/content/${type}`);
   }
 
-  async createContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', payload: Record<string, any>) {
+  async createContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors' | 'faqs' | 'shlokas' | 'samvad' | 'doctor-school' | 'mama-guide' | 'recipes' | 'conception-poses', payload: Record<string, any>) {
     return this.request(`/content/${type}`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', id: string, payload: Record<string, any>) {
+  async updateContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors' | 'faqs' | 'shlokas' | 'samvad' | 'doctor-school' | 'mama-guide' | 'recipes' | 'conception-poses', id: string, payload: Record<string, any>) {
     return this.request(`/content/${type}/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
   }
 
-  async deleteContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors', id: string) {
+  async deleteContentItem(type: 'stories' | 'audios' | 'safety' | 'remedies' | 'bump-frames' | 'dignitaries' | 'professors' | 'faqs' | 'shlokas' | 'samvad' | 'doctor-school' | 'mama-guide' | 'recipes' | 'conception-poses', id: string) {
     return this.request(`/content/${type}/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  async getUiConfig() {
+    return this.request<{ success: boolean; data: Record<string, any> }>('/content/ui-config');
+  }
+
+  async updateUiConfig(payload: Record<string, any>) {
+    return this.request<{ success: boolean; data: Record<string, any> }>('/content/ui-config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     });
   }
 
   // ==========================
   // 9. Community, Reviews, Callbacks & Broadcasts
   // ==========================
-  async getReviews() {
-    return this.request<{ success: boolean; data: any[] }>('/reviews');
+  async getReviews(programId?: string) {
+    const q = programId && programId !== 'all' ? `?programId=${encodeURIComponent(programId)}` : '';
+    return this.request<{ success: boolean; data: any[]; stats?: { averageRating: number; totalReviews: number } }>(`/reviews${q}`);
   }
 
   async deleteReview(id: string) {
@@ -469,6 +484,15 @@ class ApiClient {
     return this.request(endpoint, {
       method,
       body: formData,
+    });
+  }
+
+  async uploadMedia(file: File) {
+    const fd = new FormData();
+    fd.append('file', file);
+    return this.request<{ success: boolean; url: string; publicId?: string; storage?: string }>('/content/upload-media', {
+      method: 'POST',
+      body: fd,
     });
   }
 

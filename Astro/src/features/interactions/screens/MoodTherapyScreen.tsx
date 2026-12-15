@@ -27,7 +27,8 @@ import {
   Flower2,
 } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
-import { api } from '~/shared/api';
+import { api, baseURL } from '~/shared/api';
+import Video from 'react-native-video';
 
 const { width } = Dimensions.get('window');
 
@@ -120,6 +121,21 @@ export const MoodTherapyScreen = () => {
   const [breathPhase, setBreathPhase] = useState<'inhale' | 'hold' | 'exhale'>('inhale');
   const [breathTimer, setBreathTimer] = useState(0);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [audioLang, setAudioLang] = useState<'hi' | 'en'>(isHindi ? 'hi' : 'en');
+  const [shlokas, setShlokas] = useState<any[]>([
+    {
+      id: 'shloka_gayatri',
+      title: 'Gayatri Mantra & Shloka',
+      shlokaText: '॥ ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं भर्गो देवस्य धीमहि धियो यो नः प्रचोदयात् ॥',
+      meaningEn: 'May the divine light of wisdom dispel all fears, blessing both mother and womb with auspicious serenity.',
+      meaningHi: 'हे परमात्मा, उस प्राणस्वरूप, दुःखनाशक तेजस्वी परमात्मा को हम अंतःकरण में धारण करें, जो हमारी व शिशु की बुद्धि को सन्मार्ग पर प्रेरित करे।',
+      audioUrlHi: '',
+      audioUrlEn: '',
+      duration: '432Hz Womb Relaxation',
+    },
+  ]);
+  const [selectedShlokaIdx, setSelectedShlokaIdx] = useState(0);
+  const activeShloka = shlokas[selectedShlokaIdx] || shlokas[0];
   const [recentLogs, setRecentLogs] = useState<any[]>([]);
 
   // Breathing animation
@@ -127,12 +143,20 @@ export const MoodTherapyScreen = () => {
 
   useEffect(() => {
     loadRecentLogs();
+    api
+      .get('/api/v1/content/shlokas')
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+          setShlokas(res.data.data);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const loadRecentLogs = async () => {
     try {
       const res = await api.get('/api/v1/mom/mood', {
-        params: { phone: user?.phone || '9366128220' },
+        params: { phone: user?.phone || '' },
       }).catch(() => null);
 
       if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
@@ -239,7 +263,7 @@ export const MoodTherapyScreen = () => {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
     api.post('/api/v1/mom/mood', {
-      phone: user?.phone || '9366128220',
+      phone: user?.phone || '',
       moodId: selectedMood.id,
       moodLabel: isHindi ? selectedMood.titleHi : selectedMood.titleEn,
       moodEmoji: selectedMood.emoji,
@@ -425,15 +449,38 @@ export const MoodTherapyScreen = () => {
             </View>
           </View>
 
+          {/* Shloka Selector (when multiple shlokas exist) */}
+          {shlokas.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {shlokas.map((s, idx) => (
+                  <TouchableOpacity
+                    key={s.id || idx}
+                    onPress={() => {
+                      setSelectedShlokaIdx(idx);
+                      setIsPlayingAudio(false);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: selectedShlokaIdx === idx ? '#BE123C' : '#F1F5F9',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: selectedShlokaIdx === idx ? '#FFF' : '#475569' }}>
+                      {s.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+          )}
+
           {/* Shloka Card */}
           <View style={styles.shlokaBox}>
-            <Text style={styles.shlokaSanskrit}>
-              ॥ ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं भर्गो देवस्य धीमहि धियो यो नः प्रचोदयात् ॥
-            </Text>
+            <Text style={styles.shlokaSanskrit}>{activeShloka.shlokaText}</Text>
             <Text style={styles.shlokaMeaning}>
-              {isHindi
-                ? 'हे परमात्मा, उस प्राणस्वरूप, दुःखनाशक तेजस्वी परमात्मा को हम अंतःकरण में धारण करें, जो हमारी व शिशु की बुद्धि को सन्मार्ग पर प्रेरित करे।'
-                : 'May the divine light of wisdom dispel all fears, blessing both mother and womb with auspicious serenity.'}
+              {isHindi ? activeShloka.meaningHi || activeShloka.meaningEn : activeShloka.meaningEn}
             </Text>
           </View>
 
@@ -441,9 +488,42 @@ export const MoodTherapyScreen = () => {
           <View style={styles.audioPlayerCard}>
             <View style={styles.audioDetails}>
               <Text style={styles.audioTitle}>
-                {isHindi ? 'बांसुरी व मंदिर की घंटियां' : 'Temple Bells & Soothing Flute'}
+                {activeShloka.title ||
+                  (audioLang === 'hi'
+                    ? 'गायत्री मंत्र एवं श्लोक (भारतीय स्वर)'
+                    : 'Gayatri Mantra & Blessing (Indian Voice)')}
               </Text>
-              <Text style={styles.audioDuration}>432Hz Womb Relaxation • 10 Mins</Text>
+              <Text style={styles.audioDuration}>
+                {isPlayingAudio ? '🔊 Playing Indian Voice Audio...' : '432Hz Womb Relaxation • Tap Play'}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                <TouchableOpacity
+                  onPress={() => setAudioLang('hi')}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: audioLang === 'hi' ? '#1E1B4B' : '#E2E8F0',
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: audioLang === 'hi' ? '#FFF' : '#475569' }}>
+                    Sanskrit / Hindi
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setAudioLang('en')}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: audioLang === 'en' ? '#1E1B4B' : '#E2E8F0',
+                  }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: audioLang === 'en' ? '#FFF' : '#475569' }}>
+                    Indian English
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
             <TouchableOpacity
               style={styles.audioPlayBtn}
@@ -460,6 +540,28 @@ export const MoodTherapyScreen = () => {
               )}
             </TouchableOpacity>
           </View>
+
+          {isPlayingAudio && (
+            <Video
+              source={(() => {
+                const remoteUrl = audioLang === 'hi' ? activeShloka.audioUrlHi : activeShloka.audioUrlEn;
+                if (remoteUrl) {
+                  const uri =
+                    remoteUrl.startsWith('http://') || remoteUrl.startsWith('https://')
+                      ? remoteUrl
+                      : `${baseURL}${remoteUrl.startsWith('/') ? '' : '/'}${remoteUrl}`;
+                  return { uri };
+                }
+                return audioLang === 'hi'
+                  ? require('~/assets/audio/gayatri_indian_hi.m4a')
+                  : require('~/assets/audio/gayatri_indian_en.m4a');
+              })()}
+              paused={!isPlayingAudio}
+              repeat={true}
+              playInBackground={false}
+              style={{ width: 0, height: 0 }}
+            />
+          )}
         </View>
 
         {/* Save Today's Mood Check-in */}

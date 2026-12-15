@@ -5,10 +5,14 @@ export interface ProgramTier {
   tagline: string;
   badge?: string;
   duration: string;
+  durationDays?: number;
   durationMonths: number;
   originalPrice: number;
   calculatedPrice: number;
   discountPercent: number;
+  gstPercent?: number;
+  gstInclusive?: boolean;
+  platformFee?: number;
   monthlyRate: string;
   highlightText: string;
   features: string[];
@@ -53,6 +57,9 @@ export interface ProgramDetail {
   hindiOverview: string;
   whoIsItFor: string;
   duration: string;
+  gstPercent?: number;
+  gstInclusive?: boolean;
+  platformFee?: number;
   specializedRoute?: 'Astrology' | 'PostNatal' | 'Prodigy' | 'Parenting' | 'BalSanskar';
   tiers: ProgramTier[];
   unlockedModules: string[];
@@ -90,10 +97,9 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
     unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'kundli'],
     tools: [
       { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Track ovulation & fertile window', route: 'FertilityTracker' },
-      { id: 'recipes', title: 'Fertility Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'DadiNuskha' },
-      { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'Activity' },
-      { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'Activity' },
-      { id: 'music', title: 'Raga & Soothing Music', icon: '🎵', description: 'Classical ragas & instrumental melodies', route: 'GarbhSanskarAudio' },
+      { id: 'recipes', title: 'Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'FertilityRecipes' },
+      { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'BeejDailyProgress' },
+      { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'ConceptionPoses' },
     ],
     consultations: [
       { title: 'Ayurvedic Doctor (Call / Video + Prescription + Follow-up)', price: 2100 },
@@ -203,8 +209,9 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
     unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'live'],
     tools: [
       { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Cycle & Muhurat window alignment', route: 'FertilityTracker' },
-      { id: 'recipes', title: 'Conception Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'DadiNuskha' },
-      { id: 'music', title: 'Special Garbhadhan Music', icon: '🎵', description: 'Sacred ragas & evening prayer audio', route: 'GarbhSanskarAudio' },
+      { id: 'recipes', title: 'Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
+      { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '90-day daily routine completion log', route: 'BeejDailyProgress' },
+      { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga & Kumbhaka breathwork', route: 'ConceptionPoses' },
     ],
     tiers: [
       {
@@ -890,7 +897,14 @@ export const fetchDynamicPrograms = async (): Promise<Record<string, ProgramDeta
       const serverPrograms: any[] = res.data.data;
       serverPrograms.forEach((p) => {
         const local = PROGRAMS_DATA[p.id];
-        if (!local) {
+        if (local) {
+          dynamicProgramsCache[p.id] = {
+            ...local,
+            ...p,
+            image: local.image,
+            stage: p.stage || p.category || local.stage,
+          };
+        } else {
           dynamicProgramsCache[p.id] = {
             ...p,
             stage: p.stage || p.category || 'All stages',

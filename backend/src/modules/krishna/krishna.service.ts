@@ -1,6 +1,7 @@
 import { krishnaRepository } from './krishna.repository';
 import { classesService } from '../classes/classes.service';
 import { RequestIdentity } from '../../shared/services/entitlementService';
+import { CouponsCollection } from '../../shared/db/dbStore';
 
 export const krishnaService = {
   getPlans(month: number) {
@@ -142,6 +143,39 @@ export const krishnaService = {
 
   checkCoupon(code: string, planPrice = 4999) {
     const cleanCode = (code || '').trim().toUpperCase();
+    if (!cleanCode) return null;
+
+    // 1. Check Admin-created coupons in CouponsCollection first
+    const dbCoupon = CouponsCollection.read().find(
+      (c) => String(c.code || '').toUpperCase() === cleanCode && c.status === 'active'
+    );
+    if (dbCoupon) {
+      if (dbCoupon.expiresAt && new Date(dbCoupon.expiresAt).getTime() < Date.now()) {
+        return null;
+      }
+      if (dbCoupon.usageLimit && (dbCoupon.usedCount || 0) >= dbCoupon.usageLimit) {
+        return null;
+      }
+      if (dbCoupon.minOrderValue && planPrice < dbCoupon.minOrderValue) {
+        return null;
+      }
+      let discountAmount =
+        dbCoupon.discountType === 'percentage'
+          ? Math.round((planPrice * Number(dbCoupon.discountValue || 0)) / 100)
+          : Number(dbCoupon.discountValue || 0);
+      if (dbCoupon.maxDiscountCap && discountAmount > dbCoupon.maxDiscountCap) {
+        discountAmount = dbCoupon.maxDiscountCap;
+      }
+      const finalPrice = Math.max(999, planPrice - discountAmount);
+      return {
+        code: cleanCode,
+        discountAmount,
+        finalPrice,
+        message: dbCoupon.description || `🎉 Coupon ${cleanCode} applied (-₹${discountAmount})!`,
+      };
+    }
+
+    // 2. Fallback built-in promo codes
     const couponRules: Record<string, { type: 'percent' | 'flat'; value: number; message: string }> = {
       KRISHNA50: { type: 'percent', value: 50, message: '🎉 Krishna Blessing 50% discount applied!' },
       ASTROBABY50: { type: 'percent', value: 50, message: '🎁 AstroBaby Special 50% discount applied!' },
@@ -233,6 +267,7 @@ export const krishnaService = {
     const created = await krishnaRepository.createKundli({
       userId,
       phone: body.phone || '',
+      programId: body.programId || 'garbh_sanskar',
       userName: body.userName || p1Name,
       motherName: p1Name,
       fatherName: body.partner2?.name || body.fatherName || 'Partner',
@@ -272,9 +307,19 @@ export const krishnaService = {
     return created;
   },
 
-  async getKundliStatus(userId: string) {
-    const kundlis = await krishnaRepository.findKundlisByUserId(userId);
-    return kundlis[kundlis.length - 1] || null;
+  async getKundliStatus(userId: string, phone?: string) {
+    const { KundliCollection } = await import('../../shared/db/dbStore');
+    const all = KundliCollection.read();
+    const normPhone = (phone || '').replace(/\D/g, '').slice(-10);
+    if (normPhone) {
+      const byPhone = all.filter((k) => String(k.phone || '').replace(/\D/g, '').slice(-10) === normPhone);
+      if (byPhone.length > 0) return byPhone[byPhone.length - 1];
+    }
+    if (userId && userId !== 'usr_guest') {
+      const byUser = all.filter((k) => k.userId === userId);
+      return byUser[byUser.length - 1] || null;
+    }
+    return null;
   },
 
   async sendKundliChatMessage(

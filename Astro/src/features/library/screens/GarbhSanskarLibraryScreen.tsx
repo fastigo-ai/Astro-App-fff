@@ -10,6 +10,7 @@ import {
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { api } from '~/shared/api';
@@ -346,8 +347,20 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
       ? stories
       : stories.filter((s) => s.category === selectedCategory);
 
+  useEffect(() => {
+    AsyncStorage.getItem('@astrobaby_read_stories')
+      .then((val) => {
+        if (val) setReadStories(JSON.parse(val));
+      })
+      .catch(() => {});
+  }, []);
+
   const handleMarkAsRead = (id: string) => {
-    setReadStories((prev) => ({ ...prev, [id]: true }));
+    setReadStories((prev) => {
+      const next = { ...prev, [id]: true };
+      AsyncStorage.setItem('@astrobaby_read_stories', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   };
 
   return (

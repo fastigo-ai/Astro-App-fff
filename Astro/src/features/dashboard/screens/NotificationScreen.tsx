@@ -16,10 +16,14 @@ export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }
   const [loading, setLoading] = useState(true);
 
   const fetchNotifications = useCallback(() => {
+    if (!user?.phone) {
+      setLoading(false);
+      return;
+    }
     api
       .get('/api/v1/notifications', {
         params: {
-          phone: user?.phone || '9366128220',
+          phone: user.phone,
           programId: activeProgramId,
         },
       })
@@ -44,9 +48,10 @@ export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }
 
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+    if (!user?.phone) return;
     api
       .put('/api/v1/notifications/read-all', {
-        phone: user?.phone || '9366128220',
+        phone: user.phone,
         programId: activeProgramId,
       })
       .catch(() => {});
@@ -56,7 +61,8 @@ export const NotificationScreen: React.FC<any> = ({ navigation: propNavigation }
     setNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, read: true } : item))
     );
-    api.put(`/api/v1/notifications/${id}/read`, { phone: user?.phone || '9366128220' }).catch(() => {});
+    if (!user?.phone) return;
+    api.put(`/api/v1/notifications/${id}/read`, { phone: user.phone }).catch(() => {});
   };
 
   const getIconForType = (type: string) => {

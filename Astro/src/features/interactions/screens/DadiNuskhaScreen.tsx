@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '~/shared/api';
+import { useDynamicFaqs } from '~/shared/hooks/useDynamicFaqs';
 import {
   View,
   Text,
@@ -196,7 +197,7 @@ export const DadiNuskhaScreen = () => {
 
   const currentRemedy = remedies.find(r => r.category === activeCategory) || remedies[0];
 
-  const faqs = [
+  const fallbackFaqs = [
     {
       q: 'Are all Ayurvedic home remedies safe in the first trimester?',
       a: 'Gentle, cooling satvik remedies like lemon water, coconut water, saunf, and soaked raisins are completely safe. However, strong heating spices (like large amounts of fenugreek, raw ginger concentrate, or castor oil) must be avoided in early pregnancy.',
@@ -222,6 +223,8 @@ export const DadiNuskhaScreen = () => {
       a: 'If vomiting is so severe that you cannot keep fluids down for 12 hours (hyperemesis), if heartburn is accompanied by right upper abdominal pain, or if leg swelling is sudden and asymmetrical, consult your doctor immediately.',
     },
   ];
+
+  const { faqs } = useDynamicFaqs('dadi_nuskha', fallbackFaqs, isHindi);
 
   return (
     <SafeAreaView style={styles.safeArea}>

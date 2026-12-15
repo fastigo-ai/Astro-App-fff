@@ -47,9 +47,20 @@ export const DashboardScreen = () => {
     (activeProgramId === 'garbhadhaan' ? activeSubscriptions?.garbhdhaan_sanskar : undefined);
   const isCourseSubscribed = isProgramSubscribed(activeProgramId);
   const courseEndRaw = courseSub?.expiresAt || courseSub?.endDate;
-  const courseDaysRemaining = courseEndRaw
-    ? Math.max(0, Math.ceil((new Date(courseEndRaw).getTime() - Date.now()) / 86400000))
-    : daysRemaining;
+  const courseDaysRemaining =
+    typeof courseSub?.daysRemaining === 'number'
+      ? courseSub.daysRemaining
+      : courseEndRaw
+      ? Math.max(0, Math.ceil((new Date(courseEndRaw).getTime() - Date.now()) / 86400000))
+      : courseSub?.startDate
+      ? Math.max(
+          0,
+          (courseSub.durationDays || (courseSub.durationMonths || 3) * 30) -
+            Math.max(0, Math.floor((Date.now() - new Date(courseSub.startDate).getTime()) / 86400000))
+        )
+      : courseSub
+      ? courseSub.durationDays || (courseSub.durationMonths || 3) * 30
+      : daysRemaining;
   const isCourseExpired =
     isPlanExpired || (typeof courseDaysRemaining === 'number' && courseDaysRemaining <= 0 && !!courseSub);
 

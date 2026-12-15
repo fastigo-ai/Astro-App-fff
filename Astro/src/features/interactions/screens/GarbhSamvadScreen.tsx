@@ -8,6 +8,7 @@ import {
   Animated,
   Vibration,
   Platform,
+  PermissionsAndroid,
   TextInput,
   Alert,
 } from 'react-native';
@@ -33,15 +34,27 @@ import {
   Moon,
   Compass
 } from 'lucide-react-native';
+import Video from 'react-native-video';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 
+const getSound = (): any | null => {
+  try {
+    const mod = require('react-native-nitro-sound');
+    const sound = mod?.default || mod?.Sound;
+    return sound || null;
+  } catch {
+    return null;
+  }
+};
+
 interface SamvadScript {
   id: string;
-  category: 'morning' | 'virtue' | 'father' | 'night';
+  courseId?: string;
+  category: string;
   categoryLabelHi: string;
   categoryLabelEn: string;
-  iconName: string;
+  iconName?: string;
   titleHi: string;
   titleEn: string;
   guideHi: string;
@@ -49,6 +62,8 @@ interface SamvadScript {
   scriptHi: string;
   scriptEn: string;
   sanskritVerse?: string;
+  audioUrlHi?: string;
+  audioUrlEn?: string;
 }
 
 const SCRIPTS: SamvadScript[] = [
@@ -118,12 +133,16 @@ export const GarbhSamvadScreen = () => {
   const isHindi = i18n.language === 'hi';
   const user = useAuthStore(state => state.user);
 
+  const [scripts, setScripts] = useState<SamvadScript[]>(SCRIPTS);
   const [selectedScript, setSelectedScript] = useState<SamvadScript>(SCRIPTS[0]);
   const [useHindiText, setUseHindiText] = useState(isHindi);
+  const [isPlayingGuide, setIsPlayingGuide] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [recordedAudioReady, setRecordedAudioReady] = useState(false);
-  const [isPlayingRecorded, setIsPlayingRecorded] = useState(false);
+  const [recordedFilePath, setRecordedFilePath] = useState<string | null>(null);
+  const [playingNoteId, setPlayingNoteId] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
   const [momNote, setMomNote] = useState('');
   const [savedNotes, setSavedNotes] = useState<any[]>([]);
 
@@ -132,13 +151,54 @@ export const GarbhSamvadScreen = () => {
 
   useEffect(() => {
     loadSavedNotes();
-  }, []);
+  }, [user?.phone]);
+
+  useEffect(() => {
+    let active = true;
+    const courseId = user?.selected_module;
+    api
+      .get('/api/v1/content/samvad', { params: courseId ? { courseId } : undefined })
+      .then((res) => {
+        const list = res?.data?.data;
+        if (active && Array.isArray(list) && list.length > 0) {
+          setScripts(list);
+          setSelectedScript(list[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.selected_module]);
 
   const loadSavedNotes = async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
         setSavedNotes(JSON.parse(stored));
+      }
+
+      if (user?.phone) {
+        const res = await api.get('/api/v1/mom/samvad', { params: { phone: user.phone } }).catch(() => null);
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          const formatted = res.data.data.map((item: any) => ({
+            id: item._id || item.id || `samvad_${Date.now()}`,
+            category: item.category || 'Samvad',
+            title: item.title || 'Womb Conversation',
+            momNote: item.momNote || '',
+            durationSeconds: item.durationSeconds || 0,
+            audioUrl: item.audioUrl || '',
+            date: item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString(useHindiText ? 'hi-IN' : 'en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+              : 'Recent',
+          }));
+          setSavedNotes(formatted);
+          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(formatted));
+        }
       }
     } catch (e) {
       console.warn('Error loading samvad notes:', e);
@@ -185,65 +245,202 @@ export const GarbhSamvadScreen = () => {
     } catch (e) {}
   };
 
-  const handleToggleRecord = () => {
-    if (!isRecording) {
-      setRecordSeconds(0);
-      setIsRecording(true);
-      setRecordedAudioReady(false);
-      safeVibrate([0, 50, 50, 50]);
-    } else {
-      setIsRecording(false);
-      setRecordedAudioReady(true);
-      safeVibrate(50);
+  useEffect(() => {
+    return () => {
+      const sound = getSound();
+      if (sound) {
+        try {
+          sound.stopRecorder?.().catch?.(() => {});
+          sound.stopPlayer?.().catch?.(() => {});
+          sound.removePlaybackEndListener?.();
+        } catch {}
+      }
+    };
+  }, []);
+
+  const requestMicPermission = async (): Promise<boolean> => {
+    if (Platform.OS !== 'android') return true;
+    try {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+        {
+          title: useHindiText ? 'माइक्रोफोन की अनुमति' : 'Microphone Permission',
+          message: useHindiText
+            ? 'गर्भ संवाद में अपनी आवाज़ रिकॉर्ड करने के लिए माइक की अनुमति आवश्यक है।'
+            : 'AstroBaby needs microphone access to record your voice message for your baby.',
+          buttonPositive: useHindiText ? 'अनुमति दें' : 'Allow',
+          buttonNegative: useHindiText ? 'रद्द करें' : 'Deny',
+        }
+      );
+      return granted === PermissionsAndroid.RESULTS.GRANTED;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleTogglePlayNote = async (noteId: string, uri?: string) => {
+    if (!uri) return;
+    const sound = getSound();
+    if (!sound) {
       Alert.alert(
-        useHindiText ? 'रिकॉर्डिंग पूरी हुई 🎙️' : 'Voice Message Recorded 🎙️',
-        useHindiText 
-          ? `आपने ${recordSeconds} सेकंड का संदेश रिकॉर्ड किया है। इसे नीचे सुरक्षित कर सकते हैं।`
-          : `Recorded ${recordSeconds}s of your voice to baby. You can save it to your keepsake diary.`
+        useHindiText ? 'रीबिल्ड आवश्यक' : 'App Rebuild Needed',
+        useHindiText
+          ? 'वॉइस प्लेबैक के लिए कृपया ऐप को रीबिल्ड करें।'
+          : 'Please rebuild the Android app once to enable native voice playback.'
+      );
+      return;
+    }
+    try {
+      if (playingNoteId === noteId) {
+        await sound.stopPlayer();
+        sound.removePlaybackEndListener();
+        setPlayingNoteId(null);
+        return;
+      }
+      if (playingNoteId) {
+        await sound.stopPlayer().catch(() => {});
+      }
+      setPlayingNoteId(noteId);
+      await sound.startPlayer(uri);
+      sound.removePlaybackEndListener();
+      sound.addPlaybackEndListener(() => {
+        setPlayingNoteId(null);
+        sound.removePlaybackEndListener();
+      });
+    } catch (err) {
+      setPlayingNoteId(null);
+      Alert.alert(
+        useHindiText ? 'ऑडियो त्रुटि' : 'Playback Error',
+        useHindiText ? 'यह वॉइस नोट अभी चलाया नहीं जा सका।' : 'Could not play this voice note right now.'
       );
     }
   };
 
-  const handleSaveToDiary = async () => {
-    const newEntry = {
-      id: `samvad_${Date.now()}`,
-      category: selectedScript.categoryLabelEn,
-      title: useHindiText ? selectedScript.titleHi : selectedScript.titleEn,
-      momNote: momNote.trim() || (useHindiText ? 'शिशु से स्नेहपूर्ण संवाद' : 'Heartfelt womb conversation'),
-      durationSeconds: recordSeconds,
-      date: new Date().toLocaleDateString(useHindiText ? 'hi-IN' : 'en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    };
+  const handleToggleRecord = async () => {
+    if (!isRecording) {
+      const allowed = await requestMicPermission();
+      if (!allowed) {
+        Alert.alert(
+          useHindiText ? 'अनुमति आवश्यक' : 'Permission Required',
+          useHindiText ? 'कृपया सेटिंग्स से माइक्रोफोन की अनुमति दें।' : 'Please allow microphone access to record your voice.'
+        );
+        return;
+      }
+      const sound = getSound();
+      try {
+        if (playingNoteId && sound) {
+          await sound.stopPlayer().catch(() => {});
+          setPlayingNoteId(null);
+        }
+        setRecordSeconds(0);
+        setRecordedAudioReady(false);
+        setRecordedFilePath(null);
+        if (sound) {
+          await sound.startRecorder();
+        }
+        setIsRecording(true);
+        safeVibrate([0, 50, 50, 50]);
+      } catch (err) {
+        Alert.alert(
+          useHindiText ? 'रिकॉर्डिंग त्रुटि' : 'Recording Error',
+          useHindiText ? 'माइक्रोफोन शुरू नहीं हो सका।' : 'Unable to start microphone recording.'
+        );
+      }
+    } else {
+      const sound = getSound();
+      try {
+        const resultPath = sound ? await sound.stopRecorder() : null;
+        setIsRecording(false);
+        setRecordedFilePath(resultPath || null);
+        setRecordedAudioReady(true);
+        safeVibrate(50);
+        Alert.alert(
+          useHindiText ? 'रिकॉर्डिंग पूरी हुई 🎙️' : 'Voice Message Recorded 🎙️',
+          useHindiText
+            ? `आपने ${recordSeconds} सेकंड का संदेश रिकॉर्ड किया है। इसे नीचे सुनें या डायरी में सुरक्षित करें।`
+            : `Recorded ${recordSeconds}s of your voice to baby. Preview or save it to your keepsake diary.`
+        );
+      } catch (err) {
+        setIsRecording(false);
+      }
+    }
+  };
 
-    const updated = [newEntry, ...savedNotes];
-    setSavedNotes(updated);
-    setMomNote('');
-    setRecordedAudioReady(false);
+  const handleSaveToDiary = async () => {
+    if (savingNote) return;
+    setSavingNote(true);
+    let finalAudioUrl = recordedFilePath || '';
 
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      await api.post('/api/v1/mom/samvad', {
-        phone: user?.phone || '9366128220',
-        category: selectedScript.category,
-        title: newEntry.title,
-        promptSnippet: selectedScript.scriptEn.substring(0, 100),
-        momNote: newEntry.momNote,
-        hasAudioRecording: recordSeconds > 0,
+      if (recordedFilePath) {
+        try {
+          const formData = new FormData();
+          const normalizedUri =
+            recordedFilePath.startsWith('file://') || recordedFilePath.startsWith('http')
+              ? recordedFilePath
+              : `file://${recordedFilePath}`;
+          formData.append('file', {
+            uri: normalizedUri,
+            name: `samvad_${Date.now()}.m4a`,
+            type: 'audio/mp4',
+          } as any);
+          const uploadRes = await api.post('/api/v1/mom/samvad/audio', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          if (uploadRes?.data?.success && uploadRes.data.url) {
+            finalAudioUrl = uploadRes.data.url;
+          }
+        } catch (uploadErr) {
+          console.warn('Voice note upload failed, keeping local path:', uploadErr);
+        }
+      }
+
+      const newEntry = {
+        id: `samvad_${Date.now()}`,
+        category: selectedScript.categoryLabelEn,
+        title: useHindiText ? selectedScript.titleHi : selectedScript.titleEn,
+        momNote: momNote.trim() || (useHindiText ? 'शिशु से स्नेहपूर्ण संवाद' : 'Heartfelt womb conversation'),
         durationSeconds: recordSeconds,
-      });
+        audioUrl: finalAudioUrl,
+        date: new Date().toLocaleDateString(useHindiText ? 'hi-IN' : 'en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+      };
+
+      const updated = [newEntry, ...savedNotes];
+      setSavedNotes(updated);
+      setMomNote('');
+      setRecordedAudioReady(false);
+      setRecordedFilePath(null);
+      setRecordSeconds(0);
+
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      if (user?.phone) {
+        await api.post('/api/v1/mom/samvad', {
+          phone: user.phone,
+          category: selectedScript.category,
+          title: newEntry.title,
+          promptSnippet: selectedScript.scriptEn.substring(0, 100),
+          momNote: newEntry.momNote,
+          hasAudioRecording: Boolean(finalAudioUrl || newEntry.durationSeconds > 0),
+          durationSeconds: newEntry.durationSeconds,
+          audioUrl: finalAudioUrl || undefined,
+        });
+      }
+
+      Alert.alert(
+        useHindiText ? 'डायरी में सुरक्षित 🪷' : 'Saved to Baby Diary 🪷',
+        useHindiText
+          ? 'यह संवाद और आपकी आवाज़ आपके शिशु के गर्भ संस्कार इतिहास में संजोई गई।'
+          : 'This heartfelt dialogue & voice note has been preserved in your baby’s keepsake.'
+      );
     } catch (e) {
       console.warn('Backend sync failed, saved locally:', e);
+    } finally {
+      setSavingNote(false);
     }
-
-    Alert.alert(
-      useHindiText ? 'डायरी में सुरक्षित 🪷' : 'Saved to Baby Diary 🪷',
-      useHindiText
-        ? 'यह संवाद आपके शिशु के गर्भ संस्कार इतिहास में सदा के लिए संजोया गया।'
-        : 'This heartfelt dialogue has been preserved in your baby’s journey keepsake.'
-    );
   };
 
   return (
@@ -297,7 +494,7 @@ export const GarbhSamvadScreen = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryScroll}
         >
-          {SCRIPTS.map(s => {
+          {scripts.map(s => {
             const isSelected = selectedScript.id === s.id;
             return (
               <TouchableOpacity
@@ -308,6 +505,7 @@ export const GarbhSamvadScreen = () => {
                 ]}
                 onPress={() => {
                   setSelectedScript(s);
+                  setIsPlayingGuide(false);
                   safeVibrate(25);
                 }}
               >
@@ -347,6 +545,48 @@ export const GarbhSamvadScreen = () => {
           <Text style={styles.scriptBody}>
             {useHindiText ? selectedScript.scriptHi : selectedScript.scriptEn}
           </Text>
+
+          {(() => {
+            const guideAudioUrl =
+              (useHindiText ? selectedScript.audioUrlHi : selectedScript.audioUrlEn) ||
+              selectedScript.audioUrlHi ||
+              selectedScript.audioUrlEn;
+            if (!guideAudioUrl) return null;
+            return (
+              <View style={styles.guideAudioWrap}>
+                <TouchableOpacity
+                  style={styles.guideAudioBtn}
+                  onPress={() => setIsPlayingGuide((prev) => !prev)}
+                  activeOpacity={0.85}
+                >
+                  <Volume2 size={16} color="#FFFFFF" />
+                  <Text style={styles.guideAudioBtnText}>
+                    {isPlayingGuide
+                      ? useHindiText
+                        ? 'गाइड ऑडियो रोकें'
+                        : 'Pause Guided Audio'
+                      : useHindiText
+                        ? 'गाइड ऑडियो सुनें'
+                        : 'Listen to Guided Audio'}
+                  </Text>
+                  {isPlayingGuide ? (
+                    <Pause size={15} color="#FFFFFF" />
+                  ) : (
+                    <Play size={15} color="#FFFFFF" />
+                  )}
+                </TouchableOpacity>
+                {isPlayingGuide && (
+                  <Video
+                    source={{ uri: guideAudioUrl }}
+                    paused={!isPlayingGuide}
+                    onEnd={() => setIsPlayingGuide(false)}
+                    onError={() => setIsPlayingGuide(false)}
+                    style={{ width: 0, height: 0 }}
+                  />
+                )}
+              </View>
+            );
+          })()}
         </View>
 
         {/* Voice Recording / Diary Section */}
@@ -392,6 +632,28 @@ export const GarbhSamvadScreen = () => {
                 : (useHindiText ? 'टैप करके बोलना शुरू करें' : 'Tap to start speaking')}
           </Text>
 
+          {recordedAudioReady && recordedFilePath && (
+            <TouchableOpacity
+              style={styles.previewAudioBtn}
+              onPress={() => handleTogglePlayNote('preview', recordedFilePath)}
+            >
+              {playingNoteId === 'preview' ? (
+                <Pause size={15} color="#B45309" />
+              ) : (
+                <Play size={15} color="#B45309" />
+              )}
+              <Text style={styles.previewAudioText}>
+                {playingNoteId === 'preview'
+                  ? useHindiText
+                    ? 'रिकॉर्डिंग रोकें'
+                    : 'Stop Preview'
+                  : useHindiText
+                    ? 'अपनी रिकॉर्डिंग सुनें'
+                    : 'Preview Recorded Voice'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
           {/* Mom’s Personal Reflection Note */}
           <View style={styles.inputBox}>
             <TextInput
@@ -406,12 +668,19 @@ export const GarbhSamvadScreen = () => {
 
           {/* Save Button */}
           <TouchableOpacity
-            style={styles.saveKeepsakeBtn}
+            style={[styles.saveKeepsakeBtn, savingNote && { opacity: 0.7 }]}
             onPress={handleSaveToDiary}
+            disabled={savingNote}
           >
             <Bookmark size={18} color="#FFF" />
             <Text style={styles.saveKeepsakeBtnText}>
-              {useHindiText ? 'शिशु की डायरी में संजोएं (Save Keepsake)' : 'Save to Baby Keepsake Diary'}
+              {savingNote
+                ? useHindiText
+                  ? 'सहेजा जा रहा है...'
+                  : 'Saving Voice & Note...'
+                : useHindiText
+                  ? 'शिशु की डायरी में संजोएं (Save Keepsake)'
+                  : 'Save to Baby Keepsake Diary'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -434,13 +703,34 @@ export const GarbhSamvadScreen = () => {
                 </View>
                 <Text style={styles.noteTitle}>{note.title}</Text>
                 <Text style={styles.noteContent}>{note.momNote}</Text>
-                {note.durationSeconds > 0 && (
-                  <View style={styles.audioBadge}>
-                    <Volume2 size={14} color="#D97706" />
+                {(note.durationSeconds > 0 || Boolean(note.audioUrl)) && (
+                  <TouchableOpacity
+                    style={styles.audioBadge}
+                    onPress={() => note.audioUrl && handleTogglePlayNote(note.id, note.audioUrl)}
+                    disabled={!note.audioUrl}
+                    activeOpacity={0.75}
+                  >
+                    {note.audioUrl ? (
+                      playingNoteId === note.id ? (
+                        <Pause size={14} color="#D97706" />
+                      ) : (
+                        <Play size={14} color="#D97706" />
+                      )
+                    ) : (
+                      <Volume2 size={14} color="#D97706" />
+                    )}
                     <Text style={styles.audioBadgeText}>
-                      Voice Note • {note.durationSeconds}s
+                      {note.audioUrl
+                        ? playingNoteId === note.id
+                          ? useHindiText
+                            ? `रोकें • ${note.durationSeconds || 0}s`
+                            : `Playing... • ${note.durationSeconds || 0}s`
+                          : useHindiText
+                            ? `वॉइस नोट सुनें • ${note.durationSeconds || 0}s`
+                            : `Play Voice Note • ${note.durationSeconds || 0}s`
+                        : `Voice Note • ${note.durationSeconds}s`}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 )}
               </View>
             ))}
@@ -757,6 +1047,45 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#4B5563',
     lineHeight: 18,
+  },
+  guideAudioWrap: {
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#FEF3C7',
+  },
+  guideAudioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D97706',
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    gap: 8,
+  },
+  guideAudioBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  previewAudioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    gap: 6,
+    marginBottom: 14,
+  },
+  previewAudioText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#B45309',
   },
   audioBadge: {
     flexDirection: 'row',

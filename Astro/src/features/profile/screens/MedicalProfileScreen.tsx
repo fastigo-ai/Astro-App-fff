@@ -28,12 +28,12 @@ import {
 type Props = NativeStackScreenProps<AppStackParamList, 'MedicalProfile'>;
 
 export const MedicalProfileScreen: React.FC<Props> = ({ navigation }) => {
-  const [doctorName, setDoctorName] = useState('Dr. Radhika Sen');
-  const [hospitalName, setHospitalName] = useState('Apollo Cradle Maternity Hospital');
-  const [doctorPhone, setDoctorPhone] = useState('+91 98765 43210');
-  const [bloodGroup, setBloodGroup] = useState('B+');
-  const [medicalConditions, setMedicalConditions] = useState('Mild Morning Sickness, Normal Blood Pressure');
-  const [allergies, setAllergies] = useState('None');
+  const [doctorName, setDoctorName] = useState('');
+  const [hospitalName, setHospitalName] = useState('');
+  const [doctorPhone, setDoctorPhone] = useState('');
+  const [bloodGroup, setBloodGroup] = useState('');
+  const [medicalConditions, setMedicalConditions] = useState('');
+  const [allergies, setAllergies] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -49,6 +49,8 @@ export const MedicalProfileScreen: React.FC<Props> = ({ navigation }) => {
         if (d.hospitalName) setHospitalName(d.hospitalName);
         if (d.doctorPhone) setDoctorPhone(d.doctorPhone);
         if (d.bloodGroup) setBloodGroup(d.bloodGroup);
+        if (d.medicalConditions) setMedicalConditions(d.medicalConditions);
+        if (d.allergies) setAllergies(d.allergies);
       }
     } catch (e) {
       // fallback

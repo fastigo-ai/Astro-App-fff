@@ -75,8 +75,16 @@ export const ActivityScreen = () => {
   const courseMeta = getCourseMetaForProgram(normalizedProgId);
   const isEnrolled = isProgramSubscribed(normalizedProgId);
   const activeSub = activeSubscriptions[normalizedProgId] || activeSubscriptions[activeProgramId];
+  const courseDaysLeft =
+    typeof activeSub?.daysRemaining === 'number'
+      ? activeSub.daysRemaining
+      : activeSub?.expiresAt || activeSub?.endDate
+      ? Math.max(0, Math.ceil((new Date(activeSub.expiresAt || activeSub.endDate).getTime() - Date.now()) / 86400000))
+      : activeSub
+      ? activeSub.durationDays || (activeSub.durationMonths || 3) * 30
+      : daysRemaining;
   const planBadgeText = isEnrolled
-    ? `${activeSub?.planName ? activeSub.planName : 'Active Plan'}${typeof daysRemaining === 'number' && daysRemaining > 0 ? ` • ${daysRemaining}d left` : ''}`
+    ? `${activeSub?.planName ? activeSub.planName : 'Active Plan'}${typeof courseDaysLeft === 'number' && courseDaysLeft > 0 ? ` • ${courseDaysLeft}d left` : ''}`
     : 'Preview Routine';
 
   const courseActivities = getCourseActivitiesForProgram(normalizedProgId);

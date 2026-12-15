@@ -10,35 +10,49 @@ import { MainTabParamList } from '~/app/navigation/types';
 export const BabyGrowthCard = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<MainTabParamList>>();
-  // In reality, this would be fetched from user profile (e.g., user.profileType === 'pregnant')
-  const isPregnant = true;
   const user = useAuthStore(state => state.user);
+  const journeyData = useAuthStore(state => state.journeyData);
   const subscriptionStatus = useAuthStore(state => state.subscriptionStatus);
-  const userName = user?.name || "Mumma"; 
+  const isPregnant = !journeyData?.stage || journeyData.stage === 'pregnant';
+  const userName = user?.name || "Mumma";
 
   if (!isPregnant) {
     return null; // Don't show if not pregnant
   }
 
-  // Calculate real-time gestational age
-  const lmpDateStr = user?.lmp_date;
-  let weeks = 3;
-  let days = 6;
-  let totalDays = 27;
+  // Calculate real-time gestational age from LMP / EDD / confirmed_month
+  const lmpDateStr = journeyData?.lmp_date || user?.lmp_date;
+  let weeks = 0;
+  let days = 0;
+  let totalDays = 0;
   let trimester = '1st';
 
   if (lmpDateStr) {
     const lmp = new Date(lmpDateStr);
     const today = new Date();
     const diffTime = today.getTime() - lmp.getTime();
-    if (diffTime > 0) {
+    if (!isNaN(lmp.getTime()) && diffTime > 0) {
       totalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
       weeks = Math.floor(totalDays / 7);
       days = totalDays % 7;
-      if (weeks >= 28) trimester = '3rd';
-      else if (weeks >= 14) trimester = '2nd';
     }
+  } else if (journeyData?.confirmed_month) {
+    totalDays = Math.max(7, (journeyData.confirmed_month - 1) * 30 + 15);
+    weeks = Math.floor(totalDays / 7);
+    days = totalDays % 7;
   }
+
+  if (weeks >= 28) trimester = '3rd';
+  else if (weeks >= 14) trimester = '2nd';
+
+  // Estimate size & weight dynamically by gestational week
+  const estSizeLabel =
+    weeks >= 36 ? '~48cm / ~2.9kg' :
+    weeks >= 28 ? '~38cm / ~1.1kg' :
+    weeks >= 20 ? '~25cm / ~300g' :
+    weeks >= 12 ? '~6cm / ~14g' :
+    weeks >= 8 ? '~1.6cm / ~1g' :
+    weeks > 0 ? '~2mm / <1g' : '--';
 
   return (
     <View style={styles.container}>
@@ -78,14 +92,14 @@ export const BabyGrowthCard = () => {
 
           <View style={styles.statPill}>
             <Text style={styles.statLabel}>{t('dashboard.heightWeight')}</Text>
-            <Text style={styles.statValue}>1.5mm/&lt;1g</Text>
+            <Text style={styles.statValue}>{estSizeLabel}</Text>
           </View>
         </View>
 
         {/* Concise Bulleted Metrics (Replacing paragraph text) */}
         <View style={styles.metricsBox}>
           <Text style={styles.metricItem}>• Gestation: {totalDays} days in womb ({trimester} Trimester)</Text>
-          <Text style={styles.metricItem}>• Est. Size: 1.5mm • Weight: &lt;1g</Text>
+          <Text style={styles.metricItem}>• Est. Size & Weight: {estSizeLabel}</Text>
           <Text style={styles.metricItem}>• Stage: Week {weeks}, Day {days}</Text>
         </View>
 
@@ -151,7 +165,7 @@ export const BabyGrowthCard = () => {
             activeOpacity={0.8}
           >
             <Lock size={14} color="#854D0E" style={styles.lockIcon} />
-            <Text style={styles.trialButtonText}>3-day free trial</Text>
+            <Text style={styles.trialButtonText}>{t('dashboard.unlockPlan', 'Unlock Your Plan')}</Text>
           </TouchableOpacity>
         )}
       </View>

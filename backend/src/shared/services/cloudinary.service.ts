@@ -30,9 +30,11 @@ export interface CloudinaryFileResult {
  */
 export class CloudinaryStreamStorage implements StorageEngine {
   private folder: string;
+  private resourceType: 'image' | 'video' | 'auto';
 
-  constructor(folder = 'astrobaby/avatars') {
+  constructor(folder = 'astrobaby/avatars', resourceType: 'image' | 'video' | 'auto' = 'image') {
     this.folder = folder;
+    this.resourceType = resourceType;
   }
 
   _handleFile(
@@ -46,15 +48,19 @@ export class CloudinaryStreamStorage implements StorageEngine {
       return cb(new Error('Cloudinary credentials are not configured in .env'));
     }
 
+    const uploadOptions: Record<string, any> = {
+      folder: this.folder,
+      resource_type: this.resourceType,
+    };
+    if (this.resourceType === 'image') {
+      uploadOptions.allowed_formats = ['jpg', 'jpeg', 'png', 'webp', 'heic'];
+      uploadOptions.transformation = [
+        { width: 900, height: 900, crop: 'limit', quality: 'auto', fetch_format: 'auto' },
+      ];
+    }
+
     const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: this.folder,
-        resource_type: 'image',
-        allowed_formats: ['jpg', 'jpeg', 'png', 'webp', 'heic'],
-        transformation: [
-          { width: 600, height: 600, crop: 'limit', quality: 'auto', fetch_format: 'auto' },
-        ],
-      },
+      uploadOptions,
       (error, result?: UploadApiResponse) => {
         if (error) {
           console.error('[CloudinaryStorage] Direct Stream Upload Error:', error);
@@ -96,5 +102,6 @@ export class CloudinaryStreamStorage implements StorageEngine {
 }
 
 export const cloudinaryStreamStorage = new CloudinaryStreamStorage();
+export const cloudinaryMediaStorage = new CloudinaryStreamStorage('astrobaby/media', 'auto');
 export { cloudinary };
 

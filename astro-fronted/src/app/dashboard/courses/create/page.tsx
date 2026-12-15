@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Save, Sparkles, BookOpen, Sliders, UserCheck, Layers, Plus } from 'lucide-react';
 import Header from '@/components/Header';
+import CourseMobilePreview from '@/components/CourseMobilePreview';
 import { api } from '@/lib/api';
 
 const DEFAULT_CATEGORIES = [
@@ -62,6 +63,9 @@ export default function CreateCoursePage() {
     durationMonths: 6,
     price: 2499,
     originalPrice: 4499,
+    gstPercent: 18,
+    gstInclusive: true,
+    platformFee: 0,
     // Mobile App Screen Dynamic Experience Config
     taglinePill: '',
     timelineMode: 'pregnancy_months',
@@ -97,6 +101,25 @@ export default function CreateCoursePage() {
     showTools: true,
   });
 
+  const [tiers, setTiers] = useState([
+    {
+      id: 'tier_90d',
+      name: '90 Days Plan',
+      durationDays: 90,
+      originalPrice: 3999,
+      calculatedPrice: 1999,
+      featuresText: 'Daily Vedic routine & audios\nDoctor Q&A support',
+    },
+    {
+      id: 'tier_180d',
+      name: '180 Days Complete',
+      durationDays: 180,
+      originalPrice: 5999,
+      calculatedPrice: 2999,
+      featuresText: 'Full 180-day curriculum\nLive Zoom masterclasses',
+    },
+  ]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -114,6 +137,12 @@ export default function CreateCoursePage() {
 
       await api.createCourse({
         ...formData,
+        tiers: tiers.map((t) => ({
+          ...t,
+          duration: `${t.durationDays} Days`,
+          durationMonths: Math.max(1, Math.round(t.durationDays / 30)),
+          features: String(t.featuresText || '').split('\n').map((s) => s.trim()).filter(Boolean),
+        })),
         cardHighlights,
       });
       router.push('/dashboard/courses');
@@ -312,6 +341,120 @@ export default function CreateCoursePage() {
                 onChange={(e) => setFormData({ ...formData, durationMonths: Number(e.target.value) })}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-saffron-500"
               />
+            </div>
+          </div>
+
+          {/* Pricing & GST Breakdown */}
+          <div className="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+              Pricing, GST &amp; Multi-Day Plans
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">GST (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={28}
+                  value={formData.gstPercent}
+                  onChange={(e) => setFormData({ ...formData, gstPercent: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">GST Mode</label>
+                <select
+                  value={formData.gstInclusive ? 'inclusive' : 'exclusive'}
+                  onChange={(e) => setFormData({ ...formData, gstInclusive: e.target.value === 'inclusive' })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900"
+                >
+                  <option value="inclusive">GST Included in Price</option>
+                  <option value="exclusive">Add GST Extra on Top</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Platform Fee (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.platformFee}
+                  onChange={(e) => setFormData({ ...formData, platformFee: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800">Different Day Plans for Same Course</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTiers([
+                      ...tiers,
+                      {
+                        id: `tier_${Date.now()}`,
+                        name: '30 Days Starter',
+                        durationDays: 30,
+                        originalPrice: 1999,
+                        calculatedPrice: 999,
+                        featuresText: 'Full 30-day access',
+                      },
+                    ])
+                  }
+                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Day Plan
+                </button>
+              </div>
+              {tiers.map((t, idx) => (
+                <div key={t.id} className="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-white p-3 rounded-xl border border-emerald-100">
+                  <input
+                    type="text"
+                    value={t.name}
+                    onChange={(e) => {
+                      const next = [...tiers];
+                      next[idx] = { ...next[idx], name: e.target.value };
+                      setTiers(next);
+                    }}
+                    placeholder="Plan Name"
+                    className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold"
+                  />
+                  <input
+                    type="number"
+                    value={t.durationDays}
+                    onChange={(e) => {
+                      const next = [...tiers];
+                      next[idx] = { ...next[idx], durationDays: Number(e.target.value) || 30 };
+                      setTiers(next);
+                    }}
+                    placeholder="Days (e.g. 90)"
+                    className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  />
+                  <input
+                    type="number"
+                    value={t.calculatedPrice}
+                    onChange={(e) => {
+                      const next = [...tiers];
+                      next[idx] = { ...next[idx], calculatedPrice: Number(e.target.value) || 0 };
+                      setTiers(next);
+                    }}
+                    placeholder="Sale Price ₹"
+                    className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-bold text-emerald-700"
+                  />
+                  <input
+                    type="number"
+                    value={t.originalPrice}
+                    onChange={(e) => {
+                      const next = [...tiers];
+                      next[idx] = { ...next[idx], originalPrice: Number(e.target.value) || 0 };
+                      setTiers(next);
+                    }}
+                    placeholder="MRP ₹"
+                    className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+              ))}
             </div>
           </div>
 
@@ -660,6 +803,21 @@ export default function CreateCoursePage() {
             </button>
           </div>
         </form>
+
+        {/* Live Mobile App Preview for Course Details & Bill Breakup */}
+        <div className="mt-8">
+          <CourseMobilePreview
+            title={formData.title}
+            subtitle={formData.subtitle}
+            overview={formData.overview}
+            category={formData.category}
+            highlights={[formData.bullet1, formData.bullet2, formData.bullet3]}
+            gstPercent={Number(formData.gstPercent) || 0}
+            gstInclusive={Boolean(formData.gstInclusive)}
+            platformFee={Number(formData.platformFee) || 0}
+            tiers={tiers}
+          />
+        </div>
       </div>
     </div>
   );

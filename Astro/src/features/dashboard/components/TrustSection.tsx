@@ -15,11 +15,7 @@ export const TrustSection = () => {
       </View>
 
       <Text style={styles.paragraph}>
-        Astro Baby Garbh Sanskar is proud of its Authentic Vedic Garbh Sanskar Processes that are carried under the guidance of 'Tapasvi Ved Paathi Brahamins'. It cannot be compared to other fabricated & diluted entertainment activities under the pretense of Garbh Sanskar commonly found on the internet.
-      </Text>
-
-      <Text style={styles.paragraph}>
-        We are proud of our heritage and the efforts to unify modern medical science with ancient Indian Science.
+        Authentic Vedic Garbh Sanskar guided by Tapasvi Acharyas — uniting ancient Indian wisdom with modern prenatal science.
       </Text>
     </View>
   );

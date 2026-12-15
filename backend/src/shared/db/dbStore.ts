@@ -367,6 +367,7 @@ export interface ISamvadNote {
   momNote?: string;
   hasAudioRecording?: boolean;
   durationSeconds?: number;
+  audioUrl?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -435,6 +436,9 @@ export interface IProgramSchemeRecord {
   duration: string;
   durationDays?: number;
   durationMonths?: number;
+  gstPercent?: number;
+  gstInclusive?: boolean;
+  platformFee?: number;
   tools?: {
     id: string;
     title: string;
@@ -640,6 +644,7 @@ export interface IKundliRecord {
   id?: string;
   userId: string;
   phone?: string;
+  programId?: string;
   userName?: string;
   motherName: string;
   fatherName: string;
@@ -749,10 +754,21 @@ export interface IActivityTrackingRecord {
 
 export interface IFaqRecord {
   id: string;
+  _id?: string;
   category: string;
+  screen?: string;
   question: string;
   answer: string;
+  questionHi?: string;
+  answerHi?: string;
   language?: string;
+  askCount?: number;
+  order?: number;
+  status?: 'published' | 'pending';
+  askedBy?: string;
+  is_deleted?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface IDoctorRecord {

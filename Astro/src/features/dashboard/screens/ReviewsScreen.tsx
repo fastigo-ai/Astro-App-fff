@@ -6,51 +6,40 @@ import { ChevronLeft, Star, Heart, Send } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
 import { api } from '~/shared/api';
 
-const INITIAL_REVIEWS = [
-  {
-    id: '1',
-    name: 'Priya Sharma',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200&auto=format&fit=crop',
-    month: '8th Month',
-    rating: 5,
-    text: 'Astro Baby completely transformed my pregnancy journey. The daily Garbhsanskar routines bring me so much peace, and I feel deeply connected with my baby.',
-    type: 'ongoing'
-  },
-  {
-    id: '2',
-    name: 'Anjali Verma',
-    avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?q=80&w=200&auto=format&fit=crop',
-    month: 'Delivered',
-    rating: 5,
-    text: 'I started using this app in my second trimester. The Vedic chanting and logic puzzles kept me sharp and calm. My baby boy was born so peaceful and healthy!',
-    type: 'alumni'
-  },
-  {
-    id: '3',
-    name: 'Sneha Patel',
-    avatar: 'https://images.unsplash.com/photo-1489424731084-a5d8b219a5bb?q=80&w=200&auto=format&fit=crop',
-    month: '4th Month',
-    rating: 5,
-    text: 'The daily diet charts and yoga sessions are so tailored and accurate. It feels like having a personal pregnancy coach in my pocket.',
-    type: 'ongoing'
-  },
-];
-
 export const ReviewsScreen = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const user = useAuthStore(state => state.user);
+  const activeProgramId = useAuthStore(state => state.activeProgramId);
 
-  const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+  const COURSE_FILTER_OPTIONS = [
+    { id: 'all', label: 'All Courses' },
+    { id: 'garbh_sanskar', label: 'Garbh Sanskar' },
+    { id: 'parenting', label: 'Parenting' },
+    { id: 'beej_sanskar', label: 'Beej Sanskar' },
+    { id: 'prodigy', label: 'Prodigy' },
+    { id: 'bal_sanskar', label: 'Bal Sanskar' },
+    { id: 'post_natal', label: 'Post-Natal' },
+  ];
+
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>('all');
+  const [reviewCourseId, setReviewCourseId] = useState<string>(activeProgramId || 'garbh_sanskar');
+  const [selectedRating, setSelectedRating] = useState<number>(5);
   const [newReviewText, setNewReviewText] = useState('');
 
   useEffect(() => {
-    api.get('/api/v1/reviews').then((res) => {
-      if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-        setReviews(res.data.data);
-      }
-    }).catch(() => {});
-  }, []);
+    api
+      .get('/api/v1/reviews', {
+        params: selectedCourseFilter !== 'all' ? { programId: selectedCourseFilter } : undefined,
+      })
+      .then((res) => {
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          setReviews(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, [selectedCourseFilter]);
 
   // Calculate current month from LMP
   const getCurrentMonth = () => {
@@ -77,10 +66,11 @@ export const ReviewsScreen = () => {
 
     const payload = {
       phone: user?.phone,
-      name: user?.name || 'New Mumma',
+      programId: reviewCourseId,
+      name: user?.name || 'Mother',
       avatar: user?.avatar || 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=200&auto=format&fit=crop',
       month: getCurrentMonth(),
-      rating: 5,
+      rating: selectedRating,
       text: newReviewText.trim(),
       type: 'ongoing',
     };
@@ -121,15 +111,71 @@ export const ReviewsScreen = () => {
         <View style={styles.heroSection}>
           <View style={styles.badgeContainer}>
             <Heart size={20} color="#EC4899" fill="#EC4899" />
-            <Text style={styles.badgeText}>Loved by 10,000+ Mothers</Text>
+            <Text style={styles.badgeText}>
+              {reviews.length > 0 ? `${reviews.length} Verified Mother Stories` : 'Mother Community Experiences'}
+            </Text>
           </View>
           <Text style={styles.heroTitle}>Transforming lives, one miracle at a time.</Text>
           <Text style={styles.heroSubtitle}>Hear from expecting mothers experiencing the magic of Garbhsanskar.</Text>
         </View>
 
+        {/* COURSE FILTER CHIPS */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {COURSE_FILTER_OPTIONS.map((opt) => (
+              <TouchableOpacity
+                key={opt.id}
+                onPress={() => setSelectedCourseFilter(opt.id)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: selectedCourseFilter === opt.id ? '#EC4899' : '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: selectedCourseFilter === opt.id ? '#EC4899' : '#E5E7EB',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '600', color: selectedCourseFilter === opt.id ? '#FFFFFF' : '#4B5563' }}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+
         {/* WRITE REVIEW SECTION */}
         <View style={styles.writeReviewCard}>
-          <Text style={styles.writeReviewTitle}>Share your journey with us</Text>
+          <Text style={styles.writeReviewTitle}>Rate & Share Your Course Experience</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <TouchableOpacity key={star} onPress={() => setSelectedRating(star)}>
+                <Star size={22} color="#F59E0B" fill={star <= selectedRating ? '#F59E0B' : 'transparent'} />
+              </TouchableOpacity>
+            ))}
+            <Text style={{ fontSize: 12, color: '#6B7280', marginLeft: 6 }}>{selectedRating}.0 / 5.0</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {COURSE_FILTER_OPTIONS.filter((o) => o.id !== 'all').map((opt) => (
+                <TouchableOpacity
+                  key={opt.id}
+                  onPress={() => setReviewCourseId(opt.id)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: reviewCourseId === opt.id ? '#FDF2F8' : '#F3F4F6',
+                    borderWidth: 1,
+                    borderColor: reviewCourseId === opt.id ? '#EC4899' : '#E5E7EB',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: reviewCourseId === opt.id ? '#BE185D' : '#6B7280' }}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
           <View style={styles.inputContainer}>
             <TextInput
               style={styles.textInput}

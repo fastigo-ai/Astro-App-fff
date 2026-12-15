@@ -2,11 +2,13 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Modal, Linking, Image as RNImage, Alert } from 'react-native';
 import ImagePicker from 'react-native-image-crop-picker';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '~/store/useAuthStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PROGRAMS_DATA } from '~/features/course/data/programsData';
+import { CircularAvatarProgress } from '../components/CircularAvatarProgress';
+import { getProfileCompletion } from '../utils/profileCompletion';
 import { 
   User, 
   Calendar, 
@@ -61,7 +63,20 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
   const hookNavigation = useNavigation();
   const navigation = propNavigation || hookNavigation;
   const user = useAuthStore((state) => state.user);
+  const motherDetails = useAuthStore((state) => state.motherDetails);
+  const fatherDetails = useAuthStore((state) => state.fatherDetails);
+  const doctorDetails = useAuthStore((state) => state.doctorDetails);
   const journeyData = useAuthStore((state) => state.journeyData);
+  const fetchFamilyDetails = useAuthStore((state) => state.fetchFamilyDetails);
+  const completion = getProfileCompletion(user, motherDetails, fatherDetails, journeyData, doctorDetails);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (user?.phone) {
+        fetchFamilyDetails().catch(() => {});
+      }
+    }, [user?.phone, fetchFamilyDetails])
+  );
   const logout = useAuthStore((state) => state.logout);
   const subscriptionStatus = useAuthStore((state) => state.subscriptionStatus);
   const activeSubscriptions = useAuthStore((state) => state.activeSubscriptions);
@@ -240,13 +255,21 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
           </TouchableOpacity>
 
           <View style={styles.avatarContainer}>
-            {user?.avatar ? (
-              <RNImage source={{ uri: user.avatar }} style={styles.avatarImage} />
-            ) : (
-              <View style={styles.avatarFallback}>
-                <Text style={styles.avatarText}>{initials}</Text>
-              </View>
-            )}
+            <CircularAvatarProgress
+              size={106}
+              strokeWidth={4.5}
+              percent={completion.percent}
+              progressColor={completion.ringColor}
+              trackColor="#E5E7EB"
+            >
+              {user?.avatar ? (
+                <RNImage source={{ uri: user.avatar }} style={styles.avatarImage} />
+              ) : (
+                <View style={styles.avatarFallback}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+              )}
+            </CircularAvatarProgress>
             {/* Edit avatar button */}
             <TouchableOpacity 
               style={styles.editAvatarBadge}
@@ -269,6 +292,62 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
         </View>
 
         <View style={styles.contentSection}>
+          {/* Profile Completion Card */}
+          <View style={styles.completionCard}>
+            <View style={styles.completionHeaderRow}>
+              <Text style={styles.completionTitle}>
+                {isHindi ? 'प्रोफ़ाइल पूर्णता' : 'Profile Completion'}
+              </Text>
+              <Text style={[styles.completionPercent, { color: completion.ringColor }]}>
+                {completion.percent}%
+              </Text>
+            </View>
+            <View style={styles.completionTrack}>
+              <View
+                style={[
+                  styles.completionFill,
+                  { width: `${completion.percent}%`, backgroundColor: completion.ringColor },
+                ]}
+              />
+            </View>
+            <Text style={styles.completionSub}>
+              {completion.percent >= 100
+                ? isHindi
+                  ? 'आपकी सभी जानकारी (माँ, पार्टनर व मेडिकल) पूर्ण रूप से सुरक्षित है।'
+                  : 'All Mother, Partner & Medical details are complete for personalized care.'
+                : isHindi
+                  ? 'सटीक सलाह व विशेषज्ञ रिपोर्ट के लिए नीचे दिए गए विवरण अपडेट करें:'
+                  : 'Suggested updates so our team & trackers have your exact details:'}
+            </Text>
+            {completion.missingSections.length > 0 && (
+              <View style={styles.missingList}>
+                {completion.missingSections.map((sec) => (
+                  <TouchableOpacity
+                    key={sec.key}
+                    style={styles.missingSuggestionRow}
+                    onPress={() =>
+                      sec.route === 'PICK_AVATAR'
+                        ? handlePickAvatar()
+                        : navigateToScreen(sec.route)
+                    }
+                    activeOpacity={0.75}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.missingSuggestionTitle}>
+                        {isHindi ? sec.labelHi : sec.label}
+                      </Text>
+                      <Text style={styles.missingSuggestionSub}>
+                        {isHindi ? sec.suggestionHi : sec.suggestion}
+                      </Text>
+                    </View>
+                    <Text style={styles.missingSuggestionAction}>
+                      {isHindi ? 'अपडेट करें →' : 'Update →'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
           
           {/* Subscribed Plan Badge vs Upgrade Banner */}
           {isSubscribed ? (
@@ -1152,5 +1231,75 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
+  },
+  completionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  completionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  completionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1F2937',
+  },
+  completionPercent: {
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  completionTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F3F4F6',
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  completionFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  completionSub: {
+    fontSize: 12,
+    color: '#6B7280',
+    lineHeight: 17,
+  },
+  missingList: {
+    marginTop: 10,
+    gap: 8,
+  },
+  missingSuggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 10,
+  },
+  missingSuggestionTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  missingSuggestionSub: {
+    fontSize: 11.5,
+    color: '#78350F',
+    marginTop: 1,
+  },
+  missingSuggestionAction: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#D97706',
   },
 });

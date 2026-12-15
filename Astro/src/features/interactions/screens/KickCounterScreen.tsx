@@ -51,6 +51,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
+import { useDynamicFaqs } from '~/shared/hooks/useDynamicFaqs';
 
 const { width } = Dimensions.get('window');
 
@@ -65,14 +66,50 @@ interface CompletedSession {
   id: string;
   babyId: 'baby1' | 'baby2';
   date: string;
+  createdAt?: string;
   totalKicks: number;
   durationSeconds: number;
   completed: boolean;
 }
 
 const STORAGE_KEY = '@astrobaby_kick_sessions';
-const STREAK_KEY = '@astrobaby_kick_streak';
 const TARGET_KICKS = 10;
+
+const toLocalDayKey = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const computeStreakFromSessions = (sessions: CompletedSession[]): number => {
+  const dayKeys = new Set<string>();
+  sessions.forEach(s => {
+    if (!s.createdAt) return;
+    const d = new Date(s.createdAt);
+    if (!isNaN(d.getTime())) {
+      dayKeys.add(toLocalDayKey(d));
+    }
+  });
+  if (dayKeys.size === 0) return 0;
+
+  const cursor = new Date();
+  cursor.setHours(0, 0, 0, 0);
+  // If user hasn't logged today yet, allow streak continuing from yesterday
+  if (!dayKeys.has(toLocalDayKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!dayKeys.has(toLocalDayKey(cursor))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (dayKeys.has(toLocalDayKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+};
 
 // Cute Footprint Icon with + in center
 const BabyFootprintWithPlus = ({ size = 68, color = '#38BDF8' }: { size?: number; color?: string }) => (
@@ -174,7 +211,7 @@ export const KickCounterScreen = () => {
   const [currentWhisper, setCurrentWhisper] = useState<string>('');
   const [soundMuted, setSoundMuted] = useState(false);
   const [gameScore, setGameScore] = useState(0);
-  const [streakDays, setStreakDays] = useState(3);
+  const [streakDays, setStreakDays] = useState(0);
 
   // Animations
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -207,11 +244,15 @@ export const KickCounterScreen = () => {
     'माँ, आपका प्यार पाकर मुझे बहुत ऊर्जा मिल रही है! 👶✨',
   ];
 
-  // Load history & streak on mount
+  // Load history on mount
   useEffect(() => {
     loadPastSessions();
-    loadStreak();
   }, []);
+
+  // Recompute real-time streak whenever history updates
+  useEffect(() => {
+    setStreakDays(computeStreakFromSessions(history));
+  }, [history]);
 
   // Gentle breathing womb animation
   useEffect(() => {
@@ -268,15 +309,6 @@ export const KickCounterScreen = () => {
     }
   }, [isActive]);
 
-  const loadStreak = async () => {
-    try {
-      const stored = await AsyncStorage.getItem(STREAK_KEY);
-      if (stored) {
-        setStreakDays(parseInt(stored, 10) || 3);
-      }
-    } catch (e) {}
-  };
-
   const loadPastSessions = async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
@@ -285,29 +317,32 @@ export const KickCounterScreen = () => {
       }
 
       // Fetch from backend API
-      try {
-        const res = await api.get('/api/v1/mom/kicks', {
-          params: { phone: user?.phone || '9366128220' },
-        });
-        if (res.data?.data && Array.isArray(res.data.data)) {
-          const formatted: CompletedSession[] = res.data.data.map((item: any) => ({
-            id: item._id || item.id,
-            babyId: item.babyId === 'Baby 2' ? 'baby2' : 'baby1',
-            date: new Date(item.createdAt).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            totalKicks: item.totalKicks,
-            durationSeconds: item.durationSeconds,
-            completed: item.completed,
-          }));
-          setHistory(formatted);
-          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(formatted));
+      if (user?.phone) {
+        try {
+          const res = await api.get('/api/v1/mom/kicks', {
+            params: { phone: user.phone },
+          });
+          if (res.data?.data && Array.isArray(res.data.data)) {
+            const formatted: CompletedSession[] = res.data.data.map((item: any) => ({
+              id: item._id || item.id,
+              babyId: item.babyId === 'Baby 2' ? 'baby2' : 'baby1',
+              date: new Date(item.createdAt).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+              createdAt: item.createdAt,
+              totalKicks: item.totalKicks,
+              durationSeconds: item.durationSeconds,
+              completed: item.completed,
+            }));
+            setHistory(formatted);
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(formatted));
+          }
+        } catch (backendErr) {
+          // Safe offline fallback
         }
-      } catch (backendErr) {
-        // Safe offline fallback
       }
     } catch (e) {
       console.warn('Error loading kick sessions:', e);
@@ -388,11 +423,6 @@ export const KickCounterScreen = () => {
     setIsActive(false);
     setShowTrophyModal(true);
     saveSession(selectedBaby, count, seconds, true);
-
-    // Increment streak
-    const nextStreak = streakDays + 1;
-    setStreakDays(nextStreak);
-    AsyncStorage.setItem(STREAK_KEY, nextStreak.toString()).catch(() => {});
   };
 
   const saveSession = async (
@@ -401,15 +431,17 @@ export const KickCounterScreen = () => {
     duration: number,
     completed: boolean
   ) => {
+    const now = new Date();
     const newSession: CompletedSession = {
       id: `session_${Date.now()}`,
       babyId: baby,
-      date: new Date().toLocaleDateString('en-US', {
+      date: now.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
       }),
+      createdAt: now.toISOString(),
       totalKicks: total,
       durationSeconds: duration,
       completed,
@@ -420,15 +452,17 @@ export const KickCounterScreen = () => {
 
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      await api.post('/api/v1/mom/kicks', {
-        phone: user?.phone || '9366128220',
-        babyId: baby === 'baby1' ? 'Baby 1' : 'Baby 2',
-        totalKicks: total,
-        durationSeconds: duration,
-        targetKicks: TARGET_KICKS,
-        completed,
-        kickTimestamps: (baby === 'baby1' ? baby1Kicks : baby2Kicks).map(k => k.timeStr),
-      });
+      if (user?.phone) {
+        await api.post('/api/v1/mom/kicks', {
+          phone: user.phone,
+          babyId: baby === 'baby1' ? 'Baby 1' : 'Baby 2',
+          totalKicks: total,
+          durationSeconds: duration,
+          targetKicks: TARGET_KICKS,
+          completed,
+          kickTimestamps: (baby === 'baby1' ? baby1Kicks : baby2Kicks).map(k => k.timeStr),
+        });
+      }
     } catch (e) {
       console.warn('Backend sync queued:', e);
     }
@@ -616,7 +650,7 @@ export const KickCounterScreen = () => {
   const getDoctorReportText = () => {
     const babyLabel = selectedBaby === 'baby1' ? 'Baby 1' : 'Baby 2';
     const total = currentKicks.length > 0 ? currentKicks.length : (history[0]?.totalKicks || 0);
-    const durationStr = currentKicks.length > 0 ? formatTimerHMS(seconds) : (history[0] ? formatTimerHMS(history[0].durationSeconds) : '0:34:12');
+    const durationStr = currentKicks.length > 0 ? formatTimerHMS(seconds) : (history[0] ? formatTimerHMS(history[0].durationSeconds) : '0:00:00');
     const vigour = getFetalVigourInfo().level;
     const dateStr = new Date().toLocaleDateString('en-US', {
       month: 'short',
@@ -628,12 +662,11 @@ export const KickCounterScreen = () => {
 ----------------------------------------
 Date: ${dateStr}
 Subject: ${babyLabel}
-Patient Phone: ${user?.phone || '9366128220'}
+Patient Phone: ${user?.phone || 'Not set'}
 Total Kicks Logged: ${total} / 10
 Elapsed Duration: ${durationStr}
 Fetal Vigour Index: ${vigour}
-Sensory Responses: Responded actively to 432Hz Raag flute & tactile stimulation.
-Clinical Rule: 10 movements under 2 hours indicates healthy fetal wellbeing.
+${gameScore > 0 ? `Bond Score (Sensory Play): ${gameScore}\n` : ''}Clinical Rule: 10 movements under 2 hours indicates healthy fetal wellbeing.
 Audit Status: Verified & Recorded via Astrobaby Vedic Maternity App`;
   };
 
@@ -643,24 +676,40 @@ Audit Status: Verified & Recorded via Astrobaby Vedic Maternity App`;
     return item.babyId === recordFilter;
   });
 
-  const totalSessions = history.length;
-  const completedSessions = history.filter(s => s.completed).length;
+  const totalSessions = filteredHistory.length;
+  const completedSessions = filteredHistory.filter(s => s.completed).length;
   const avgSeconds =
-    history.length > 0
-      ? Math.round(history.reduce((acc, cur) => acc + cur.durationSeconds, 0) / history.length)
+    filteredHistory.length > 0
+      ? Math.round(filteredHistory.reduce((acc, cur) => acc + cur.durationSeconds, 0) / filteredHistory.length)
       : 0;
 
-  // 7-Day Activity data calculation for the SVG chart
-  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const chartBars = weekDays.map((day, idx) => {
-    // Generate realistic daily totals based on actual history or seeded consistency
-    const matchingSession = history[idx];
-    const kicks = matchingSession ? matchingSession.totalKicks : (idx === 6 ? currentKicks.length : (8 + (idx % 3)));
-    return { day, kicks: Math.min(kicks, 12) };
+  // Real-time 7-Day Activity data calculation for the SVG chart (last 7 calendar days ending today)
+  const dailyKicksMap: Record<string, number> = {};
+  filteredHistory.forEach(session => {
+    if (!session.createdAt) return;
+    const d = new Date(session.createdAt);
+    if (!isNaN(d.getTime())) {
+      const key = toLocalDayKey(d);
+      dailyKicksMap[key] = (dailyKicksMap[key] || 0) + (session.totalKicks || 0);
+    }
   });
 
-  // FAQs exact data from Images 3 & 4
-  const faqs = [
+  const chartBars = Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - idx));
+    const key = toLocalDayKey(d);
+    const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const isToday = idx === 6;
+    const activeTodayKicks =
+      isToday && (recordFilter === 'all' || recordFilter === selectedBaby)
+        ? currentKicks.length
+        : 0;
+    const kicks = (dailyKicksMap[key] || 0) + activeTodayKicks;
+    return { day: dayLabel, kicks: Math.min(kicks, 12) };
+  });
+
+  const fallbackFaqs = [
     {
       q: 'How often should I count kicks?',
       a: 'Most doctors and gynaecologists recommend counting kicks once or twice a day, especially during the 3rd trimester (from week 28 onward). Ideally, track after a meal when baby is naturally more active, aiming for 10 movements within 2 hours.',
@@ -686,6 +735,7 @@ Audit Status: Verified & Recorded via Astrobaby Vedic Maternity App`;
       a: 'No. This kick counter is designed for personal awareness, maternal bonding, and daily routine tracking. It is not intended to replace medical advice, clinical evaluations, or diagnostic non-stress tests (NST).',
     },
   ];
+  const { faqs } = useDynamicFaqs('kick_counter', fallbackFaqs, isHindi);
 
   const vigour = getFetalVigourInfo();
 

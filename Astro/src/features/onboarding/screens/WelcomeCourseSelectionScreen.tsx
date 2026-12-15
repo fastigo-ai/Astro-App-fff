@@ -589,10 +589,11 @@ export const WelcomeCourseSelectionScreen: React.FC<WelcomeCourseSelectionScreen
     const isGarbh = course.id === 'garbhsanskar' || course.id === 'garbh_sanskar' || course.stage === 'pregnant';
     const courseStage = isGarbh ? 'pregnant' : course.id.includes('bal') ? 'bal_sanskar' : 'planning';
 
-    // Save life stage in store - only Garbh Sanskar uses pregnancy months!
+    // Save life stage in store without overwriting user's pregnancy month with a hardcoded default
+    const existingMonth = useAuthStore.getState().journeyData?.confirmed_month;
     setHasLifeStage(true, courseStage, {
       selected_module: course.id,
-      ...(isGarbh ? { confirmed_month: 2 } : {}),
+      ...(isGarbh && existingMonth ? { confirmed_month: existingMonth } : {}),
     });
 
     navigation.navigate('CoursePreview', {

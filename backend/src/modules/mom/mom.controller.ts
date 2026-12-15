@@ -162,7 +162,7 @@ export const momController = {
   saveFertilityProfile: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const phone = req.user?.phone || req.body.phone || '9366128220';
-      const { lmpDate, cycleLength } = req.body;
+      const { lmpDate, cycleLength, periodLength } = req.body;
       if (!lmpDate) {
         return res.status(400).json({ success: false, error: 'lmpDate is required' });
       }
@@ -170,6 +170,27 @@ export const momController = {
         phone,
         lmpDate: String(lmpDate),
         cycleLength: Number(cycleLength) || 28,
+        periodLength: Number(periodLength) || 5,
+      });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  saveFertilityDailyLog: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const phone = req.user?.phone || req.body.phone || '9366128220';
+      const data = await momService.saveFertilityDailyLog({
+        phone,
+        date: String(req.body.date || new Date().toISOString().slice(0, 10)),
+        flow: req.body.flow,
+        opkResult: req.body.opkResult,
+        cervicalMucus: req.body.cervicalMucus,
+        bbtTemp: req.body.bbtTemp,
+        intimacy: req.body.intimacy,
+        symptoms: req.body.symptoms,
+        notes: req.body.notes,
       });
       return res.status(200).json({ success: true, data });
     } catch (error) {

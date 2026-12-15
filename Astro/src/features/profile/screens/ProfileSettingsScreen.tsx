@@ -21,7 +21,7 @@ const { width } = Dimensions.get('window');
 
 const MENU_ITEMS = [
   { id: 'doctor', icon: '👨‍⚕️', title: 'Details of your Doctor', color: '#84FAB0' },
-  { id: 'refer', icon: '🎁', title: 'Refer & Earn (Gift ₹500 & Free Months)', color: '#FF7B89' },
+  { id: 'refer', icon: '🎁', title: 'Refer & Earn Rewards', color: '#FF7B89' },
   { id: 'kundli', icon: '✨', title: 'My Garbh Kundli & Horoscope', color: '#A18CD1' },
   { id: 'live', icon: '📹', title: 'Live Doctor Masterclasses', color: '#EF4444' },
   { id: 'mother', icon: '👩', title: 'Details of Pregnant Woman', color: '#FF9A9E' },
@@ -52,10 +52,12 @@ export const ProfileSettingsScreen: React.FC<any> = ({ navigation: propNavigatio
     ? PROGRAMS_DATA[activeKeys[0]!]
     : PROGRAMS_DATA['garbh_sanskar'];
 
-  const planName = primarySub?.planName || (isActive ? 'Garbh Sanskar Utkarsh Plan' : 'Free Explorer');
+  const planName = primarySub?.planName || (isActive ? primaryProg.title : 'Free Explorer');
   const expiryDate = primarySub?.expiresAt
     ? new Date(primarySub.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : '15 May 2027';
+    : isActive
+    ? 'Active'
+    : 'Not Subscribed';
 
   const handlePickAvatar = async () => {
     try {
@@ -111,11 +113,15 @@ export const ProfileSettingsScreen: React.FC<any> = ({ navigation: propNavigatio
             </TouchableOpacity>
           </View>
           
-          <Text style={styles.userName}>{user?.name || 'Loving Mother'}</Text>
+          <Text style={styles.userName}>{user?.name || 'Mother'}</Text>
           <Text style={styles.userSubtitle}>
             {journeyData?.stage === 'planning'
               ? 'Conception Planning Stage'
-              : `Pregnancy Month - ${journeyData?.confirmed_month || 4}`}
+              : journeyData?.confirmed_month
+              ? `Pregnancy Month - ${journeyData.confirmed_month}`
+              : user?.lmp_date
+              ? `Pregnancy Month - ${Math.min(9, Math.max(1, Math.floor((Date.now() - new Date(user.lmp_date).getTime()) / (30 * 86400000)) + 1))}`
+              : 'Maternity Journey'}
           </Text>
         </View>
 

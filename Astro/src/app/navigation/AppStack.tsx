@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AppStackParamList } from './types';
 import { MainTabNavigator } from './MainTabNavigator';
@@ -42,6 +43,11 @@ import { SupportChatScreen } from '~/features/support/screens/SupportChatScreen'
 import { PregnancySafetyScreen } from '~/features/interactions/screens/PregnancySafetyScreen';
 import { WeightTrackerScreen } from '~/features/interactions/screens/WeightTrackerScreen';
 import { DadiNuskhaScreen } from '~/features/interactions/screens/DadiNuskhaScreen';
+import { DoctorSchoolScreen } from '~/features/interactions/screens/DoctorSchoolScreen';
+import { MamaGuideScreen } from '~/features/interactions/screens/MamaGuideScreen';
+import { FertilityRecipesScreen } from '~/features/interactions/screens/FertilityRecipesScreen';
+import { BeejDailyProgressScreen } from '~/features/interactions/screens/BeejDailyProgressScreen';
+import { ConceptionPosesScreen } from '~/features/interactions/screens/ConceptionPosesScreen';
 import { PregnancyGamesScreen } from '~/features/games/screens/PregnancyGamesScreen';
 import { GarbhSanskarLibraryScreen } from '~/features/library/screens/GarbhSanskarLibraryScreen';
 import { GarbhSanskarAudioScreen } from '~/features/library/screens/GarbhSanskarAudioScreen';
@@ -60,6 +66,24 @@ export const AppStack = () => {
   const hasSeenPricing = useAuthStore(state => state.hasSeenPricing);
   const hasSeenIntro = useAuthStore(state => state.hasSeenIntro);
   const journeyData = useAuthStore(state => state.journeyData);
+  const fetchSubscriptionStatus = useAuthStore(state => state.fetchSubscriptionStatus);
+
+  // Fast 4-second real-time sync so Admin Panel course grants activate & open Dashboard immediately
+  useEffect(() => {
+    fetchSubscriptionStatus().catch(() => {});
+    const timer = setInterval(() => {
+      fetchSubscriptionStatus().catch(() => {});
+    }, 4000);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        fetchSubscriptionStatus().catch(() => {});
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [fetchSubscriptionStatus]);
 
   const initialRoute: keyof AppStackParamList = !hasLanguage
     ? 'LanguageSelect'
@@ -190,6 +214,26 @@ export const AppStack = () => {
       <Stack.Screen 
         name="DadiNuskha" 
         component={DadiNuskhaScreen} 
+      />
+      <Stack.Screen 
+        name="DoctorSchool" 
+        component={DoctorSchoolScreen} 
+      />
+      <Stack.Screen 
+        name="MamaGuide" 
+        component={MamaGuideScreen} 
+      />
+      <Stack.Screen 
+        name="FertilityRecipes" 
+        component={FertilityRecipesScreen} 
+      />
+      <Stack.Screen 
+        name="BeejDailyProgress" 
+        component={BeejDailyProgressScreen} 
+      />
+      <Stack.Screen 
+        name="ConceptionPoses" 
+        component={ConceptionPosesScreen} 
       />
       <Stack.Screen 
         name="PregnancyGames" 
