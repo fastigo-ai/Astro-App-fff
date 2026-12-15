@@ -902,9 +902,13 @@ export const fetchDynamicPrograms = async (): Promise<Record<string, ProgramDeta
       serverPrograms.forEach((p) => {
         const local = PROGRAMS_DATA[p.id];
         if (local) {
+          const remoteTools = Array.isArray(p.tools) ? p.tools : [];
+          const remoteIds = new Set(remoteTools.map((t: any) => t.id));
+          const missingLocalTools = (local.tools || []).filter((t) => !remoteIds.has(t.id));
           dynamicProgramsCache[p.id] = {
             ...local,
             ...p,
+            tools: [...remoteTools, ...missingLocalTools],
             image: local.image,
             stage: p.stage || p.category || local.stage,
           };
