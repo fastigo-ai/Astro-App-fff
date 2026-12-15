@@ -16,6 +16,7 @@ import {
   Layers,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import Header from '@/components/Header';
 import { VEDIC_MONTH_MILESTONES } from '@/lib/constants';
 import { api } from '@/lib/api';
@@ -113,6 +114,62 @@ const BEEJ_CATEGORIES = [
   'Couple as a Team',
 ];
 
+const BEEJ_SANSKAR_MODULES = [
+  'Yoga (Daily Group & Monthly 1-on-1)',
+  'Diet and Nutrition (Fertility Diet Plan)',
+  'Meditation & Yoga Nidra',
+  'Music (Classical Ragas & Instrumental)',
+  'Hymn Recitation (Stotra Recitation)',
+  'Brainopedia Content',
+  'Astrology-Based Guidance (Remedies & Affirmations)',
+  'Spiritual Corner (Mantra & Sandhya Prarthana)',
+  'Pampering (Self-Care, Hobby & Reading)',
+  'Couple as a Team (Bonding & Couple Exercises)',
+];
+
+const BEEJ_SANSKAR_TOOLS = [
+  {
+    id: 'recipes',
+    title: 'Daily Fertility Recipes',
+    emoji: '🥗',
+    desc: 'Create recipes, mark ★ Featured, search & paginate',
+    href: '/dashboard/content?type=recipes&courseId=beej_sanskar',
+    badge: 'Manage in CMS →',
+  },
+  {
+    id: 'conception_poses',
+    title: 'Conception-Helping Poses',
+    emoji: '🧘‍♀️',
+    desc: 'Fertility yoga, Pranayama & Kumbhaka',
+    href: '/dashboard/content?type=conception-poses&courseId=beej_sanskar',
+    badge: 'Manage in CMS →',
+  },
+  {
+    id: 'music',
+    title: 'Raga & Soothing Music',
+    emoji: '🎵',
+    desc: '432Hz classical ragas & instrumental audio',
+    href: '/dashboard/content?type=audios&courseId=beej_sanskar',
+    badge: 'Manage in CMS →',
+  },
+  {
+    id: 'fertility_tracker',
+    title: 'Fertility Tracker',
+    emoji: '🌸',
+    desc: 'Ovulation & fertile window tracker (Mobile App)',
+    href: null,
+    badge: 'Active in App',
+  },
+  {
+    id: 'daily_progress',
+    title: 'Daily Progress Report',
+    emoji: '📊',
+    desc: '150-day daily routine completion log (Mobile App)',
+    href: null,
+    badge: 'Active in App',
+  },
+];
+
 export default function DailyActivitiesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
   const [courseActivities, setCourseActivities] = useState<any[]>([]);
@@ -167,6 +224,19 @@ export default function DailyActivitiesPage() {
 
   const activeMilestone =
     VEDIC_MONTH_MILESTONES.find((m) => m.month === selectedMonth) || VEDIC_MONTH_MILESTONES[3]!;
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const cid = params.get('courseId');
+      if (cid && COURSE_LIST.some((c) => c.id === cid)) {
+        setSelectedCourse(cid);
+        if (cid === 'beej_sanskar') {
+          setCourseActForm((p) => ({ ...p, moduleName: BEEJ_SANSKAR_MODULES[0] }));
+        }
+      }
+    }
+  }, []);
 
   useEffect(() => {
     fetchSchedule(selectedMonth, selectedDay);
@@ -308,7 +378,14 @@ export default function DailyActivitiesPage() {
             {COURSE_LIST.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setSelectedCourse(c.id)}
+                onClick={() => {
+                  setSelectedCourse(c.id);
+                  if (c.id === 'parenting') {
+                    setCourseActForm((p) => ({ ...p, moduleName: PARENTING_MODULES[0] }));
+                  } else if (c.id === 'beej_sanskar') {
+                    setCourseActForm((p) => ({ ...p, moduleName: BEEJ_SANSKAR_MODULES[0] }));
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                   selectedCourse === c.id
                     ? 'bg-teal-700 text-white border-teal-700'
@@ -320,6 +397,52 @@ export default function DailyActivitiesPage() {
             ))}
           </div>
 
+          {/* Beej Sanskar Tools Panel */}
+          {selectedCourse === 'beej_sanskar' && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                    🌱 Beej Sanskar Tools &amp; Daily Content (150-Day Programme)
+                  </h4>
+                  <p className="text-[11px] text-amber-800/80 mt-0.5">
+                    Manage Beej Sanskar tools: Fertility Recipes (with Featured &amp; Pagination), Conception Poses, Music, Fertility Tracker &amp; Daily Progress.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {BEEJ_SANSKAR_TOOLS.map((tool) =>
+                  tool.href ? (
+                    <Link
+                      key={tool.id}
+                      href={tool.href}
+                      className="p-3 rounded-xl bg-white border border-amber-200 hover:border-amber-400 hover:shadow-sm transition flex flex-col justify-between gap-1.5"
+                    >
+                      <div>
+                        <div className="text-lg">{tool.emoji}</div>
+                        <div className="text-xs font-bold text-slate-900 mt-1">{tool.title}</div>
+                        <div className="text-[11px] text-slate-500 leading-snug mt-0.5">{tool.desc}</div>
+                      </div>
+                      <span className="text-[10.5px] font-bold text-amber-700">{tool.badge}</span>
+                    </Link>
+                  ) : (
+                    <div
+                      key={tool.id}
+                      className="p-3 rounded-xl bg-white/80 border border-slate-200 flex flex-col justify-between gap-1.5"
+                    >
+                      <div>
+                        <div className="text-lg">{tool.emoji}</div>
+                        <div className="text-xs font-bold text-slate-900 mt-1">{tool.title}</div>
+                        <div className="text-[11px] text-slate-500 leading-snug mt-0.5">{tool.desc}</div>
+                      </div>
+                      <span className="text-[10.5px] font-semibold text-emerald-700">{tool.badge}</span>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <input
               type="text"
@@ -328,13 +451,13 @@ export default function DailyActivitiesPage() {
               onChange={(e) => setCourseActForm((p) => ({ ...p, title: e.target.value }))}
               className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
             />
-            {selectedCourse === 'parenting' ? (
+            {selectedCourse === 'parenting' || selectedCourse === 'beej_sanskar' ? (
               <select
                 value={courseActForm.moduleName}
                 onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
               >
-                {PARENTING_MODULES.map((m) => (
+                {(selectedCourse === 'beej_sanskar' ? BEEJ_SANSKAR_MODULES : PARENTING_MODULES).map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>

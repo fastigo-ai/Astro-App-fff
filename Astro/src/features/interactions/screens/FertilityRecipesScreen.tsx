@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -18,6 +19,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Search,
+  Star,
+  Sparkles,
+  X,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '~/shared/api';
@@ -39,7 +44,11 @@ interface RecipeItem {
   stepsEn: string;
   stepsHi: string;
   photoUrl?: string;
+  isFeatured?: boolean;
+  dayNumber?: number;
 }
+
+const PAGE_LIMIT = 4;
 
 export const FertilityRecipesScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -47,7 +56,14 @@ export const FertilityRecipesScreen: React.FC = () => {
   const activeProgramId = useAuthStore((s) => s.activeProgramId);
   const [useHindi, setUseHindi] = useState(i18n.language === 'hi');
   const [recipes, setRecipes] = useState<RecipeItem[]>([]);
+  const [featuredRecipes, setFeaturedRecipes] = useState<RecipeItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [preparedTodayIds, setPreparedTodayIds] = useState<string[]>([]);
@@ -72,33 +88,76 @@ export const FertilityRecipesScreen: React.FC = () => {
     await AsyncStorage.setItem(recipeStorageKey, JSON.stringify(next)).catch(() => {});
   };
 
+  // Debounce search input
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    api
-      .get('/api/v1/content/recipes', {
-        params: { courseId: activeProgramId || 'beej_sanskar' },
-      })
-      .then((res) => {
-        const list = res?.data?.data;
-        if (active && Array.isArray(list)) {
-          setRecipes(list);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchRecipes = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+
+      try {
+        const res = await api.get('/api/v1/content/recipes', {
+          params: {
+            courseId: activeProgramId || 'beej_sanskar',
+            category: selectedCategory !== 'all' ? selectedCategory : undefined,
+            search: debouncedSearch || undefined,
+            page: targetPage,
+            limit: PAGE_LIMIT,
+          },
+        });
+
+        const list: RecipeItem[] = Array.isArray(res?.data?.data) ? res.data.data : [];
+        const featured: RecipeItem[] = Array.isArray(res?.data?.featured)
+          ? res.data.featured
+          : list.filter((r) => r.isFeatured);
+        const pagination = res?.data?.pagination;
+
+        setRecipes((prev) => {
+          if (!append) return list;
+          const existingIds = new Set(prev.map((item) => item.id));
+          return [...prev, ...list.filter((item) => !existingIds.has(item.id))];
+        });
+
+        if (!append) {
+          setFeaturedRecipes(featured);
           if (list.length > 0) setExpandedId(list[0].id);
         }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeProgramId]);
+
+        setPage(targetPage);
+        setHasMore(Boolean(pagination?.hasMore));
+        setTotalCount(Number(pagination?.total ?? list.length));
+      } catch {
+        // Safe fallback: keep current list
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [activeProgramId, selectedCategory, debouncedSearch]
+  );
+
+  useEffect(() => {
+    fetchRecipes(1, false);
+  }, [fetchRecipes]);
+
+  const handleLoadMore = () => {
+    if (loadingMore || !hasMore) return;
+    fetchRecipes(page + 1, true);
+  };
 
   const categories = useMemo(() => {
     const map = new Map<string, { id: string; en: string; hi: string }>();
-    recipes.forEach((r) => {
-      if (!map.has(r.category)) {
+    [...featuredRecipes, ...recipes].forEach((r) => {
+      if (r.category && !map.has(r.category)) {
         map.set(r.category, {
           id: r.category,
           en: r.categoryLabelEn || r.category,
@@ -106,13 +165,8 @@ export const FertilityRecipesScreen: React.FC = () => {
         });
       }
     });
-    return [{ id: 'all', en: 'All', hi: 'सभी' }, ...Array.from(map.values())];
-  }, [recipes]);
-
-  const filtered = useMemo(() => {
-    if (selectedCategory === 'all') return recipes;
-    return recipes.filter((r) => r.category === selectedCategory);
-  }, [recipes, selectedCategory]);
+    return [{ id: 'all', en: 'All Recipes', hi: 'सभी रेसिपी' }, ...Array.from(map.values())];
+  }, [recipes, featuredRecipes]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -126,7 +180,7 @@ export const FertilityRecipesScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>
-            {useHindi ? 'बीज शुद्धि रेसिपी' : 'Fertility Recipes'}
+            {useHindi ? 'बीज शुद्धि दैनिक रेसिपी' : 'Beej Sanskar Daily Recipes'}
           </Text>
           <Text style={styles.headerSub}>
             {useHindi ? 'सात्विक व आयुर्वेदिक आहार' : 'Simple Ayurvedic Conception Meals'}
@@ -138,6 +192,70 @@ export const FertilityRecipesScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Search Input */}
+        <View style={styles.searchBar}>
+          <Search size={17} color="#9CA3AF" />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={
+              useHindi
+                ? 'रेसिपी नाम या सामग्री खोजें...'
+                : 'Search recipes by name or ingredient...'
+            }
+            placeholderTextColor="#9CA3AF"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <X size={16} color="#6B7280" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Featured Recipes Strip */}
+        {!debouncedSearch && featuredRecipes.length > 0 && (
+          <View style={styles.featuredSection}>
+            <View style={styles.featuredHeaderRow}>
+              <Star size={15} color="#D97706" fill="#F59E0B" />
+              <Text style={styles.featuredSectionTitle}>
+                {useHindi ? 'विशेष (Featured) रेसिपी' : 'Featured Recipes'}
+              </Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.featuredScroll}
+            >
+              {featuredRecipes.map((f) => (
+                <TouchableOpacity
+                  key={`feat_${f.id}`}
+                  style={styles.featuredCard}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    if (!recipes.some((r) => r.id === f.id)) {
+                      setRecipes((prev) => [f, ...prev]);
+                    }
+                    setExpandedId(f.id);
+                  }}
+                >
+                  <View style={styles.featuredTag}>
+                    <Star size={10} color="#FFFFFF" fill="#FFFFFF" />
+                    <Text style={styles.featuredTagText}>FEATURED</Text>
+                  </View>
+                  <Text style={styles.featuredCardTitle} numberOfLines={2}>
+                    {useHindi ? f.titleHi : f.titleEn}
+                  </Text>
+                  <Text style={styles.featuredCardMeta}>
+                    {useHindi ? f.categoryLabelHi : f.categoryLabelEn} • {f.prepTime}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Category Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
           {categories.map((cat) => {
             const active = selectedCategory === cat.id;
@@ -159,114 +277,159 @@ export const FertilityRecipesScreen: React.FC = () => {
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color="#D97706" />
           </View>
-        ) : filtered.length === 0 ? (
+        ) : recipes.length === 0 ? (
           <View style={styles.emptyBox}>
             <Utensils size={30} color="#D97706" />
             <Text style={styles.emptyTitle}>
-              {useHindi ? 'अभी कोई रेसिपी उपलब्ध नहीं है' : 'No recipes available yet'}
+              {useHindi ? 'कोई रेसिपी नहीं मिली' : 'No recipes found'}
+            </Text>
+            <Text style={styles.emptySub}>
+              {debouncedSearch
+                ? useHindi
+                  ? `"${debouncedSearch}" से मेल खाने वाली कोई रेसिपी नहीं मिली।`
+                  : `No recipes matched "${debouncedSearch}". Try another keyword.`
+                : useHindi
+                ? 'एडमिन पैनल (Content CMS → Recipes) से जोड़ी गई रेसिपी यहाँ दिखेंगी।'
+                : 'Recipes added in Content CMS → Recipes will appear here automatically.'}
             </Text>
           </View>
         ) : (
-          filtered.map((recipe) => {
-            const isExpanded = expandedId === recipe.id;
-            const ingredients = (useHindi ? recipe.ingredientsHi : recipe.ingredientsEn)
-              .split('\n')
-              .map((s) => s.replace(/^[•\-]\s*/, '').trim())
-              .filter(Boolean);
-            const steps = (useHindi ? recipe.stepsHi : recipe.stepsEn)
-              .split('\n')
-              .map((s) => s.trim())
-              .filter(Boolean);
+          <>
+            <Text style={styles.countSummary}>
+              {useHindi
+                ? `दिखाई जा रही हैं ${recipes.length} / ${totalCount} रेसिपी`
+                : `Showing ${recipes.length} of ${totalCount} recipes`}
+            </Text>
 
-            return (
-              <View key={recipe.id} style={styles.card}>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => setExpandedId(isExpanded ? null : recipe.id)}
-                >
-                  <View style={styles.cardTopRow}>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>
-                        {useHindi ? recipe.categoryLabelHi : recipe.categoryLabelEn}
-                      </Text>
-                    </View>
-                    <View style={styles.timeRow}>
-                      <Clock size={12} color="#6B7280" />
-                      <Text style={styles.timeText}>{recipe.prepTime}</Text>
-                      {isExpanded ? <ChevronUp size={16} color="#B45309" /> : <ChevronDown size={16} color="#6B7280" />}
-                    </View>
-                  </View>
+            {recipes.map((recipe) => {
+              const isExpanded = expandedId === recipe.id;
+              const ingredients = (useHindi ? recipe.ingredientsHi : recipe.ingredientsEn)
+                .split('\n')
+                .map((s) => s.replace(/^[•\-]\s*/, '').trim())
+                .filter(Boolean);
+              const steps = (useHindi ? recipe.stepsHi : recipe.stepsEn)
+                .split('\n')
+                .map((s) => s.trim())
+                .filter(Boolean);
 
-                  {Boolean(recipe.photoUrl) && (
-                    <Image source={{ uri: recipe.photoUrl }} style={styles.recipeImg} />
-                  )}
-
-                  <Text style={styles.cardTitle}>{useHindi ? recipe.titleHi : recipe.titleEn}</Text>
-                  <Text style={styles.cardBenefit} numberOfLines={isExpanded ? undefined : 2}>
-                    {useHindi ? recipe.benefitHi : recipe.benefitEn}
-                  </Text>
-                </TouchableOpacity>
-
-                {isExpanded && (
-                  <View style={styles.expandedSection}>
-                    {ingredients.length > 0 && (
-                      <View style={styles.ingredientsBox}>
-                        <Text style={styles.sectionHeading}>
-                          {useHindi ? 'सामग्री' : 'Ingredients'}
-                        </Text>
-                        {ingredients.map((ing, i) => (
-                          <View key={i} style={styles.listRow}>
-                            <CheckCircle2 size={13} color="#059669" style={{ marginTop: 2 }} />
-                            <Text style={styles.listText}>{ing}</Text>
+              return (
+                <View key={recipe.id} style={[styles.card, recipe.isFeatured && styles.cardFeatured]}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setExpandedId(isExpanded ? null : recipe.id)}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.badgesRow}>
+                        {recipe.isFeatured && (
+                          <View style={styles.featuredBadge}>
+                            <Star size={10} color="#FFFFFF" fill="#FFFFFF" />
+                            <Text style={styles.featuredBadgeText}>Featured</Text>
                           </View>
-                        ))}
-                      </View>
-                    )}
-
-                    {steps.length > 0 && (
-                      <View style={styles.stepsBox}>
-                        <Text style={styles.sectionHeading}>
-                          {useHindi ? 'बनाने की विधि' : 'Method'}
-                        </Text>
-                        {steps.map((st, i) => (
-                          <Text key={i} style={styles.stepText}>
-                            {st}
+                        )}
+                        <View style={styles.badge}>
+                          <Sparkles size={11} color="#B45309" />
+                          <Text style={styles.badgeText}>
+                            {useHindi ? recipe.categoryLabelHi : recipe.categoryLabelEn}
                           </Text>
-                        ))}
+                        </View>
                       </View>
+                      <View style={styles.timeRow}>
+                        <Clock size={12} color="#6B7280" />
+                        <Text style={styles.timeText}>{recipe.prepTime}</Text>
+                        {isExpanded ? <ChevronUp size={16} color="#B45309" /> : <ChevronDown size={16} color="#6B7280" />}
+                      </View>
+                    </View>
+
+                    {Boolean(recipe.photoUrl) && (
+                      <Image source={{ uri: recipe.photoUrl }} style={styles.recipeImg} />
                     )}
 
-                    <TouchableOpacity
-                      style={[
-                        styles.preparedBtn,
-                        preparedTodayIds.includes(recipe.id) && styles.preparedBtnDone,
-                      ]}
-                      onPress={() => togglePreparedToday(recipe.id)}
-                    >
-                      <CheckCircle2
-                        size={15}
-                        color={preparedTodayIds.includes(recipe.id) ? '#FFFFFF' : '#059669'}
-                      />
-                      <Text
+                    <Text style={styles.cardTitle}>{useHindi ? recipe.titleHi : recipe.titleEn}</Text>
+                    <Text style={styles.cardBenefit} numberOfLines={isExpanded ? undefined : 2}>
+                      {useHindi ? recipe.benefitHi : recipe.benefitEn}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {isExpanded && (
+                    <View style={styles.expandedSection}>
+                      {ingredients.length > 0 && (
+                        <View style={styles.ingredientsBox}>
+                          <Text style={styles.sectionHeading}>
+                            {useHindi ? 'सामग्री' : 'Ingredients'}
+                          </Text>
+                          {ingredients.map((ing, i) => (
+                            <View key={i} style={styles.listRow}>
+                              <CheckCircle2 size={14} color="#059669" style={{ marginTop: 2 }} />
+                              <Text style={styles.listText}>{ing}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+
+                      {steps.length > 0 && (
+                        <View style={styles.stepsBox}>
+                          <Text style={styles.sectionHeading}>
+                            {useHindi ? 'बनाने की विधि' : 'Preparation Steps'}
+                          </Text>
+                          {steps.map((st, i) => (
+                            <Text key={i} style={styles.stepText}>
+                              {st}
+                            </Text>
+                          ))}
+                        </View>
+                      )}
+
+                      <TouchableOpacity
                         style={[
-                          styles.preparedBtnText,
-                          preparedTodayIds.includes(recipe.id) && { color: '#FFFFFF' },
+                          styles.preparedBtn,
+                          preparedTodayIds.includes(recipe.id) && styles.preparedBtnDone,
                         ]}
+                        onPress={() => togglePreparedToday(recipe.id)}
                       >
-                        {preparedTodayIds.includes(recipe.id)
-                          ? useHindi
-                            ? 'आज लिया गया ✓'
-                            : 'Prepared Today ✓'
-                          : useHindi
-                            ? 'आज के आहार में जोड़ें'
-                            : 'Mark Taken Today'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                        <CheckCircle2
+                          size={15}
+                          color={preparedTodayIds.includes(recipe.id) ? '#FFFFFF' : '#059669'}
+                        />
+                        <Text
+                          style={[
+                            styles.preparedBtnText,
+                            preparedTodayIds.includes(recipe.id) && { color: '#FFFFFF' },
+                          ]}
+                        >
+                          {preparedTodayIds.includes(recipe.id)
+                            ? useHindi
+                              ? 'आज लिया गया ✓'
+                              : 'Prepared Today ✓'
+                            : useHindi
+                              ? 'आज के आहार में जोड़ें'
+                              : 'Mark Taken Today'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+
+            {hasMore && (
+              <TouchableOpacity
+                style={styles.loadMoreBtn}
+                activeOpacity={0.85}
+                onPress={handleLoadMore}
+                disabled={loadingMore}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.loadMoreText}>
+                    {useHindi
+                      ? `और रेसिपी लोड करें (${totalCount - recipes.length} शेष)`
+                      : `Load More Recipes (${totalCount - recipes.length} more)`}
+                  </Text>
                 )}
-              </View>
-            );
-          })
+              </TouchableOpacity>
+            )}
+          </>
         )}
 
         <View style={{ height: 28 }} />
@@ -296,8 +459,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerCenter: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
-  headerTitle: { fontSize: 16.5, fontWeight: '800', color: '#1F2937' },
-  headerSub: { fontSize: 11, fontWeight: '600', color: '#B45309', marginTop: 1 },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: '#1F2937' },
+  headerSub: { fontSize: 11, fontWeight: '600', color: '#B45309', marginTop: 2 },
   langBtn: {
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 11,
@@ -308,7 +471,60 @@ const styles = StyleSheet.create({
   },
   langBtnText: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },
   scrollContent: { padding: 16 },
-  catScroll: { gap: 8, paddingBottom: 14 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 8,
+    marginBottom: 14,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#111827',
+    padding: 0,
+  },
+  featuredSection: { marginBottom: 14 },
+  featuredHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  featuredSectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  featuredScroll: { gap: 10, paddingBottom: 4 },
+  featuredCard: {
+    width: 210,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: '#FCD34D',
+    gap: 6,
+  },
+  featuredTag: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#D97706',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  featuredTagText: { fontSize: 9.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.4 },
+  featuredCardTitle: { fontSize: 13.5, fontWeight: '800', color: '#1F2937', lineHeight: 18 },
+  featuredCardMeta: { fontSize: 11, fontWeight: '600', color: '#B45309' },
+  catScroll: { gap: 8, paddingBottom: 12 },
   catPill: {
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -320,6 +536,12 @@ const styles = StyleSheet.create({
   catPillActive: { backgroundColor: '#D97706', borderColor: '#D97706' },
   catText: { fontSize: 12, fontWeight: '700', color: '#4B5563' },
   catTextActive: { color: '#FFFFFF' },
+  countSummary: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#6B7280',
+    marginBottom: 10,
+  },
   centerBox: { paddingVertical: 48, alignItems: 'center' },
   emptyBox: {
     backgroundColor: '#FFFFFF',
@@ -331,6 +553,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: { fontSize: 14, fontWeight: '700', color: '#1F2937' },
+  emptySub: { fontSize: 12.5, color: '#6B7280', textAlign: 'center', lineHeight: 18 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
@@ -339,12 +562,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
+  cardFeatured: {
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFDF7',
+  },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 10,
+    gap: 8,
   },
+  badgesRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 },
+  featuredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#D97706',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  featuredBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' },
   badge: {
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 10,
@@ -399,5 +638,23 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
     color: '#047857',
+  },
+  loadMoreBtn: {
+    backgroundColor: '#D97706',
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+    shadowColor: '#B45309',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  loadMoreText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

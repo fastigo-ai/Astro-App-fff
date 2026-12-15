@@ -140,10 +140,13 @@ export default function ContentCmsPage() {
   const [savingUi, setSavingUi] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<Record<string, any>>({});
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [recipeSearch, setRecipeSearch] = useState('');
+  const [recipeFeaturedOnly, setRecipeFeaturedOnly] = useState(false);
+  const [recipeVisibleCount, setRecipeVisibleCount] = useState(5);
 
   const handleCloudinaryUpload = async (fieldKey: string, file?: File | null) => {
     if (!file) return;
@@ -187,6 +190,22 @@ export default function ContentCmsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('type') as CmsType | null;
+      const cid = params.get('courseId');
+      if (cid && COURSE_FILTERS.some((c) => c.id === cid)) {
+        setSelectedCourseFilter(cid);
+      }
+      if (t && TABS.some((tab) => tab.id === t)) {
+        setActiveType(t);
+        return;
+      }
+    }
+    loadData(activeType);
+  }, []);
 
   useEffect(() => {
     loadData(activeType);
@@ -278,6 +297,8 @@ export default function ContentCmsPage() {
         titleEn: item?.titleEn || '',
         titleHi: item?.titleHi || '',
         prepTime: item?.prepTime || '10 mins',
+        dayNumber: item?.dayNumber ?? '',
+        isFeatured: Boolean(item?.isFeatured),
         benefitEn: item?.benefitEn || '',
         benefitHi: item?.benefitHi || '',
         ingredientsEn: item?.ingredientsEn || '',
@@ -416,9 +437,9 @@ export default function ContentCmsPage() {
         payload.week = form.week ? Number(form.week) : undefined;
         payload.borderRadius = form.borderRadius ? Number(form.borderRadius) : 18;
       } else if (activeType === 'remedies') {
-        payload.ingredients = (form.ingredients || '')
+        payload.ingredients = String(form.ingredients || '')
           .split(',')
-          .map((s) => s.trim())
+          .map((s: string) => s.trim())
           .filter(Boolean);
         payload.preparation = editingItem?.preparation || [
           'Follow traditional Ayurvedic preparation steps carefully.',
@@ -464,12 +485,33 @@ export default function ContentCmsPage() {
     }
   };
 
+  const handleToggleFeaturedRecipe = async (item: any) => {
+    try {
+      await api.updateContentItem('recipes', item.id, { isFeatured: !item.isFeatured });
+      await loadData('recipes');
+    } catch (err: any) {
+      alert(err.message || 'Failed to update featured status');
+    }
+  };
+
   const activeCourseMeta = COURSE_FILTERS.find((c) => c.id === selectedCourseFilter) || COURSE_FILTERS[0];
   const visibleTabs = TABS.filter((t) => activeCourseMeta.tabs.includes(t.id));
 
   const displayedItems = items.filter((i) => {
     if (activeType === 'faqs' && faqScreenFilter !== 'all') {
       if ((i.screen || 'dashboard') !== faqScreenFilter) return false;
+    }
+    if (activeType === 'recipes') {
+      if (recipeFeaturedOnly && !i.isFeatured) return false;
+      const q = recipeSearch.trim().toLowerCase();
+      if (q) {
+        const match =
+          String(i.titleEn || '').toLowerCase().includes(q) ||
+          String(i.titleHi || '').toLowerCase().includes(q) ||
+          String(i.categoryLabelEn || '').toLowerCase().includes(q) ||
+          String(i.ingredientsEn || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
     }
     if (selectedCourseFilter !== 'all') {
       const itemCourse = i.courseId || i.programId;
@@ -707,6 +749,34 @@ export default function ContentCmsPage() {
                   </div>
                 )}
 
+                {activeType === 'recipes' && (
+                  <div className="p-4 border-b border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                    <input
+                      type="text"
+                      value={recipeSearch}
+                      onChange={(e) => {
+                        setRecipeSearch(e.target.value);
+                        setRecipeVisibleCount(5);
+                      }}
+                      placeholder="Search recipes by name, category, or ingredients..."
+                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                    />
+                    <button
+                      onClick={() => {
+                        setRecipeFeaturedOnly((prev) => !prev);
+                        setRecipeVisibleCount(5);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                        recipeFeaturedOnly
+                          ? 'bg-amber-500 text-white border-amber-500'
+                          : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-50'
+                      }`}
+                    >
+                      ★ {recipeFeaturedOnly ? 'Showing Featured Only' : 'Featured Only'}
+                    </button>
+                  </div>
+                )}
+
                 {loading ? (
                   <div className="p-10 text-center text-slate-500 text-sm">Loading content...</div>
                 ) : displayedItems.length === 0 ? (
@@ -722,11 +792,16 @@ export default function ContentCmsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
-                        {displayedItems.map((item) => (
+                        {(activeType === 'recipes' ? displayedItems.slice(0, recipeVisibleCount) : displayedItems).map((item) => (
                           <tr key={item.id || item._id} className="hover:bg-slate-50/70">
                             <td className="py-3 px-4 max-w-xs">
-                              <div className="font-semibold text-slate-900 truncate">
-                                {item.question || item.title || item.titleEn || item.name}
+                              <div className="font-semibold text-slate-900 truncate flex items-center gap-1.5">
+                                {activeType === 'recipes' && item.isFeatured && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold shrink-0">
+                                    ★ FEATURED
+                                  </span>
+                                )}
+                                <span className="truncate">{item.question || item.title || item.titleEn || item.name}</span>
                               </div>
                               <div className="text-xs text-slate-500 truncate">
                                 {item.answer || item.text || item.shortDesc || item.scriptEn || item.summaryEn || item.contentEn || item.trimesterNote || item.symptom || item.role || ''}
@@ -764,6 +839,19 @@ export default function ContentCmsPage() {
                               )}
                             </td>
                             <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                              {activeType === 'recipes' && (
+                                <button
+                                  onClick={() => handleToggleFeaturedRecipe(item)}
+                                  className={`inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                                    item.isFeatured
+                                      ? 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50'
+                                  }`}
+                                >
+                                  <Star className="w-3.5 h-3.5 mr-1" />
+                                  {item.isFeatured ? 'Featured' : 'Make Featured'}
+                                </button>
+                              )}
                               {activeType !== 'reviews' && (
                                 <button
                                   onClick={() => openModal(item)}
@@ -784,6 +872,16 @@ export default function ContentCmsPage() {
                         ))}
                       </tbody>
                     </table>
+                    {activeType === 'recipes' && displayedItems.length > recipeVisibleCount && (
+                      <div className="p-4 border-t border-slate-100 text-center bg-slate-50">
+                        <button
+                          onClick={() => setRecipeVisibleCount((c) => c + 5)}
+                          className="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition"
+                        >
+                          Load More Recipes ({displayedItems.length - recipeVisibleCount} remaining)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1010,6 +1108,18 @@ export default function ContentCmsPage() {
                         <option value="brain">Brain Boost</option>
                         <option value="sleep">Sleep & Rest</option>
                       </select>
+                    ) : key === 'isFeatured' ? (
+                      <label className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(val)}
+                          onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+                          className="w-4 h-4 accent-amber-600"
+                        />
+                        <span className="text-sm font-bold text-amber-900">
+                          ★ Mark as Featured Recipe (Shown at top of Beej Sanskar)
+                        </span>
+                      </label>
                     ) : key === 'screen' ? (
                       <select
                         value={val}
