@@ -54,6 +54,10 @@ import { GarbhSanskarAudioScreen } from '~/features/library/screens/GarbhSanskar
 import { PregnancyDetailsScreen } from '~/features/profile/screens/PregnancyDetailsScreen';
 import { WaterIntakeScreen } from '~/features/interactions/screens/WaterIntakeScreen';
 import { FertilityTrackerScreen } from '~/features/interactions/screens/FertilityTrackerScreen';
+import { BeejAyurvedicConsultScreen } from '~/features/interactions/screens/BeejAyurvedicConsultScreen';
+import { BeejLifestyleDietScreen } from '~/features/interactions/screens/BeejLifestyleDietScreen';
+import { BeejLiveYogaScreen } from '~/features/interactions/screens/BeejLiveYogaScreen';
+import { BeejAstrologyConsultScreen } from '~/features/interactions/screens/BeejAstrologyConsultScreen';
 
 import { useAuthStore } from '~/store/useAuthStore';
 
@@ -230,6 +234,22 @@ export const AppStack = () => {
       <Stack.Screen 
         name="BeejDailyProgress" 
         component={BeejDailyProgressScreen} 
+      />
+      <Stack.Screen 
+        name="BeejAyurvedicConsult" 
+        component={BeejAyurvedicConsultScreen} 
+      />
+      <Stack.Screen 
+        name="BeejLifestyleDiet" 
+        component={BeejLifestyleDietScreen} 
+      />
+      <Stack.Screen 
+        name="BeejLiveYoga" 
+        component={BeejLiveYogaScreen} 
+      />
+      <Stack.Screen 
+        name="BeejAstrologyConsult" 
+        component={BeejAstrologyConsultScreen} 
       />
       <Stack.Screen 
         name="ConceptionPoses" 

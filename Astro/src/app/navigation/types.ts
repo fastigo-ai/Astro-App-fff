@@ -73,6 +73,10 @@ export type AppStackParamList = {
   PregnancyDetails: undefined;
   WaterIntake: undefined;
   FertilityTracker: undefined;
+  BeejAyurvedicConsult: undefined;
+  BeejLifestyleDiet: undefined;
+  BeejLiveYoga: undefined;
+  BeejAstrologyConsult: undefined;
 };
 
 export type RootStackParamList = {

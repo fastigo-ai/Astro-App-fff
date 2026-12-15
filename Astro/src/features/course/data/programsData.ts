@@ -100,6 +100,8 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
       { id: 'recipes', title: 'Recipes', icon: '🥗', description: 'Satvik & Ayurvedic conception recipes', route: 'FertilityRecipes' },
       { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '150-day daily routine completion log', route: 'BeejDailyProgress' },
       { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga, Pranayama & Kumbhaka', route: 'ConceptionPoses' },
+      { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
+      { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
     ],
     consultations: [
       { title: 'Ayurvedic Doctor (Call / Video + Prescription + Follow-up)', price: 2100 },
@@ -212,6 +214,8 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
       { id: 'recipes', title: 'Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
       { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '90-day daily routine completion log', route: 'BeejDailyProgress' },
       { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga & Kumbhaka breathwork', route: 'ConceptionPoses' },
+      { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
+      { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
     ],
     tiers: [
       {

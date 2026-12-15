@@ -151,6 +151,7 @@ export const ActivityScreen = () => {
             .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
             .map((a: any, idx: number) => ({
               id: a.id || `act_custom_${idx + 1}`,
+              category: a.moduleName || a.category || '',
               title: a.title || 'Course Activity',
               time: a.time || '10:00 AM',
               duration: a.duration || '15m',
@@ -479,6 +480,13 @@ export const ActivityScreen = () => {
                       </TouchableOpacity>
                     </View>
 
+                    {/* Category Badge (when present) */}
+                    {!!(activity.category || activity.moduleName) && (
+                      <Text style={styles.compactCategory} numberOfLines={1}>
+                        {activity.category || activity.moduleName}
+                      </Text>
+                    )}
+
                     {/* Activity Name */}
                     <Text style={styles.compactTitle} numberOfLines={2}>
                       {activity.title}
@@ -795,6 +803,13 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     textAlign: 'center',
     lineHeight: 16,
+  },
+  compactCategory: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0F766E',
+    textAlign: 'center',
+    marginBottom: 2,
   },
   compactMeta: {
     fontSize: 10,

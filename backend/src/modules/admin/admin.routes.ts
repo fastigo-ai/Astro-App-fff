@@ -4,6 +4,7 @@ import { supportController } from '../support/support.controller';
 import { classesController } from '../classes/classes.controller';
 import { coursesController } from '../courses/courses.controller';
 import { activityController } from '../activity/activity.controller';
+import { beejConsultationsController } from '../consultations/beejConsultations.controller';
 import {
   authMiddleware,
   requireAdmin,
@@ -96,6 +97,12 @@ router.put('/support/tickets/:id/status', supportController.adminUpdateStatus);
 router.get('/delivered-babies', adminController.getDeliveredBabies);
 router.post('/delivered-babies', uploadBabyMiddleware, adminController.createDeliveredBaby);
 router.delete('/delivered-babies/:id', adminController.deleteDeliveredBaby);
+
+// Beej Sanskar Consultations & Add-Ons (Pricing + Requests + Fulfillment)
+router.get('/beej-consultations', beejConsultationsController.adminGetAll);
+router.put('/beej-consultations/plans/:category', beejConsultationsController.adminUpdatePlan);
+router.post('/beej-consultations/grant', beejConsultationsController.adminGrantAccess);
+router.put('/beej-consultations/requests/:id', beejConsultationsController.adminUpdateRequest);
 
 export default router;
 

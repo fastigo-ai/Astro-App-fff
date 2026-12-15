@@ -17,6 +17,7 @@ import {
   Baby,
   Library,
   Megaphone,
+  Stethoscope,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -50,6 +51,11 @@ const NAV_ITEMS = [
     label: 'Astrology Consults',
     href: '/dashboard/astrology',
     icon: Sparkles,
+  },
+  {
+    label: 'Beej Consultations',
+    href: '/dashboard/beej-consultations',
+    icon: Stethoscope,
   },
   {
     label: 'Recorded Videos & LMS',

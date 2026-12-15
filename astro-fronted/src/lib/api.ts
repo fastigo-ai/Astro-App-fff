@@ -545,6 +545,33 @@ class ApiClient {
       body: JSON.stringify({ text }),
     });
   }
+
+  async getBeejConsultationsAdmin() {
+    return this.request<{ success: boolean; data: { plans: any[]; purchases: any[]; requests: any[] } }>(
+      '/admin/beej-consultations'
+    );
+  }
+
+  async updateBeejConsultationPlan(category: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/plans/${category}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async grantBeejConsultationAccess(payload: { phone: string; userName?: string; category: string }) {
+    return this.request<{ success: boolean; data: any }>('/admin/beej-consultations/grant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateBeejConsultationRequest(id: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/requests/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export const api = new ApiClient();

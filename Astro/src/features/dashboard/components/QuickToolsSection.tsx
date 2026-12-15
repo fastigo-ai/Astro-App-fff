@@ -122,6 +122,20 @@ export const QuickToolsSection = () => {
     ? TOOLS
     : (activeProgram.tools || []).map((t, idx) => {
         const palette = TOOL_COLORS[idx % TOOL_COLORS.length];
+        const resolvedRoute =
+          t.id === 'fertility_tracker'
+            ? 'FertilityTracker'
+            : t.id === 'recipes'
+            ? 'FertilityRecipes'
+            : t.id === 'daily_progress'
+            ? 'BeejDailyProgress'
+            : t.id === 'conception_poses'
+            ? 'ConceptionPoses'
+            : t.id === 'water_intake'
+            ? 'WaterIntake'
+            : t.id === 'mood_therapy'
+            ? 'MoodTherapy'
+            : (t.route as keyof AppStackParamList) || undefined;
         return {
           id: t.id,
           title: t.title,
@@ -130,7 +144,7 @@ export const QuickToolsSection = () => {
           icon: <Text style={{ fontSize: 20 }}>{t.icon}</Text>,
           colors: palette.colors,
           bgColor: palette.bgColor,
-          route: (t.route as keyof AppStackParamList) || undefined,
+          route: resolvedRoute,
         };
       });
 

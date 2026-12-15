@@ -100,6 +100,19 @@ const PARENTING_MODULES = [
   '10. Values for Children (Santan Values)',
 ];
 
+const BEEJ_CATEGORIES = [
+  'Yoga',
+  'Diet and Nutrition',
+  'Meditation',
+  'Music',
+  'Hymn Recitation',
+  'Brainopedia',
+  'Astrology-Based Guidance',
+  'Spiritual Corner',
+  'Pampering',
+  'Couple as a Team',
+];
+
 export default function DailyActivitiesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
   const [courseActivities, setCourseActivities] = useState<any[]>([]);
@@ -324,6 +337,18 @@ export default function DailyActivitiesPage() {
                 {PARENTING_MODULES.map((m) => (
                   <option key={m} value={m}>
                     {m}
+                  </option>
+                ))}
+              </select>
+            ) : selectedCourse === 'beej_sanskar' ? (
+              <select
+                value={BEEJ_CATEGORIES.includes(courseActForm.moduleName) ? courseActForm.moduleName : BEEJ_CATEGORIES[0]}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, moduleName: e.target.value }))}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              >
+                {BEEJ_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
                   </option>
                 ))}
               </select>

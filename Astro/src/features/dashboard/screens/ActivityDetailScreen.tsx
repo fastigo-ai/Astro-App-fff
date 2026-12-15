@@ -25,9 +25,10 @@ import {
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Video, { VideoRef } from 'react-native-video';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
-import { COURSE_ACTIVITIES } from '../data/courseActivities';
+import { COURSE_ACTIVITIES, normalizeProgramKey } from '../data/courseActivities';
 
 type ActivityDetailRouteProp = RouteProp<AppStackParamList, 'ActivityDetail'>;
 
@@ -479,8 +480,33 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   }, [id]);
 
   const handleMarkDone = async () => {
+    const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const cacheKey = `@astro_daily_progress_${programId}_${todayKey}`;
+
     try {
-      await api.post(`/api/v1/activities/${id}/complete`).catch(() => {});
+      const raw = await AsyncStorage.getItem(cacheKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const prevIds: string[] = Array.isArray(parsed.completedIds) ? parsed.completedIds : [];
+      if (!prevIds.includes(id)) {
+        await AsyncStorage.setItem(
+          cacheKey,
+          JSON.stringify({ ...parsed, completedIds: [...prevIds, id] })
+        );
+      }
+    } catch {
+      // ignore cache errors
+    }
+
+    try {
+      await api
+        .post(`/api/v1/activities/${id}/complete`, {
+          phone: userPhone,
+          programId,
+          completed: true,
+        })
+        .catch(() => {});
       if (id.startsWith('par_') || activeProgramId === 'parenting') {
         const ptRes = await api
           .get('/api/v1/activities/parenting/trackers', {
