@@ -24,13 +24,15 @@ export class LiveClassRepository extends BaseRepository<ILiveClass> {
   findUpcomingAndLive(): ILiveClass[] {
     return this.sortByScheduleAsc(
       this.findAll().filter(
-        (c) => c.status === 'upcoming' || c.status === 'live' || c.status === 'live_today'
+        (c) => !(c as any).is_deleted && (c.status === 'upcoming' || c.status === 'live' || c.status === 'live_today')
       )
     );
   }
 
   findNonCancelled(): ILiveClass[] {
-    return this.sortByScheduleAsc(this.findAll().filter((c) => c.status !== 'cancelled'));
+    return this.sortByScheduleAsc(
+      this.findAll().filter((c) => !(c as any).is_deleted && c.status !== 'cancelled')
+    );
   }
 }
 
@@ -40,7 +42,7 @@ export class RecordedClassRepository extends BaseRepository<IRecordedClass> {
   }
 
   findPublished(): IRecordedClass[] {
-    return this.findAll().filter((r) => r.status === 'published');
+    return this.findAll().filter((r) => !(r as any).is_deleted && r.status === 'published');
   }
 
   async incrementViews(id: string, formatViewsFn: (n: number) => string): Promise<IRecordedClass | null> {

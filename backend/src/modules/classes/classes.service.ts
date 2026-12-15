@@ -388,7 +388,9 @@ export const classesService = {
   },
 
   adminListClasses(filters: { programId?: string; status?: string }) {
-    let classes = liveClassRepository.sortByScheduleAsc(liveClassRepository.findAll());
+    let classes = liveClassRepository.sortByScheduleAsc(
+      liveClassRepository.findAll().filter((c) => !(c as any).is_deleted)
+    );
     if (filters.programId) {
       classes = classes.filter((c) => c.programId === filters.programId);
     }
@@ -567,7 +569,7 @@ export const classesService = {
   },
 
   adminListRecorded(filters: { programId?: string }) {
-    let recorded = recordedClassRepository.findAll();
+    let recorded = recordedClassRepository.findAll().filter((r) => !(r as any).is_deleted);
     if (filters.programId) {
       recorded = recorded.filter((r) => r.programId === filters.programId);
     }
