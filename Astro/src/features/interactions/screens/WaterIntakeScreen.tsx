@@ -149,9 +149,9 @@ export const WaterIntakeScreen: React.FC = () => {
     );
   };
 
-  const progressPercent = Math.min(100, Math.round((intake / target) * 100));
+  const progressPercent = target > 0 ? Math.min(100, Math.round((intake / target) * 100)) : 0;
   const glassesCount = (intake / 250).toFixed(1);
-  const targetGlasses = target / 250;
+  const targetGlasses = target > 0 ? target / 250 : 10;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>

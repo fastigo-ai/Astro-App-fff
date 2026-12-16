@@ -1158,6 +1158,8 @@ export interface IBeejConsultationRequest {
   status: 'pending' | 'scheduled' | 'completed';
   scheduledAt?: string;
   callLink?: string;
+  expertPhone?: string;
+  endedAt?: string;
   prescriptionUrl?: string;
   dietChartUrl?: string;
   dietChartNotes?: string;

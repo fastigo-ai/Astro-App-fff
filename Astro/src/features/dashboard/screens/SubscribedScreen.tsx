@@ -7,6 +7,7 @@ import {
   Image as RNImage,
   Dimensions,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +18,15 @@ import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 import { CourseSwitcherModal } from '../components/CourseSwitcherModal';
 import { getCourseActivitiesForProgram, normalizeProgramKey } from '../data/courseActivities';
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const getIstDateKey = (date: Date = new Date()): string => {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
 
 const { width } = Dimensions.get('window');
 
@@ -397,10 +407,6 @@ export const SubscribedScreen = () => {
   } | null>(null);
 
   // Auto-sync live subscription grant status when screen gains focus or mounts
-  useEffect(() => {
-    fetchSubscriptionStatus().catch(() => {});
-  }, [fetchSubscriptionStatus]);
-
   useFocusEffect(
     useCallback(() => {
       fetchSubscriptionStatus().catch(() => {});
@@ -432,12 +438,16 @@ export const SubscribedScreen = () => {
   const [tasks, setTasks] = useState<any[]>(
     COURSE_TASKS[currentProgram.id] || COURSE_TASKS['garbh_sanskar']
   );
+  const [serverCourseDay, setServerCourseDay] = useState<number>(1);
   const [isTodayRoutineCompleted, setIsTodayRoutineCompleted] = useState(false);
+  const [routineLoading, setRoutineLoading] = useState(true);
+  const [routineError, setRoutineError] = useState<string | null>(null);
 
   const syncTodayRoutineAndNotes = useCallback(async () => {
+    setRoutineError(null);
     const progKey = currentProgram.id;
     const normalizedProgId = normalizeProgramKey(progKey);
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getIstDateKey();
     const cacheKey = `@astro_daily_progress_${normalizedProgId}_${todayKey}`;
 
     let cachedIds: string[] = [];
@@ -475,34 +485,51 @@ export const SubscribedScreen = () => {
         },
       });
       const data = res.data?.data || {};
+      const resolvedDay =
+        typeof data.currentCourseDay === 'number' && data.currentCourseDay >= 1
+          ? data.currentCourseDay
+          : 1;
+      setServerCourseDay(resolvedDay);
       const completedDates: string[] = Array.isArray(data.completedDates) ? data.completedDates : [];
+      const completedCourseDays: number[] = Array.isArray(data.completedCourseDays) ? data.completedCourseDays : [];
       const serverDoneIds: string[] = Array.isArray(data.completedActivityIds) ? data.completedActivityIds : [];
-      const serverActivities: any[] = Array.isArray(data.activities) ? data.activities : [];
-      const dayDone = completedDates.includes(todayKey);
+      const dayDone = completedDates.includes(todayKey) || completedCourseDays.includes(resolvedDay);
       setCompletedDaysCount(completedDates.length);
 
-      mergedTasks = mergedTasks.map((t: any) => ({
-        ...t,
-        completed: dayDone || serverDoneIds.includes(t.id) || t.completed,
-      }));
-
-      const customExtras = serverActivities
-        .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
-        .map((a: any, idx: number) => ({
-          id: a.id || `act_custom_${idx + 1}`,
+      if (Array.isArray(data.activities)) {
+        mergedTasks = data.activities.map((a: any, idx: number) => ({
+          id: a.id || `act_${idx + 1}`,
           title: a.title || 'Daily Activity',
           duration: a.duration || '15 mins',
           tag: a.moduleName || a.type || 'Daily Routine',
+          category: a.moduleName || a.category || '',
+          moduleName: a.moduleName || '',
           bullets: [
             a.moduleName ? `• ${a.moduleName}` : a.type ? `• ${a.type}` : '• Daily Practice',
             a.time ? `• ${a.time}` : '• Guided Session',
           ],
           completed: dayDone || Boolean(a.completed) || serverDoneIds.includes(a.id) || cachedIds.includes(a.id),
+          contentType: a.contentType,
+          bannerUrl: a.bannerUrl || a.thumbnailUrl,
+          thumbnailUrl: a.thumbnailUrl || a.bannerUrl,
+          mediaUrl: a.mediaUrl,
+          mediaUrls: a.mediaUrls,
+          audioUrl: a.audioUrl,
+          galleryPhotos: a.galleryPhotos,
+          readingPages: a.readingPages,
+          quizConfig: a.quizConfig,
+          gameConfig: a.gameConfig,
+          mediaItems: a.mediaItems,
+          description: a.description,
+          steps: a.steps,
+          quiz: a.quiz,
         }));
-
-      const existingIds = new Set(mergedTasks.map((t: any) => t.id));
-      mergedTasks = [...mergedTasks, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
-    } catch {}
+      }
+    } catch {
+      setRoutineError('Could not refresh today’s routine from server.');
+    } finally {
+      setRoutineLoading(false);
+    }
 
     if (normalizedProgId === 'parenting') {
       try {
@@ -545,11 +572,7 @@ export const SubscribedScreen = () => {
         }
       })
       .catch(() => {});
-  }, [currentProgram.id]);
-
-  useEffect(() => {
-    syncTodayRoutineAndNotes();
-  }, [syncTodayRoutineAndNotes]);
+  }, [currentProgram.id, journeyData?.confirmed_month, journeyData?.lmp_date, user?.lmp_date]);
 
   useFocusEffect(
     useCallback(() => {
@@ -558,11 +581,56 @@ export const SubscribedScreen = () => {
   );
 
   const handleOpenActivityScreen = () => {
-    const parent = navigation.getParent();
-    if (parent) {
-      parent.navigate('Activity');
+    navigation.navigate('Activity');
+  };
+
+  const handleOpenTask = (task: any) => {
+    const catLower = String(task.category || task.moduleName || task.tag || '').toLowerCase();
+    const titleLower = String(task.title || '').toLowerCase();
+    const isDirectAudio =
+      task.contentType === 'audio' ||
+      Boolean(task.audioUrl) ||
+      catLower.includes('music') ||
+      catLower.includes('hymn') ||
+      titleLower.includes('raga') ||
+      titleLower.includes('stotra') ||
+      titleLower.includes('mantra');
+    if (isDirectAudio) {
+      const imgUrl =
+        task.bannerUrl ||
+        task.thumbnailUrl ||
+        'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1000&auto=format&fit=crop';
+      const desc = task.description || `Guided audio session for ${task.title}.`;
+      (navigation as any).navigate('GarbhSanskarAudio', {
+        activityId: task.id,
+        day: serverCourseDay,
+        initialTrack: {
+          id: task.id,
+          title: task.title,
+          titleHi: task.title,
+          category: 'mantras',
+          categoryLabel: task.category || task.tag || 'Audio Session',
+          categoryLabelHi: task.category || task.tag || 'Audio Session',
+          imageUrl: imgUrl,
+          audioUrl: task.audioUrl,
+          duration: task.duration || '15m',
+          frequency: '432Hz',
+          shortDesc: desc,
+          shortDescHi: desc,
+          fullDesc: desc,
+          fullDescHi: desc,
+          fetalBenefit: desc,
+          fetalBenefitHi: desc,
+          instrument: 'Sacred Sound',
+          instrumentHi: 'Sacred Sound',
+        },
+      });
+      return;
+    }
+    if (task.id) {
+      (navigation as any).navigate('ActivityDetail', { id: task.id, day: serverCourseDay });
     } else {
-      navigation.navigate('Activity');
+      handleOpenActivityScreen();
     }
   };
 
@@ -746,12 +814,32 @@ export const SubscribedScreen = () => {
           </Text>
         </View>
 
-        {tasks.map((task) => (
+        {routineLoading && tasks.length === 0 ? (
+          <View style={[styles.taskCard, { justifyContent: 'center', paddingVertical: 24 }]}>
+            <ActivityIndicator size="small" color={currentProgram.color} />
+          </View>
+        ) : routineError && tasks.length === 0 ? (
+          <View style={[styles.taskCard, { flexDirection: 'column', alignItems: 'center', paddingVertical: 20, gap: 8 }]}>
+            <Text style={{ fontSize: 13, color: '#B91C1C', fontWeight: '600', textAlign: 'center' }}>
+              {routineError}
+            </Text>
+            <TouchableOpacity onPress={syncTodayRoutineAndNotes} style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12, backgroundColor: currentProgram.color }}>
+              <Text style={{ fontSize: 12, color: '#FFFFFF', fontWeight: '700' }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : tasks.length === 0 ? (
+          <View style={[styles.taskCard, { justifyContent: 'center', paddingVertical: 20 }]}>
+            <Text style={{ fontSize: 13, color: '#6B7280', fontWeight: '600', textAlign: 'center' }}>
+              No activities are uploaded for Day {serverCourseDay} yet.
+            </Text>
+          </View>
+        ) : (
+          tasks.map((task) => (
           <TouchableOpacity
             key={task.id}
             style={[styles.taskCard, task.completed && styles.taskCardCompleted]}
             activeOpacity={0.8}
-            onPress={handleOpenActivityScreen}
+            onPress={() => handleOpenTask(task)}
             accessibilityRole="button"
             accessibilityLabel={`${task.title}, ${task.duration}`}
           >
@@ -796,7 +884,8 @@ export const SubscribedScreen = () => {
               </View>
             </View>
           </TouchableOpacity>
-        ))}
+          ))
+        )}
 
         {/* Daily Care Notes for Active Course */}
         {careNotes && (

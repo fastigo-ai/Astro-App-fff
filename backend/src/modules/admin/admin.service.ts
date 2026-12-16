@@ -1,4 +1,5 @@
 import { adminRepository } from './admin.repository';
+import { MedicalProfilesCollection } from '../../shared/db/dbStore';
 import { SUPER_ADMIN_PHONE, UserRole } from '../../shared/config/constants';
 import { normalizePhoneNumber, parseDobInfo } from '../../shared/utils/dateUtils';
 
@@ -113,9 +114,13 @@ export const adminService = {
     }
 
     const mergedUsers = Array.from(userMap.values());
+    const medicalProfiles = MedicalProfilesCollection.read().filter((m: any) => !m.is_deleted);
 
     return mergedUsers.map((u) => {
       const uNormPhone = normalizePhoneNumber(u.phone);
+      const userMedical = medicalProfiles.find(
+        (m: any) => m.phone === u.phone || (uNormPhone && normalizePhoneNumber(m.phone) === uNormPhone)
+      ) as any;
       const userSubs = subscriptions.filter(
         (s) => s.phone === u.phone || (uNormPhone && normalizePhoneNumber(s.phone) === uNormPhone)
       );
@@ -132,6 +137,10 @@ export const adminService = {
 
       return {
         ...u,
+        bloodGroup: u.bloodGroup || userMedical?.bloodGroup || u.mother_details?.bloodGroup,
+        doctorName: u.doctorName || userMedical?.doctorName || u.doctor_details?.name,
+        hospitalName: u.hospitalName || userMedical?.hospitalName || u.doctor_details?.hospitalName,
+        medical_profile: userMedical || null,
         birth_month,
         birth_month_name,
         age,

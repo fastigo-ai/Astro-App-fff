@@ -207,37 +207,41 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
         const upcoming = Array.isArray(res.data.upcoming) ? res.data.upcoming : [];
         const recorded = Array.isArray(res.data.recorded) ? res.data.recorded : [];
 
-        setLiveClasses(
-          upcoming.map((u: any, idx: number) => ({
-            id: u.id,
-            title: u.title,
-            courseName: u.categoryLabel ? u.categoryLabel.split(' ')[0] : activeProgramId || 'Course',
-            dayTime: u.dateTime
-              ? new Date(u.dateTime).toLocaleString([], {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : 'Saturday • 11:00 AM IST',
-            doctorName: u.doctorName || u.instructor || 'Senior Faculty',
-            zoomLink: u.zoomLink || u.joinUrl || 'https://zoom.us',
-            imageUrl: u.thumbnail || u.imageUrl || DEFAULT_LIVE_IMAGES[idx % DEFAULT_LIVE_IMAGES.length],
-          }))
-        );
+        if (upcoming.length > 0) {
+          setLiveClasses(
+            upcoming.map((u: any, idx: number) => ({
+              id: u.id,
+              title: u.title,
+              courseName: u.categoryLabel ? u.categoryLabel.split(' ')[0] : activeProgramId || 'Course',
+              dayTime: u.dateTime
+                ? new Date(u.dateTime).toLocaleString([], {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : 'Saturday • 11:00 AM IST',
+              doctorName: u.doctorName || u.instructor || 'Senior Faculty',
+              zoomLink: u.zoomLink || u.joinUrl || 'https://zoom.us',
+              imageUrl: u.thumbnail || u.imageUrl || DEFAULT_LIVE_IMAGES[idx % DEFAULT_LIVE_IMAGES.length],
+            }))
+          );
+        }
 
-        setRecordedClasses(
-          recorded.map((r: any, idx: number) => ({
-            id: r.id,
-            title: r.title,
-            courseName: r.categoryLabel ? uCleanCategory(r.categoryLabel) : activeProgramId || 'Course',
-            duration: r.duration || (r.durationMinutes ? `${r.durationMinutes} mins` : '40 mins'),
-            doctorName: r.doctorName || r.instructor || 'Doctor Faculty',
-            videoUrl: r.videoUrl || 'https://www.youtube.com',
-            imageUrl: r.thumbnail || r.imageUrl || DEFAULT_REC_IMAGES[idx % DEFAULT_REC_IMAGES.length],
-          }))
-        );
+        if (recorded.length > 0) {
+          setRecordedClasses(
+            recorded.map((r: any, idx: number) => ({
+              id: r.id,
+              title: r.title,
+              courseName: r.categoryLabel ? uCleanCategory(r.categoryLabel) : activeProgramId || 'Course',
+              duration: r.duration || (r.durationMinutes ? `${r.durationMinutes} mins` : '40 mins'),
+              doctorName: r.doctorName || r.instructor || 'Doctor Faculty',
+              videoUrl: r.videoUrl || 'https://www.youtube.com',
+              imageUrl: r.thumbnail || r.imageUrl || DEFAULT_REC_IMAGES[idx % DEFAULT_REC_IMAGES.length],
+            }))
+          );
+        }
       }
     } catch {
       // Keep current state if offline
@@ -318,22 +322,32 @@ export const LiveSessionsScreen: React.FC<{ isTabMode?: boolean }> = ({ isTabMod
   };
 
   const handleSubmitQuestion = async () => {
-    if (!questionText.trim()) {
+    if (isSubmitting) return;
+    const trimmed = questionText.trim();
+    if (!trimmed) {
       Alert.alert('Empty Question', 'Please type your question for the doctor.');
       return;
     }
     try {
       setIsSubmitting(true);
-      await api.post('/api/v1/krishna/live/ask-question', {
+      await api.post('/api/v1/support/tickets', {
+        userPhone: user?.phone || '',
         phone: user?.phone || '',
-        question: questionText,
-      }).catch(() => {});
+        userName: user?.name || 'Astro Parent',
+        category: 'live_qa',
+        subject: 'Live Session Doctor Q&A',
+        priority: 'normal',
+        initialMessage: trimmed,
+        message: trimmed,
+      });
 
       Alert.alert(
         'Question Sent 🌸',
         'Our doctor panel has received your question. It will be answered in the live class!'
       );
       setQuestionText('');
+    } catch {
+      Alert.alert('Unable to Send', 'Could not send your question right now. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

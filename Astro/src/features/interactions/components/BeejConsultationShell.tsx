@@ -57,6 +57,8 @@ export interface BeejConsultRequest {
   status: 'pending' | 'scheduled' | 'completed';
   scheduledAt?: string;
   callLink?: string;
+  expertPhone?: string;
+  endedAt?: string;
   prescriptionUrl?: string;
   dietChartUrl?: string;
   dietChartNotes?: string;
@@ -412,7 +414,7 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
                       </View>
                     ) : null}
 
-                    {req.callLink ? (
+                    {req.callLink && req.status !== 'completed' ? (
                       <TouchableOpacity
                         style={[styles.actionLinkBtn, { backgroundColor: accentColor }]}
                         onPress={() => openUrl(req.callLink!)}
@@ -422,6 +424,26 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
                         <ExternalLink size={14} color="#FFFFFF" />
                       </TouchableOpacity>
                     ) : null}
+
+                    {req.expertPhone && req.status !== 'completed' ? (
+                      <TouchableOpacity
+                        style={[styles.actionLinkBtn, { backgroundColor: '#059669' }]}
+                        onPress={() => Linking.openURL(`tel:${req.expertPhone}`)}
+                      >
+                        <Phone size={15} color="#FFFFFF" />
+                        <Text style={styles.actionLinkTxt}>Call Practitioner: {req.expertPhone}</Text>
+                        <ExternalLink size={14} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {req.status === 'completed' && (
+                      <View style={[styles.infoBanner, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+                        <CheckCircle2 size={14} color="#059669" />
+                        <Text style={[styles.infoBannerTxt, { color: '#065F46' }]}>
+                          Session Completed{req.endedAt ? ` • ${new Date(req.endedAt).toLocaleDateString('en-IN')}` : ''}
+                        </Text>
+                      </View>
+                    )}
 
                     {req.prescriptionUrl ? (
                       <TouchableOpacity

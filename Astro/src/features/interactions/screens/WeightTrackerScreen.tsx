@@ -80,6 +80,7 @@ export const WeightTrackerScreen = () => {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [isTwin, setIsTwin] = useState(false);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const [savingWeight, setSavingWeight] = useState(false);
 
   useEffect(() => {
     setCurrentWeek(calculatedWeek);
@@ -126,6 +127,7 @@ export const WeightTrackerScreen = () => {
   };
 
   const handleSaveWeight = async () => {
+    if (savingWeight) return;
     const num = parseFloat(inputWeight);
     if (isNaN(num) || num < 35 || num > 180) {
       Alert.alert(
@@ -135,6 +137,7 @@ export const WeightTrackerScreen = () => {
       return;
     }
 
+    setSavingWeight(true);
     const baseWeight = prePregnancyWeight > 0 ? prePregnancyWeight : num;
     if (prePregnancyWeight <= 0) setPrePregnancyWeight(num);
     const diff = parseFloat((num - baseWeight).toFixed(1));
@@ -158,16 +161,24 @@ export const WeightTrackerScreen = () => {
           weightKg: num,
           week: currentWeek,
           prePregnancyWeight: baseWeight,
-        }).catch(() => {});
+        });
       }
-    } catch (e) {}
-
-    Alert.alert(
-      isHindi ? 'वजन सुरक्षित हुआ! 🌸' : 'Weight Recorded! 🌸',
-      isHindi
-        ? `आपका वर्तमान वजन ${num} किग्रा सुरक्षित कर लिया गया है।`
-        : `Your current gestational weight (${num} kg) has been successfully recorded in your maternal diary.`
-    );
+      Alert.alert(
+        isHindi ? 'वजन सुरक्षित हुआ! 🌸' : 'Weight Recorded! 🌸',
+        isHindi
+          ? `आपका वर्तमान वजन ${num} किग्रा सुरक्षित कर लिया गया है।`
+          : `Your current gestational weight (${num} kg) has been successfully recorded in your maternal diary.`
+      );
+    } catch {
+      Alert.alert(
+        isHindi ? 'स्थानीय रूप से सुरक्षित' : 'Saved Locally',
+        isHindi
+          ? `आपका वजन (${num} किग्रा) डिवाइस पर सहेजा गया है और ऑनलाइन होने पर सिंक होगा।`
+          : `Your weight (${num} kg) was saved on your device and will sync when online.`
+      );
+    } finally {
+      setSavingWeight(false);
+    }
   };
 
   // Target ranges according to Institute of Medicine (IOM)
@@ -315,12 +326,15 @@ export const WeightTrackerScreen = () => {
           </View>
 
           <TouchableOpacity
-            style={styles.saveLogBtn}
+            style={[styles.saveLogBtn, savingWeight && { opacity: 0.7 }]}
             onPress={handleSaveWeight}
+            disabled={savingWeight}
             activeOpacity={0.88}
           >
             <Scale size={18} color="#FFFFFF" />
-            <Text style={styles.saveLogBtnText}>Save Gestational Weight Log</Text>
+            <Text style={styles.saveLogBtnText}>
+              {savingWeight ? 'Saving...' : 'Save Gestational Weight Log'}
+            </Text>
           </TouchableOpacity>
         </View>
 

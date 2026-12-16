@@ -8,13 +8,16 @@ import {
   Image,
   Dimensions,
   Modal,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import Video, { VideoRef } from 'react-native-video';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
+import { normalizeProgramKey } from '~/features/dashboard/data/courseActivities';
 import {
   ArrowLeft,
   Headphones,
@@ -304,22 +307,30 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
   const isHindi = i18n.language === 'hi';
   const activeProgramId = useAuthStore((s) => s.activeProgramId);
   const subscribedPrograms = useAuthStore((s) => s.subscribedPrograms);
+  const userPhone = useAuthStore((s) => s.user?.phone || s.phoneNumber);
 
   const courseAudioDefaults = AUDIO_TRACKS.filter((t) => {
     if (!t.programIds || t.programIds.length === 0) {
-      return activeProgramId === 'garbh_sanskar' || subscribedPrograms.includes('garbh_sanskar');
+      return activeProgramId === 'garbh_sanskar' || (subscribedPrograms || []).includes('garbh_sanskar');
     }
     return (
-      t.programIds.includes(activeProgramId) ||
-      subscribedPrograms.some((pid) => t.programIds?.includes(pid))
+      t.programIds?.includes(activeProgramId) ||
+      (subscribedPrograms || []).some((pid) => t.programIds?.includes(pid))
     );
   });
   const initialTracks = courseAudioDefaults.length > 0 ? courseAudioDefaults : AUDIO_TRACKS;
 
-  const [tracks, setTracks] = useState<AudioTrack[]>(initialTracks);
+  const route = useRoute<any>();
+  const initialTrackParam = route?.params?.initialTrack as AudioTrack | undefined;
+  const activityId = route?.params?.activityId as string | undefined;
+  const routeDay = route?.params?.day as number | undefined;
+  const targetActivityId = activityId || initialTrackParam?.id;
+
+  const [tracks, setTracks] = useState<AudioTrack[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(null);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(initialTrackParam || null);
+  const [isPlaying, setIsPlaying] = useState<boolean>(Boolean(initialTrackParam));
+  const [isActivityCompleted, setIsActivityCompleted] = useState<boolean>(false);
   const [isShuffled, setIsShuffled] = useState<boolean>(false);
   const [isRepeating, setIsRepeating] = useState<boolean>(true);
   const [isFavTrack, setIsFavTrack] = useState<boolean>(false);
@@ -330,30 +341,33 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
   const videoRef = useRef<VideoRef>(null);
 
   useEffect(() => {
-    setTracks(initialTracks);
+    let mounted = true;
     api
       .get('/api/v1/content/audios', { params: { programId: activeProgramId } })
       .then((res) => {
-        if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        if (!mounted) return;
+        if (res?.data?.success && Array.isArray(res.data.data)) {
           const remote: AudioTrack[] = res.data.data
             .filter((a: any) => {
               const linked: string[] = Array.isArray(a.linkedCourses) ? a.linkedCourses : [];
               const progIds: string[] = Array.isArray(a.programIds) ? a.programIds : [];
               const allTargets = [a.programId, ...linked, ...progIds].filter(Boolean);
               if (allTargets.length === 0 || allTargets.includes('all')) return true;
-              return (
-                allTargets.includes(activeProgramId) ||
-                subscribedPrograms.some((pid) => allTargets.includes(pid))
-              );
+              return allTargets.includes(activeProgramId);
             })
             .sort((a: any, b: any) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
-          const existingIds = new Set(remote.map((a) => a.id));
-          const merged = [...remote, ...initialTracks.filter((a) => !existingIds.has(a.id))];
-          setTracks(merged.length > 0 ? merged : initialTracks);
+          setTracks(remote);
+        } else {
+          setTracks(initialTracks);
         }
       })
-      .catch(() => { });
-  }, [activeProgramId, subscribedPrograms]);
+      .catch(() => {
+        if (mounted) setTracks(initialTracks);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeProgramId]);
 
   const audioHeaderSubtitle =
     activeProgramId === 'parenting'
@@ -372,14 +386,24 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
             ? '432Hz पवित्र राग, श्लोक व गर्भ लोरी'
             : '432Hz Healing Raagas, Shlokas & Lullabies';
 
-  const categories = [
-    { id: 'all', label: isHindi ? 'सभी नाद' : 'All Audio' },
-    { id: 'raagas', label: isHindi ? 'राग संगीत' : '432Hz Raagas' },
-    { id: 'mantras', label: isHindi ? 'वैदिक मंत्र' : 'Vedic Mantras' },
-    { id: 'lullabies', label: isHindi ? 'गर्भ लोरी' : 'Womb Lullabies' },
-    { id: 'brain', label: isHindi ? 'मस्तिष्क विकास' : 'Brain Boost' },
-    { id: 'sleep', label: isHindi ? 'निद्रा व शांति' : 'Sleep & Rest' },
-  ];
+  const categories = React.useMemo(() => {
+    const base = [{ id: 'all', label: isHindi ? 'सभी नाद' : 'All Audio' }];
+    const seen = new Set<string>(['all']);
+    tracks.forEach((t: any) => {
+      const catId = String(t.category || '').trim();
+      if (!catId || seen.has(catId)) return;
+      seen.add(catId);
+      const label = (isHindi ? t.categoryLabelHi || t.categoryLabel : t.categoryLabel) || catId;
+      base.push({ id: catId, label });
+    });
+    return base;
+  }, [tracks, isHindi]);
+
+  useEffect(() => {
+    if (selectedCategory !== 'all' && !categories.some((c) => c.id === selectedCategory)) {
+      setSelectedCategory('all');
+    }
+  }, [categories, selectedCategory]);
 
   const filteredTracks =
     selectedCategory === 'all'
@@ -425,8 +449,83 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
     return `${mins}:${remaining < 10 ? '0' : ''}${remaining}`;
   };
 
+  useEffect(() => {
+    if (!targetActivityId) return;
+    const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
+    AsyncStorage.getItem(`@astrobaby/activity_${programId}_day_${routeDay || 1}`)
+      .then((raw) => {
+        const ids: string[] = raw ? JSON.parse(raw)?.completedIds || [] : [];
+        if (ids.includes(targetActivityId)) {
+          setIsActivityCompleted(true);
+        }
+      })
+      .catch(() => {});
+  }, [targetActivityId, activeProgramId, routeDay]);
+
+  const handleMarkActivityDone = async () => {
+    if (!targetActivityId) return;
+    const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
+    const dayNum = routeDay || 1;
+    const now = new Date();
+    const localKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const isoKey = now.toISOString().slice(0, 10);
+    const cacheKeys = Array.from(
+      new Set([
+        `@astrobaby/activity_${programId}_day_${dayNum}`,
+        `@astro_daily_progress_${programId}_${localKey}`,
+        `@astro_daily_progress_${programId}_${isoKey}`,
+        `@astrobaby/activity_${programId}_${isoKey}`,
+      ])
+    );
+
+    try {
+      await Promise.all(
+        cacheKeys.map(async (key) => {
+          const raw = await AsyncStorage.getItem(key);
+          const parsed = raw ? JSON.parse(raw) : {};
+          const prevIds: string[] = Array.isArray(parsed.completedIds) ? parsed.completedIds : [];
+          if (!prevIds.includes(targetActivityId)) {
+            await AsyncStorage.setItem(
+              key,
+              JSON.stringify({ ...parsed, completedIds: [...prevIds, targetActivityId] })
+            );
+          }
+        })
+      );
+    } catch {}
+
+    try {
+      await api
+        .post(`/api/v1/activities/${targetActivityId}/complete`, {
+          phone: userPhone,
+          programId,
+          completed: true,
+          day: dayNum,
+        })
+        .catch(() => {});
+    } catch {}
+
+    setIsActivityCompleted(true);
+    Alert.alert(
+      'Activity Completed! ⭐',
+      'Great job completing this activity! Your progress has been updated.',
+      [
+        {
+          text: 'Done',
+          onPress: () => {
+            setIsPlaying(false);
+            setActiveTrack(null);
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, initialTrackParam && { backgroundColor: '#0E0B1A' }]}>
+      {!initialTrackParam && (
+        <>
       {/* Royal Purple Curved Header (Matching Audio Banner Aesthetic) */}
       <View style={styles.bannerHeader}>
         <View style={styles.topNavRow}>
@@ -491,7 +590,14 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {filteredTracks.map((track) => {
+        {filteredTracks.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#4B5563' }}>
+              {isHindi ? 'इस कोर्स के लिए अभी कोई ऑडियो उपलब्ध नहीं है।' : 'No audio tracks uploaded for this course yet.'}
+            </Text>
+          </View>
+        ) : (
+        filteredTracks.map((track) => {
           const isCurrentActive = activeTrack?.id === track.id && isPlaying;
 
           return (
@@ -562,13 +668,14 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
                       )}
                     </TouchableOpacity>
 
-                    <Text style={styles.frequencyTag}>{track.frequency.split(' ')[0]}</Text>
+                    <Text style={styles.frequencyTag}>{(track.frequency || '432Hz').split(' ')[0]}</Text>
                   </View>
                 </View>
               </View>
             </View>
           );
-        })}
+        })
+        )}
 
         {/* Bottom Science / Vedic Sound Card */}
         <View style={styles.soundBenefitCard}>
@@ -585,13 +692,19 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
           </Text>
         </View>
       </ScrollView>
+        </>
+      )}
 
       {/* Complete Interactive Audio Player Modal */}
       <Modal
         visible={activeTrack !== null}
-        animationType="slide"
+        animationType={initialTrackParam ? 'none' : 'slide'}
         transparent={true}
-        onRequestClose={() => setActiveTrack(null)}
+        onRequestClose={() => {
+          setIsPlaying(false);
+          setActiveTrack(null);
+          if (initialTrackParam) navigation.goBack();
+        }}
       >
         <View style={[styles.darkModalContainer, { paddingTop: Math.max(insets.top, 36) }]}>
           <View style={styles.darkGlowTopLeft} pointerEvents="none" />
@@ -603,6 +716,7 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
               onPress={() => {
                 setIsPlaying(false);
                 setActiveTrack(null);
+                if (initialTrackParam) navigation.goBack();
               }}
             >
               <X size={24} color="#FFFFFF" />
@@ -611,7 +725,11 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
               <Text style={styles.darkTopOverline}>PLAYING FROM GUIDED AUDIO</Text>
               <Text style={styles.darkTopSubtitle} numberOfLines={1}>
                 {activeTrack
-                  ? String(isHindi ? activeTrack.categoryLabelHi : activeTrack.categoryLabel).toUpperCase()
+                  ? String(
+                      (isHindi ? activeTrack.categoryLabelHi : activeTrack.categoryLabel) ||
+                        activeTrack.categoryLabel ||
+                        'RAGAS & MELODIES'
+                    ).toUpperCase()
                   : 'RAGAS & MELODIES'}
               </Text>
             </View>
@@ -637,10 +755,10 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
                 <View style={styles.darkTitleRow}>
                   <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text style={styles.darkTitle}>
-                      {isHindi ? activeTrack.titleHi : activeTrack.title}
+                      {isHindi ? (activeTrack.titleHi || activeTrack.title) : activeTrack.title}
                     </Text>
                     <Text style={styles.darkSubtitle}>
-                      {isHindi ? activeTrack.instrumentHi : activeTrack.instrument} • {activeTrack.duration}
+                      {isHindi ? (activeTrack.instrumentHi || activeTrack.instrument || 'Sacred Sound') : (activeTrack.instrument || 'Sacred Sound')} • {activeTrack.duration || '15m'}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => setIsFavTrack((p) => !p)} style={{ padding: 6 }}>
@@ -771,6 +889,32 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
                 <Text style={styles.darkDescText}>
                   {isHindi ? activeTrack.fullDescHi : activeTrack.fullDesc}
                 </Text>
+
+                {(activityId || initialTrackParam) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.completeActivityBtn,
+                      isActivityCompleted && { backgroundColor: '#16A34A' },
+                    ]}
+                    onPress={handleMarkActivityDone}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.completeActivityBtnContent}>
+                      {isActivityCompleted && (
+                        <CheckCircle2 size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                      )}
+                      <Text style={styles.completeActivityBtnText}>
+                        {isActivityCompleted
+                          ? isHindi
+                            ? 'गतिविधि पूर्ण हुई'
+                            : 'Activity Completed'
+                          : isHindi
+                          ? 'गतिविधि पूर्ण चिह्नित करें'
+                          : 'Mark Activity as Done'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
               </>
             )}
           </ScrollView>
@@ -1345,5 +1489,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#9CA3AF',
     lineHeight: 22,
+  },
+  completeActivityBtn: {
+    backgroundColor: '#1DB954',
+    paddingVertical: 16,
+    borderRadius: 24,
+    alignItems: 'center',
+    marginTop: 22,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  completeActivityBtnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completeActivityBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 });

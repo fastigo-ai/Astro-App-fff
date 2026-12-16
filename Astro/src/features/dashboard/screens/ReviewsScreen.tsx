@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, TextInput, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Star, Heart, Send } from 'lucide-react-native';
@@ -23,12 +23,15 @@ export const ReviewsScreen = () => {
   ];
 
   const [reviews, setReviews] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>('all');
   const [reviewCourseId, setReviewCourseId] = useState<string>(activeProgramId || 'garbh_sanskar');
   const [selectedRating, setSelectedRating] = useState<number>(5);
   const [newReviewText, setNewReviewText] = useState('');
 
   useEffect(() => {
+    setLoading(true);
     api
       .get('/api/v1/reviews', {
         params: selectedCourseFilter !== 'all' ? { programId: selectedCourseFilter } : undefined,
@@ -38,13 +41,15 @@ export const ReviewsScreen = () => {
           setReviews(res.data.data);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [selectedCourseFilter]);
 
   // Calculate current month from LMP
   const getCurrentMonth = () => {
     if (!user?.lmp_date) return '1st Month';
     const lmp = new Date(user.lmp_date);
+    if (isNaN(lmp.getTime())) return '1st Month';
     const today = new Date();
     const diffTime = today.getTime() - lmp.getTime();
     const days = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
@@ -59,6 +64,7 @@ export const ReviewsScreen = () => {
   };
 
   const handleSubmitReview = async () => {
+    if (submitting) return;
     if (!newReviewText.trim()) {
       Alert.alert('Empty Review', 'Please write something about your experience first!');
       return;
@@ -80,7 +86,9 @@ export const ReviewsScreen = () => {
       ...payload,
     };
 
-    setReviews([optimisticReview, ...reviews]);
+    setSubmitting(true);
+    setReviews((prev) => [optimisticReview, ...prev]);
+    const prevText = newReviewText;
     setNewReviewText('');
 
     try {
@@ -88,9 +96,14 @@ export const ReviewsScreen = () => {
       if (res?.data?.success && res.data.data) {
         setReviews((prev) => [res.data.data, ...prev.filter((r) => r.id !== optimisticReview.id)]);
       }
-    } catch (e) {}
-
-    Alert.alert('Thank You! 💖', 'Your beautiful experience has been shared with the community!');
+      Alert.alert('Thank You! 💖', 'Your beautiful experience has been shared with the community!');
+    } catch {
+      setReviews((prev) => prev.filter((r) => r.id !== optimisticReview.id));
+      setNewReviewText(prevText);
+      Alert.alert('Unable to Submit', 'Could not save your review right now. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -187,16 +200,28 @@ export const ReviewsScreen = () => {
               maxLength={200}
             />
             <TouchableOpacity 
-              style={[styles.sendBtn, newReviewText.trim().length > 0 && styles.sendBtnActive]}
+              style={[styles.sendBtn, newReviewText.trim().length > 0 && !submitting && styles.sendBtnActive]}
               onPress={handleSubmitReview}
+              disabled={submitting}
               activeOpacity={0.8}
             >
-              <Send size={18} color="#FFF" />
+              {submitting ? <ActivityIndicator size="small" color="#FFF" /> : <Send size={18} color="#FFF" />}
             </TouchableOpacity>
           </View>
         </View>
 
-        {reviews.map((review) => (
+        {loading && reviews.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#EC4899" />
+          </View>
+        ) : reviews.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: '#6B7280' }}>
+              No reviews yet for this course. Be the first to share!
+            </Text>
+          </View>
+        ) : (
+          reviews.map((review) => (
           <View key={review.id} style={styles.reviewCard}>
             <View style={styles.reviewHeader}>
               <Image source={{ uri: review.avatar }} style={styles.avatar} />
@@ -224,7 +249,8 @@ export const ReviewsScreen = () => {
               </View>
             )}
           </View>
-        ))}
+          ))
+        )}
 
         <View style={{ height: 40 }} />
       </ScrollView>

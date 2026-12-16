@@ -1,4 +1,10 @@
-export type ActivityContentType = 'audio' | 'video' | 'photo' | 'reading' | 'quiz' | 'meeting';
+export type ActivityContentType = 'audio' | 'video' | 'photo' | 'reading' | 'quiz' | 'game' | 'meeting';
+
+export interface GameConfig {
+  gameType: 'memory' | 'cravings' | 'myths' | 'kicks';
+  instructions?: string;
+  targetScore?: number;
+}
 
 export interface MediaAttachmentItem {
   id: string;

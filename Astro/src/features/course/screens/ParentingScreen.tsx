@@ -63,17 +63,17 @@ const PARENTING_FOCUS_GOALS = [
 ];
 
 export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
-  const isSubscribed = useAuthStore.getState().isProgramSubscribed('parenting');
+  const isSubscribed = useAuthStore((s) => s.isProgramSubscribed('parenting'));
   const userPhone = useAuthStore((s) => s.user?.phone || s.phoneNumber);
   const parentingSub = useAuthStore((s) => s.activeSubscriptions?.parenting);
   const daysRemaining = useAuthStore((s) => s.daysRemaining);
   const totalDays = useAuthStore((s) => s.totalDays);
-  const initialSection: ParentingSection = (route.params?.section as ParentingSection) || 'all';
+  const initialSection: ParentingSection = (route?.params?.section as ParentingSection) || 'all';
   const [activeTab, setActiveTab] = useState<ParentingSection>(initialSection);
 
   useEffect(() => {
-    setActiveTab((route.params?.section as ParentingSection) || 'all');
-  }, [route.params?.section]);
+    setActiveTab((route?.params?.section as ParentingSection) || 'all');
+  }, [route?.params?.section]);
 
   const isToolMode =
     activeTab === 'discipline_tracker' ||
@@ -118,6 +118,7 @@ export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
   const [question, setQuestion] = useState('');
   const [expertTicket, setExpertTicket] = useState<any | null>(null);
   const [submittingTicket, setSubmittingTicket] = useState(false);
+  const [sendingReply, setSendingReply] = useState(false);
   const [chatReply, setChatReply] = useState('');
   const [qaList, setQaList] = useState([
     {
@@ -480,7 +481,8 @@ export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
   const handleSendExpertReply = async () => {
     const trimmed = chatReply.trim();
     const tid = expertTicket?._id || expertTicket?.id;
-    if (!trimmed || !tid) return;
+    if (!trimmed || !tid || sendingReply) return;
+    setSendingReply(true);
     try {
       const res = await api.post(`/api/v1/support/tickets/${tid}/reply`, {
         sender: 'user',
@@ -494,6 +496,8 @@ export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
       }
     } catch {
       Alert.alert('Error', 'Unable to send message right now.');
+    } finally {
+      setSendingReply(false);
     }
   };
 
@@ -1283,7 +1287,11 @@ export const ParentingScreen: React.FC<Props> = ({ navigation, route }) => {
                       value={chatReply}
                       onChangeText={setChatReply}
                     />
-                    <TouchableOpacity style={[styles.askBtn, { backgroundColor: '#0F766E' }]} onPress={handleSendExpertReply}>
+                    <TouchableOpacity
+                      style={[styles.askBtn, { backgroundColor: '#0F766E', opacity: sendingReply ? 0.6 : 1 }]}
+                      onPress={handleSendExpertReply}
+                      disabled={sendingReply}
+                    >
                       <MessageCircle size={18} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>

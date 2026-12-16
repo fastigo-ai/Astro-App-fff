@@ -23,6 +23,8 @@ export default function DeliveredBabiesPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
@@ -43,12 +45,13 @@ export default function DeliveredBabiesPage() {
   const loadBabies = async () => {
     try {
       setLoading(true);
+      setError(null);
       const res = await api.getDeliveredBabies();
       if (res.success && res.data) {
         setBabies(res.data);
       }
     } catch (err: any) {
-      console.error('Failed to load delivered babies:', err);
+      setError(err?.message || 'Failed to load delivered babies showcase.');
     } finally {
       setLoading(false);
     }
@@ -91,19 +94,21 @@ export default function DeliveredBabiesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setModalError(null);
 
     if (!formData.babyName.trim() || !formData.parentsName.trim() || !formData.city.trim()) {
-      alert('Please fill in Baby Name, Parents Name, and City.');
+      setModalError('Please fill in Baby Name, Parents Name, and City.');
       return;
     }
 
     if (uploadMode === 'file' && !selectedFile) {
-      alert('Please select an image file to upload.');
+      setModalError('Please select an image file to upload.');
       return;
     }
 
     if (uploadMode === 'url' && !formData.imageUrl.trim()) {
-      alert('Please provide a valid image URL.');
+      setModalError('Please provide a valid image URL.');
       return;
     }
 
@@ -131,7 +136,7 @@ export default function DeliveredBabiesPage() {
       resetForm();
       loadBabies();
     } catch (err: any) {
-      alert(err.message || 'Failed to add baby showcase.');
+      setModalError(err.message || 'Failed to add baby showcase.');
     } finally {
       setSubmitting(false);
     }
@@ -142,10 +147,11 @@ export default function DeliveredBabiesPage() {
       return;
     }
     try {
+      setError(null);
       await api.deleteDeliveredBaby(id);
       loadBabies();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete baby showcase.');
+      setError(err.message || 'Failed to delete baby showcase.');
     }
   };
 
@@ -157,6 +163,14 @@ export default function DeliveredBabiesPage() {
       />
 
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex items-center justify-between">
+            <span className="font-semibold">{error}</span>
+            <button onClick={loadBabies} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+              Retry
+            </button>
+          </div>
+        )}
         {/* Top Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800">
           <div>
@@ -343,6 +357,11 @@ export default function DeliveredBabiesPage() {
 
               {/* Form */}
               <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                {modalError && (
+                  <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs font-semibold">
+                    {modalError}
+                  </div>
+                )}
                 {/* Photo Upload Mode Switcher */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">

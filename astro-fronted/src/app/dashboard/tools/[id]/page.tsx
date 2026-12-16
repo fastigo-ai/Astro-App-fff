@@ -105,6 +105,7 @@ export default function ToolStudioPage() {
 
   const [tool, setTool] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [studioError, setStudioError] = useState<string | null>(null);
 
   // Recipes state (used when tool.toolType === 'recipes')
   const [recipes, setRecipes] = useState<any[]>([]);
@@ -266,6 +267,7 @@ export default function ToolStudioPage() {
 
   const loadTool = async () => {
     setLoading(true);
+    setStudioError(null);
     try {
       const res = await api.listCourseTools();
       if (res.success && Array.isArray(res.data)) {
@@ -275,6 +277,8 @@ export default function ToolStudioPage() {
           setSelectedEntry(found.entries[0]);
         }
       }
+    } catch (err: any) {
+      setStudioError(err?.message || 'Failed to load tool studio');
     } finally {
       setLoading(false);
     }
@@ -286,29 +290,33 @@ export default function ToolStudioPage() {
   }, [recipeSearch]);
 
   const loadRecipes = async (pageToLoad = 1, append = false) => {
-    const res = await api.listRecipes({
-      search: debouncedRecipeSearch.trim() || undefined,
-      featured: featuredOnly || undefined,
-      page: pageToLoad,
-      limit: 6,
-    });
-    if (res.success) {
-      const incoming = Array.isArray(res.data) ? res.data : [];
-      setRecipes((prev) => (append ? [...prev, ...incoming] : incoming));
-      if (Array.isArray(res.featured)) setFeaturedRecipes(res.featured);
-      setHasMoreRecipes(Boolean(res.pagination?.hasMore));
-      setTotalRecipes(res.pagination?.total ?? incoming.length);
-      setRecipePage(pageToLoad);
-      if (!append) {
-        if (incoming.length === 0) {
-          setSelectedRecipe(null);
-        } else if (
-          !selectedRecipe ||
-          !incoming.some((r: any) => (r.id || r._id) === (selectedRecipe.id || selectedRecipe._id))
-        ) {
-          setSelectedRecipe(incoming[0]);
+    try {
+      const res = await api.listRecipes({
+        search: debouncedRecipeSearch.trim() || undefined,
+        featured: featuredOnly || undefined,
+        page: pageToLoad,
+        limit: 6,
+      });
+      if (res.success) {
+        const incoming = Array.isArray(res.data) ? res.data : [];
+        setRecipes((prev) => (append ? [...prev, ...incoming] : incoming));
+        if (Array.isArray(res.featured)) setFeaturedRecipes(res.featured);
+        setHasMoreRecipes(Boolean(res.pagination?.hasMore));
+        setTotalRecipes(res.pagination?.total ?? incoming.length);
+        setRecipePage(pageToLoad);
+        if (!append) {
+          if (incoming.length === 0) {
+            setSelectedRecipe(null);
+          } else if (
+            !selectedRecipe ||
+            !incoming.some((r: any) => (r.id || r._id) === (selectedRecipe.id || selectedRecipe._id))
+          ) {
+            setSelectedRecipe(incoming[0]);
+          }
         }
       }
+    } catch (err: any) {
+      setStudioError(err?.message || 'Failed to load recipes');
     }
   };
 
@@ -327,48 +335,56 @@ export default function ToolStudioPage() {
   }, [storySearch]);
 
   const loadAudios = async () => {
-    const res = await api.listAudios({
-      search: debouncedAudioSearch.trim() || undefined,
-      featured: audioFeaturedOnly || undefined,
-      category: tool?.toolType === 'shloka_audio' ? 'mantras' : undefined,
-      courseId: tool?.toolType === 'bal_audio' ? 'bal_sanskar' : undefined,
-    });
-    if (res.success) {
-      const incoming = Array.isArray(res.data) ? res.data : [];
-      setAudios(incoming);
-      setFeaturedAudios(
-        Array.isArray(res.featured) ? res.featured : incoming.filter((a: any) => a.isFeatured)
-      );
-      if (incoming.length === 0) {
-        setSelectedAudio(null);
-      } else if (
-        !selectedAudio ||
-        !incoming.some((a: any) => (a.id || a._id) === (selectedAudio.id || selectedAudio._id))
-      ) {
-        setSelectedAudio(incoming[0]);
+    try {
+      const res = await api.listAudios({
+        search: debouncedAudioSearch.trim() || undefined,
+        featured: audioFeaturedOnly || undefined,
+        category: tool?.toolType === 'shloka_audio' ? 'mantras' : undefined,
+        courseId: tool?.toolType === 'bal_audio' ? 'bal_sanskar' : undefined,
+      });
+      if (res.success) {
+        const incoming = Array.isArray(res.data) ? res.data : [];
+        setAudios(incoming);
+        setFeaturedAudios(
+          Array.isArray(res.featured) ? res.featured : incoming.filter((a: any) => a.isFeatured)
+        );
+        if (incoming.length === 0) {
+          setSelectedAudio(null);
+        } else if (
+          !selectedAudio ||
+          !incoming.some((a: any) => (a.id || a._id) === (selectedAudio.id || selectedAudio._id))
+        ) {
+          setSelectedAudio(incoming[0]);
+        }
       }
+    } catch (err: any) {
+      setStudioError(err?.message || 'Failed to load audios');
     }
   };
 
   const loadStories = async () => {
-    const res = await api.listStories({
-      search: debouncedStorySearch.trim() || undefined,
-      featured: storyFeaturedOnly || undefined,
-    });
-    if (res.success) {
-      const incoming = Array.isArray(res.data) ? res.data : [];
-      setStories(incoming);
-      setFeaturedStories(
-        Array.isArray(res.featured) ? res.featured : incoming.filter((s: any) => s.isFeatured)
-      );
-      if (incoming.length === 0) {
-        setSelectedStory(null);
-      } else if (
-        !selectedStory ||
-        !incoming.some((s: any) => (s.id || s._id) === (selectedStory.id || selectedStory._id))
-      ) {
-        setSelectedStory(incoming[0]);
+    try {
+      const res = await api.listStories({
+        search: debouncedStorySearch.trim() || undefined,
+        featured: storyFeaturedOnly || undefined,
+      });
+      if (res.success) {
+        const incoming = Array.isArray(res.data) ? res.data : [];
+        setStories(incoming);
+        setFeaturedStories(
+          Array.isArray(res.featured) ? res.featured : incoming.filter((s: any) => s.isFeatured)
+        );
+        if (incoming.length === 0) {
+          setSelectedStory(null);
+        } else if (
+          !selectedStory ||
+          !incoming.some((s: any) => (s.id || s._id) === (selectedStory.id || selectedStory._id))
+        ) {
+          setSelectedStory(incoming[0]);
+        }
       }
+    } catch (err: any) {
+      setStudioError(err?.message || 'Failed to load stories');
     }
   };
 
@@ -378,19 +394,23 @@ export default function ToolStudioPage() {
   }, [fertilitySearch]);
 
   const loadFertilityUsers = async () => {
-    const res = await api.listFertilityUsers(debouncedFertilitySearch.trim() || undefined);
-    if (res.success) {
-      const incoming = Array.isArray(res.data) ? res.data : [];
-      setFertilityUsers(incoming);
-      if (res.summary) setFertilitySummary(res.summary);
-      if (incoming.length === 0) {
-        setSelectedFertilityUser(null);
-      } else if (
-        !selectedFertilityUser ||
-        !incoming.some((u: any) => u.phone === selectedFertilityUser.phone)
-      ) {
-        setSelectedFertilityUser(incoming[0]);
+    try {
+      const res = await api.listFertilityUsers(debouncedFertilitySearch.trim() || undefined);
+      if (res.success) {
+        const incoming = Array.isArray(res.data) ? res.data : [];
+        setFertilityUsers(incoming);
+        if (res.summary) setFertilitySummary(res.summary);
+        if (incoming.length === 0) {
+          setSelectedFertilityUser(null);
+        } else if (
+          !selectedFertilityUser ||
+          !incoming.some((u: any) => u.phone === selectedFertilityUser.phone)
+        ) {
+          setSelectedFertilityUser(incoming[0]);
+        }
       }
+    } catch (err: any) {
+      setStudioError(err?.message || 'Failed to load fertility users');
     }
   };
 

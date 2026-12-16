@@ -63,9 +63,15 @@ export const ReferEarnScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!referralInfo.referralCode) return;
-    Alert.alert('Copied to Clipboard', `Referral code ${referralInfo.referralCode} copied!`);
+    try {
+      await Share.share({
+        message: referralInfo.referralCode,
+      });
+    } catch {
+      Alert.alert('Referral Code', `Your referral code is ${referralInfo.referralCode}`);
+    }
   };
 
   return (

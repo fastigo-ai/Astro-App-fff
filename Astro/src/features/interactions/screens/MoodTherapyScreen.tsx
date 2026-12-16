@@ -137,6 +137,7 @@ export const MoodTherapyScreen = () => {
   const [selectedShlokaIdx, setSelectedShlokaIdx] = useState(0);
   const activeShloka = shlokas[selectedShlokaIdx] || shlokas[0];
   const [recentLogs, setRecentLogs] = useState<any[]>([]);
+  const [savingMood, setSavingMood] = useState(false);
 
   // Breathing animation
   const breathAnim = useRef(new Animated.Value(1)).current;
@@ -181,7 +182,8 @@ export const MoodTherapyScreen = () => {
 
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
-        setRecentLogs(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) setRecentLogs(parsed);
       }
     } catch (e) {
       console.warn('Error loading mood logs:', e);
@@ -244,6 +246,8 @@ export const MoodTherapyScreen = () => {
   };
 
   const handleSaveMood = async () => {
+    if (savingMood) return;
+    setSavingMood(true);
     safeVibrate(40);
     const newEntry = {
       id: Date.now().toString(),
@@ -260,22 +264,33 @@ export const MoodTherapyScreen = () => {
 
     const updated = [newEntry, ...recentLogs.slice(0, 9)];
     setRecentLogs(updated);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
 
-    api.post('/api/v1/mom/mood', {
-      phone: user?.phone || '',
-      moodId: selectedMood.id,
-      moodLabel: isHindi ? selectedMood.titleHi : selectedMood.titleEn,
-      moodEmoji: selectedMood.emoji,
-      breathingSeconds: breathingActive ? breathTimer : 0,
-    }).catch(() => {});
+    try {
+      await api.post('/api/v1/mom/mood', {
+        phone: user?.phone || '',
+        moodId: selectedMood.id,
+        moodLabel: isHindi ? selectedMood.titleHi : selectedMood.titleEn,
+        moodEmoji: selectedMood.emoji,
+        breathingSeconds: breathingActive ? breathTimer : 0,
+      });
 
-    Alert.alert(
-      isHindi ? 'चेक-इन सहेजा गया 🌸' : 'Mood Recorded! 🌸',
-      isHindi
-        ? 'आपके मन की स्थिति दर्ज हो गई है। शांत मन से शिशु को सकारात्मक ऊर्जा मिलती है।'
-        : 'Your mood check-in is saved in your maternal health diary. Nurturing your peace nurtures your baby.'
-    );
+      Alert.alert(
+        isHindi ? 'चेक-इन सहेजा गया 🌸' : 'Mood Recorded! 🌸',
+        isHindi
+          ? 'आपके मन की स्थिति दर्ज हो गई है। शांत मन से शिशु को सकारात्मक ऊर्जा मिलती है।'
+          : 'Your mood check-in is saved in your maternal health diary. Nurturing your peace nurtures your baby.'
+      );
+    } catch {
+      Alert.alert(
+        isHindi ? 'स्थानीय रूप से सहेजा गया 🌸' : 'Saved Locally 🌸',
+        isHindi
+          ? 'आपका मिजाज़ डिवाइस पर सहेजा गया है और ऑनलाइन होने पर सिंक होगा।'
+          : 'Your mood check-in was saved on your device and will sync when online.'
+      );
+    } finally {
+      setSavingMood(false);
+    }
   };
 
   const getBreathPhaseText = () => {
@@ -566,13 +581,16 @@ export const MoodTherapyScreen = () => {
 
         {/* Save Today's Mood Check-in */}
         <TouchableOpacity
-          style={styles.saveCheckinBtn}
+          style={[styles.saveCheckinBtn, savingMood && { opacity: 0.7 }]}
           activeOpacity={0.88}
           onPress={handleSaveMood}
+          disabled={savingMood}
         >
           <CheckCircle2 size={18} color="#FFF" />
           <Text style={styles.saveCheckinBtnText}>
-            {isHindi ? 'आज का मिजाज़ सुरक्षित करें' : 'Save Mood to Health Diary'}
+            {savingMood
+              ? (isHindi ? 'सहेजा जा रहा है...' : 'Saving...')
+              : (isHindi ? 'आज का मिजाज़ सुरक्षित करें' : 'Save Mood to Health Diary')}
           </Text>
         </TouchableOpacity>
 

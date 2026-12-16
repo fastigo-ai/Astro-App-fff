@@ -160,7 +160,13 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
   }, []);
 
   const handleNextStep = async () => {
-    if (!name || !name.trim()) return; // Simple validation for now
+    if (!name || !name.trim()) {
+      Alert.alert(
+        t('profileSetup.nameRequiredTitle') || 'Name Required',
+        t('profileSetup.nameRequiredMsg') || 'Please enter your full name to continue.'
+      );
+      return;
+    }
 
     try {
       setIsLoading(true);

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Headphones, BookOpen, ChevronRight } from 'lucide-react-native';
 import { useAuthStore } from '~/store/useAuthStore';
+import { api } from '~/shared/api';
 
 const { width } = Dimensions.get('window');
 
@@ -58,6 +59,24 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const [courseBannersMap, setCourseBannersMap] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .get('/api/v1/content/ui-config')
+      .then((res) => {
+        if (!mounted) return;
+        const cb = res?.data?.data?.courseBanners;
+        if (cb && typeof cb === 'object') {
+          setCourseBannersMap(cb);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [activeProgramId]);
 
   const getBannersConfig = () => {
     switch (activeProgramId) {
@@ -129,10 +148,30 @@ export const GarbhSanskarLibraryBanners: React.FC<GarbhSanskarLibraryBannersProp
     }
   };
 
-  const config = getBannersConfig();
+  const baseConfig = getBannersConfig();
+  const normalizedKey = activeProgramId === 'garbhadhaan' ? 'garbhdhaan_sanskar' : activeProgramId;
+  const remoteBanner =
+    (activeProgramId && courseBannersMap[activeProgramId]) ||
+    (normalizedKey && courseBannersMap[normalizedKey]) ||
+    {};
+  const config = {
+    audioSub: remoteBanner.audioSub || baseConfig.audioSub,
+    audioTitle: remoteBanner.audioTitle || baseConfig.audioTitle,
+    audioTap: remoteBanner.audioTap || baseConfig.audioTap,
+    libTitle: remoteBanner.libTitle || baseConfig.libTitle,
+    libTap: remoteBanner.libTap || baseConfig.libTap,
+  };
   const courseImgs = activeProgramId ? PROGRAM_BANNER_IMAGES[activeProgramId] : undefined;
-  const resolvedAudioImg = audioImage || courseImgs?.audio || DEFAULT_AUDIO_IMAGE;
-  const resolvedLibraryImg = libraryImage || courseImgs?.library || DEFAULT_LIBRARY_IMAGE;
+  const resolvedAudioImg =
+    (remoteBanner.audioImageUrl ? { uri: remoteBanner.audioImageUrl } : null) ||
+    audioImage ||
+    courseImgs?.audio ||
+    DEFAULT_AUDIO_IMAGE;
+  const resolvedLibraryImg =
+    (remoteBanner.libraryImageUrl ? { uri: remoteBanner.libraryImageUrl } : null) ||
+    libraryImage ||
+    courseImgs?.library ||
+    DEFAULT_LIBRARY_IMAGE;
 
   const handleAudioPress = () => {
     navigation.navigate('GarbhSanskarAudio');

@@ -293,30 +293,37 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
   });
   const initialStories = courseStoryDefaults.length > 0 ? courseStoryDefaults : VEDIC_STORIES;
 
-  const [stories, setStories] = useState<StoryItem[]>(initialStories);
+  const [stories, setStories] = useState<StoryItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
   const [readStories, setReadStories] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    setStories(initialStories);
+    let mounted = true;
     api
       .get('/api/v1/content/stories', { params: { programId: activeProgramId } })
       .then((res) => {
-        if (res?.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-          const remote: StoryItem[] = res.data.data.filter(
-            (s: any) =>
-              !s.programId ||
-              s.programId === activeProgramId ||
-              subscribedPrograms.includes(s.programId)
-          );
-          const existingIds = new Set(remote.map((s) => s.id));
-          const merged = [...remote, ...initialStories.filter((s) => !existingIds.has(s.id))];
-          setStories(merged.length > 0 ? merged : initialStories);
+        if (!mounted) return;
+        if (res?.data?.success && Array.isArray(res.data.data)) {
+          const remote: StoryItem[] = res.data.data.filter((s: any) => {
+            const linked: string[] = Array.isArray(s.linkedCourses) ? s.linkedCourses : [];
+            const progIds: string[] = Array.isArray(s.programIds) ? s.programIds : [];
+            const allTargets = [s.programId, ...linked, ...progIds].filter(Boolean);
+            if (allTargets.length === 0 || allTargets.includes('all')) return true;
+            return allTargets.includes(activeProgramId);
+          });
+          setStories(remote);
+        } else {
+          setStories(initialStories);
         }
       })
-      .catch(() => {});
-  }, [activeProgramId, subscribedPrograms]);
+      .catch(() => {
+        if (mounted) setStories(initialStories);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeProgramId]);
 
   const librarySubtitle =
     activeProgramId === 'parenting'
@@ -335,13 +342,24 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
       ? 'गर्भ संस्कार पौराणिक व वैदिक ज्ञान'
       : 'Sacred Garbh Sanskar Stories & Wisdom';
 
-  const categories = [
-    { id: 'all', label: isHindi ? 'सभी कथाएं' : 'All Stories' },
-    { id: 'krishna', label: isHindi ? 'श्रीकृष्ण' : 'Shri Krishna' },
-    { id: 'shaurya', label: isHindi ? 'शौर्य' : 'Bravery & Epic' },
-    { id: 'shakti', label: isHindi ? 'शक्ति' : 'Devi Shakti' },
-    { id: 'garbh', label: isHindi ? 'गर्भ संस्कार' : 'Garbh Classics' },
-  ];
+  const categories = React.useMemo(() => {
+    const base = [{ id: 'all', label: isHindi ? 'सभी कथाएं' : 'All Stories' }];
+    const seen = new Set<string>(['all']);
+    stories.forEach((s: any) => {
+      const catId = String(s.category || '').trim();
+      if (!catId || seen.has(catId)) return;
+      seen.add(catId);
+      const label = (isHindi ? s.categoryLabelHi || s.categoryLabel : s.categoryLabel) || catId;
+      base.push({ id: catId, label });
+    });
+    return base;
+  }, [stories, isHindi]);
+
+  useEffect(() => {
+    if (selectedCategory !== 'all' && !categories.some((c) => c.id === selectedCategory)) {
+      setSelectedCategory('all');
+    }
+  }, [categories, selectedCategory]);
 
   const filteredStories =
     selectedCategory === 'all'
@@ -430,7 +448,14 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {filteredStories.map((story) => {
+        {filteredStories.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#4B5563' }}>
+              {isHindi ? 'इस कोर्स के लिए अभी कोई कहानी उपलब्ध नहीं है।' : 'No stories uploaded for this course yet.'}
+            </Text>
+          </View>
+        ) : (
+        filteredStories.map((story) => {
           const isRead = readStories[story.id];
 
           return (
@@ -496,7 +521,8 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
               </View>
             </View>
           );
-        })}
+        })
+        )}
 
         {/* Bottom Sanskrit Subhashita Card */}
         <View style={styles.subhashitaCard}>

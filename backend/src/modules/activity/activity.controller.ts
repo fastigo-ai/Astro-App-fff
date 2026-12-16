@@ -32,7 +32,8 @@ export const activityController = {
       const phone = req.user?.phone || (req.body.phone as string) || '9366128220';
       const programId = (req.body.programId as string) || 'garbh_sanskar';
       const completed = req.body.completed !== undefined ? Boolean(req.body.completed) : true;
-      const data = await activityService.toggleActivityComplete(activityId, phone, programId, completed);
+      const day = req.body.day ? Number(req.body.day) : undefined;
+      const data = await activityService.toggleActivityComplete(activityId, phone, programId, completed, day);
       return res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

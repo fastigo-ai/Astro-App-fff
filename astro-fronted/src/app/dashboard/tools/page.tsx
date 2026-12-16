@@ -28,6 +28,7 @@ const ALL_COURSES = [
 export default function ToolsDirectoryPage() {
   const [tools, setTools] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCourse, setFilterCourse] = useState('all');
@@ -81,83 +82,132 @@ export default function ToolsDirectoryPage() {
   };
 
   const handleToggleToolCourse = async (tool: any, targetCourseId: string) => {
-    const current = Array.isArray(tool.linkedCourses) ? tool.linkedCourses : [];
-    const nextLinks = toggleCourseInList(current, targetCourseId);
-    await api.updateCourseTool(tool.id, { linkedCourses: nextLinks });
-    await loadTools();
+    if (saving) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      const current = Array.isArray(tool.linkedCourses) ? tool.linkedCourses : [];
+      const nextLinks = toggleCourseInList(current, targetCourseId);
+      await api.updateCourseTool(tool.id, { linkedCourses: nextLinks });
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to update tool links');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCreateTool = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTool.title.trim()) return;
-    await api.createCourseTool(newTool);
-    setShowCreateModal(false);
-    setNewTool({
-      title: '',
-      emoji: '🛠️',
-      description: '',
-      toolType: 'custom',
-      linkedCourses: ['beej_sanskar'],
-    });
-    await loadTools();
+    if (!newTool.title.trim() || saving) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      await api.createCourseTool(newTool);
+      setShowCreateModal(false);
+      setNewTool({
+        title: '',
+        emoji: '🛠️',
+        description: '',
+        toolType: 'custom',
+        linkedCourses: ['beej_sanskar'],
+      });
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to create tool');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteTool = async (id: string) => {
-    if (!confirm('Delete this tool?')) return;
-    await api.deleteCourseTool(id);
-    await loadTools();
+    if (saving || !confirm('Delete this tool?')) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      await api.deleteCourseTool(id);
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to delete tool');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddToolEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeTool || !entryForm.title.trim()) return;
-    const newEntry = {
-      id: `ent_${Date.now()}`,
-      title: entryForm.title.trim(),
-      subtitle: entryForm.subtitle.trim(),
-      details: entryForm.details.trim(),
-      isFeatured: entryForm.isFeatured,
-      linkedCourses: activeTool.linkedCourses || ['beej_sanskar'],
-    };
-    const nextEntries = [...(activeTool.entries || []), newEntry];
-    await api.updateCourseTool(activeTool.id, { entries: nextEntries });
+    if (!activeTool || !entryForm.title.trim() || saving) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      const newEntry = {
+        id: `ent_${Date.now()}`,
+        title: entryForm.title.trim(),
+        subtitle: entryForm.subtitle.trim(),
+        details: entryForm.details.trim(),
+        isFeatured: entryForm.isFeatured,
+        linkedCourses: activeTool.linkedCourses || ['beej_sanskar'],
+      };
+      const nextEntries = [...(activeTool.entries || []), newEntry];
+      await api.updateCourseTool(activeTool.id, { entries: nextEntries });
 
-    // If adding inside the Recipes tool, also sync to /content/recipes so Featured + Load More works
-    if (activeTool.toolType === 'recipes') {
-      await api
-        .createContentItem('recipes', {
-          titleEn: newEntry.title,
-          categoryLabelEn: newEntry.subtitle || 'Satvik Fertility',
-          descriptionEn: newEntry.details,
-          isFeatured: newEntry.isFeatured,
-          linkedCourses: activeTool.linkedCourses || ['beej_sanskar'],
-          courseId: (activeTool.linkedCourses || [])[0] || 'beej_sanskar',
-        })
-        .catch(() => {});
+      // If adding inside the Recipes tool, also sync to /content/recipes so Featured + Load More works
+      if (activeTool.toolType === 'recipes') {
+        await api
+          .createContentItem('recipes', {
+            titleEn: newEntry.title,
+            categoryLabelEn: newEntry.subtitle || 'Satvik Fertility',
+            descriptionEn: newEntry.details,
+            isFeatured: newEntry.isFeatured,
+            linkedCourses: activeTool.linkedCourses || ['beej_sanskar'],
+            courseId: (activeTool.linkedCourses || [])[0] || 'beej_sanskar',
+          })
+          .catch(() => {});
+      }
+
+      setEntryForm({ title: '', subtitle: '', details: '', isFeatured: false });
+      const refreshed = { ...activeTool, entries: nextEntries };
+      setActiveTool(refreshed);
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to add tool entry');
+    } finally {
+      setSaving(false);
     }
-
-    setEntryForm({ title: '', subtitle: '', details: '', isFeatured: false });
-    const refreshed = { ...activeTool, entries: nextEntries };
-    setActiveTool(refreshed);
-    await loadTools();
   };
 
   const handleToggleEntryFeatured = async (entryId: string) => {
-    if (!activeTool) return;
-    const nextEntries = (activeTool.entries || []).map((en: any) =>
-      en.id === entryId ? { ...en, isFeatured: !en.isFeatured } : en
-    );
-    await api.updateCourseTool(activeTool.id, { entries: nextEntries });
-    setActiveTool({ ...activeTool, entries: nextEntries });
-    await loadTools();
+    if (!activeTool || saving) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      const nextEntries = (activeTool.entries || []).map((en: any) =>
+        en.id === entryId ? { ...en, isFeatured: !en.isFeatured } : en
+      );
+      await api.updateCourseTool(activeTool.id, { entries: nextEntries });
+      setActiveTool({ ...activeTool, entries: nextEntries });
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to toggle featured entry');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteToolEntry = async (entryId: string) => {
-    if (!activeTool) return;
-    const nextEntries = (activeTool.entries || []).filter((en: any) => en.id !== entryId);
-    await api.updateCourseTool(activeTool.id, { entries: nextEntries });
-    setActiveTool({ ...activeTool, entries: nextEntries });
-    await loadTools();
+    if (!activeTool || saving) return;
+    setSaving(true);
+    setApiError(null);
+    try {
+      const nextEntries = (activeTool.entries || []).filter((en: any) => en.id !== entryId);
+      await api.updateCourseTool(activeTool.id, { entries: nextEntries });
+      setActiveTool({ ...activeTool, entries: nextEntries });
+      await loadTools();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to delete tool entry');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filteredTools = tools.filter((t) => {

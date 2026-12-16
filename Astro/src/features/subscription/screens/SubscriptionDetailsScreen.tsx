@@ -43,7 +43,7 @@ export const SubscriptionDetailsScreen = () => {
   };
 
   // Subscribed programs array
-  const activeList = Object.keys(activeSubscriptions).map((progId) => ({
+  const activeList = Object.keys(activeSubscriptions || {}).map((progId) => ({
     id: progId,
     program: PROGRAMS_DATA[progId] || PROGRAMS_DATA['garbh_sanskar'],
     subDetails: activeSubscriptions[progId],

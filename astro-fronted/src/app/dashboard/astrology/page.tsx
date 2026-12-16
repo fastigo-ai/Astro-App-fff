@@ -29,6 +29,7 @@ export default function AstrologyConsultsPage() {
   const [reassignTo, setReassignTo] = useState('Pandit Raghav Shastri');
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
 
   const loadData = async () => {
@@ -43,8 +44,8 @@ export default function AstrologyConsultsPage() {
           setZoomInput(first.zoomLink || '');
         }
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setActionError(e?.message || 'Failed to load astrology consultations');
     } finally {
       setLoading(false);
     }
@@ -99,11 +100,14 @@ export default function AstrologyConsultsPage() {
   const handleAccept = async () => {
     if (!selected) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       const res = await api.acceptAstrologyConsultation(selected._id || selected.id, {
         zoomLink: zoomInput.trim() || undefined,
       });
       if (res.success && res.data) updateSelectedRecord(res.data);
+    } catch (e: any) {
+      setActionError(e?.message || 'Failed to accept consultation');
     } finally {
       setBusyAction(false);
     }
@@ -112,11 +116,14 @@ export default function AstrologyConsultsPage() {
   const handleDecline = async () => {
     if (!selected) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       const res = await api.declineAstrologyConsultation(selected._id || selected.id, {
         reassignTo: reassignTo.trim() || 'Another Astrologer',
       });
       if (res.success && res.data) updateSelectedRecord(res.data);
+    } catch (e: any) {
+      setActionError(e?.message || 'Failed to decline consultation');
     } finally {
       setBusyAction(false);
     }
@@ -125,9 +132,12 @@ export default function AstrologyConsultsPage() {
   const handleSaveZoom = async () => {
     if (!selected || !zoomInput.trim()) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       const res = await api.updateAstrologyZoom(selected._id || selected.id, zoomInput.trim());
       if (res.success && res.data) updateSelectedRecord(res.data);
+    } catch (e: any) {
+      setActionError(e?.message || 'Failed to save Zoom link');
     } finally {
       setBusyAction(false);
     }
@@ -136,12 +146,15 @@ export default function AstrologyConsultsPage() {
   const handleSendChat = async () => {
     if (!selected || !chatInput.trim()) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       const res = await api.replyAstrologyChat(selected._id || selected.id, chatInput.trim());
       if (res.success && res.data) {
         updateSelectedRecord(res.data);
         setChatInput('');
       }
+    } catch (e: any) {
+      setActionError(e?.message || 'Failed to send chat message');
     } finally {
       setBusyAction(false);
     }
@@ -179,6 +192,12 @@ export default function AstrologyConsultsPage() {
       />
 
       <main className="p-6 max-w-7xl mx-auto space-y-5">
+        {actionError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 text-xs font-semibold flex items-center justify-between">
+            <span>{actionError}</span>
+            <button onClick={() => setActionError(null)} className="text-rose-600 underline">Dismiss</button>
+          </div>
+        )}
         {pendingCount > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between">
             <div className="flex items-center space-x-3">

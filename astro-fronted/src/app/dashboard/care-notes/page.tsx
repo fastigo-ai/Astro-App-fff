@@ -24,6 +24,8 @@ export default function DailyCareNotesPage() {
   const [selectedMonth, setSelectedMonth] = useState(4);
   const [selectedDay, setSelectedDay] = useState(1);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [notes, setNotes] = useState({
     dos: '• Sleep in left-lateral (left side) position for optimal uterine blood flow.\n• Drink 2.5 to 3 liters of lukewarm water throughout the day.\n• Chant or listen to soothing Raag Yaman for 15 minutes before sleep.\n• Wear comfortable, breathable loose cotton clothing.',
@@ -40,6 +42,7 @@ export default function DailyCareNotesPage() {
 
   const loadNotes = async (m: number, d: number, progId = selectedCourse) => {
     try {
+      setError(null);
       const res = await api.getCareNotes(m, d, progId);
       if (res.success && res.data) {
         setNotes((prev) => ({
@@ -52,8 +55,8 @@ export default function DailyCareNotesPage() {
           warningSigns: res.data.warningSigns ?? prev.warningSigns,
         }));
       }
-    } catch {
-      // Keep existing default
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load care notes');
     }
   };
 
@@ -86,7 +89,10 @@ export default function DailyCareNotesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     try {
+      setSaving(true);
+      setError(null);
       await api.saveCareNotes({
         ...notes,
         programId: selectedCourse,
@@ -96,7 +102,9 @@ export default function DailyCareNotesPage() {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err: any) {
-      alert(err.message || 'Failed to save care notes');
+      setError(err.message || 'Failed to save care notes');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -108,9 +116,10 @@ export default function DailyCareNotesPage() {
         actionButton={
           <button
             onClick={handleSave}
-            className="inline-flex items-center px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-900/20 transition"
+            disabled={saving}
+            className="inline-flex items-center px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-900/20 transition disabled:opacity-50"
           >
-            <Save className="w-4 h-4 mr-1.5" /> Save Care Notes
+            <Save className="w-4 h-4 mr-1.5" /> {saving ? 'Saving...' : 'Save Care Notes'}
           </button>
         }
       />
@@ -178,6 +187,12 @@ export default function DailyCareNotesPage() {
             </select>
           </div>
         </div>
+
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium">
+            {error}
+          </div>
+        )}
 
         {saved && (
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center space-x-2">

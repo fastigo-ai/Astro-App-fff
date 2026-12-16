@@ -95,9 +95,13 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
 
   const isHindi = i18n.language?.startsWith('hi');
   const planName = primarySub?.planName || primaryProg?.title || (isHindi ? 'वैदिक गर्भ संस्कार योजना' : 'Vedic Garbh Sanskar Plan');
-  const expiryDate = primarySub?.expiresAt
-    ? new Date(primarySub.expiresAt).toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : null;
+  const expiryDate = (() => {
+    if (!primarySub?.expiresAt) return null;
+    const d = new Date(primarySub.expiresAt);
+    return isNaN(d.getTime())
+      ? null
+      : d.toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  })();
 
   const formatDisplayDate = (d?: string | null) => {
     if (!d) return isHindi ? 'अनिर्दिष्ट' : 'Not Set';
@@ -156,13 +160,15 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     }
   };
 
-  const name = user?.name || t('profile.newMom');
-  const initials = name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase();
+  const name = user?.name || t('profile.newMom') || 'Mother';
+  const initials =
+    String(name)
+      .trim()
+      .split(/\s+/)
+      .map((n) => n[0] || '')
+      .join('')
+      .substring(0, 2)
+      .toUpperCase() || 'M';
 
   const navigateToScreen = (screenName: string, params?: any) => {
     const parent = navigation.getParent();

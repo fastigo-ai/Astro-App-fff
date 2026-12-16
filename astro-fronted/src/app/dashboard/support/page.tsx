@@ -14,10 +14,14 @@ export default function SupportTicketsPage() {
   const [replyMessage, setReplyMessage] = useState('');
   const [expertPhoneInput, setExpertPhoneInput] = useState('+91 98100 00108');
   const [accepting, setAccepting] = useState(false);
+  const [sendingReply, setSendingReply] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadTickets = async () => {
     try {
       setLoading(true);
+      setError(null);
       const res = await api.listTickets();
       if (res.success && res.data) {
         setTickets(res.data);
@@ -28,7 +32,7 @@ export default function SupportTicketsPage() {
         }
       }
     } catch (err: any) {
-      console.error(err);
+      setError(err.message || 'Failed to load support tickets');
     } finally {
       setLoading(false);
     }
@@ -40,23 +44,28 @@ export default function SupportTicketsPage() {
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTicket || !replyMessage.trim()) return;
+    if (!selectedTicket || !replyMessage.trim() || sendingReply) return;
 
     try {
+      setSendingReply(true);
+      setError(null);
       await api.replyTicket(getTicketId(selectedTicket), replyMessage.trim());
       setReplyMessage('');
       loadTickets();
     } catch (err: any) {
-      alert(err.message || 'Failed to send reply');
+      setError(err.message || 'Failed to send reply');
+    } finally {
+      setSendingReply(false);
     }
   };
 
   const handleAcceptTicket = async () => {
-    if (!selectedTicket) return;
+    if (!selectedTicket || accepting) return;
     const tid = getTicketId(selectedTicket);
     const cleanPhone = expertPhoneInput.trim() || '+91 98100 00108';
     try {
       setAccepting(true);
+      setError(null);
       await api.updateTicketStatus(tid, 'in_progress', {
         assignedAdmin: 'AstroBaby Expert Support',
         expertPhone: cleanPhone,
@@ -67,18 +76,23 @@ export default function SupportTicketsPage() {
       );
       loadTickets();
     } catch (err: any) {
-      alert(err.message || 'Failed to accept ticket');
+      setError(err.message || 'Failed to accept ticket');
     } finally {
       setAccepting(false);
     }
   };
 
   const handleResolve = async (id: string) => {
+    if (resolving) return;
     try {
+      setResolving(true);
+      setError(null);
       await api.updateTicketStatus(id, 'resolved');
       loadTickets();
     } catch (err: any) {
-      alert(err.message || 'Failed to update ticket status');
+      setError(err.message || 'Failed to update ticket status');
+    } finally {
+      setResolving(false);
     }
   };
 
@@ -89,7 +103,16 @@ export default function SupportTicketsPage() {
         subtitle="Manage inquiries from pregnant mothers, kit dispatch queries, and clinical questions."
       />
 
-      <div className="p-8 max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="p-8 max-w-7xl mx-auto space-y-4">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
+            <span className="font-semibold">{error}</span>
+            <button onClick={loadTickets} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+              Retry
+            </button>
+          </div>
+        )}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Ticket List Column */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col h-[700px]">
           <div className="p-4 border-b border-slate-200 bg-slate-50 font-bold text-xs uppercase tracking-wider text-slate-600">
@@ -161,9 +184,10 @@ export default function SupportTicketsPage() {
                 {selectedTicket.status !== 'resolved' && (
                   <button
                     onClick={() => handleResolve(getTicketId(selectedTicket))}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 flex items-center"
+                    disabled={resolving}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 flex items-center disabled:opacity-50"
                   >
-                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> Mark Resolved
+                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> {resolving ? 'Resolving...' : 'Mark Resolved'}
                   </button>
                 )}
               </div>
@@ -235,10 +259,11 @@ export default function SupportTicketsPage() {
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl font-bold text-xs bg-saffron-600 hover:bg-saffron-700 text-white flex items-center space-x-1"
+                  disabled={sendingReply}
+                  className="px-4 py-2.5 rounded-xl font-bold text-xs bg-saffron-600 hover:bg-saffron-700 text-white flex items-center space-x-1 disabled:opacity-50"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Reply</span>
+                  <span>{sendingReply ? 'Sending...' : 'Reply'}</span>
                 </button>
               </form>
             </>
@@ -249,6 +274,7 @@ export default function SupportTicketsPage() {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

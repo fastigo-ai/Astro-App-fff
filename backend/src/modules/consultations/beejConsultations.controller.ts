@@ -401,6 +401,8 @@ export const beejConsultationsController = {
         status,
         scheduledAt,
         callLink,
+        expertPhone,
+        endedAt,
         prescriptionUrl,
         dietChartUrl,
         dietChartNotes,
@@ -409,12 +411,21 @@ export const beejConsultationsController = {
         adminNotes,
       } = req.body;
 
+      const resolvedEndedAt =
+        endedAt !== undefined
+          ? endedAt
+          : status === 'completed'
+          ? new Date().toISOString()
+          : undefined;
+
       const updated = await BeejConsultationRequestsCollection.upsert(
         { id },
         {
           ...(status !== undefined ? { status } : {}),
           ...(scheduledAt !== undefined ? { scheduledAt } : {}),
           ...(callLink !== undefined ? { callLink } : {}),
+          ...(expertPhone !== undefined ? { expertPhone } : {}),
+          ...(resolvedEndedAt !== undefined ? { endedAt: resolvedEndedAt } : {}),
           ...(prescriptionUrl !== undefined ? { prescriptionUrl } : {}),
           ...(dietChartUrl !== undefined ? { dietChartUrl } : {}),
           ...(dietChartNotes !== undefined ? { dietChartNotes } : {}),

@@ -78,7 +78,7 @@ const DEVELOPMENT_AREAS = [
 
 export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
   const userPhone = useAuthStore((s) => s.user?.phone || s.phoneNumber);
-  const isSubscribed = useAuthStore.getState().isProgramSubscribed('prodigy');
+  const isSubscribed = useAuthStore((s) => s.isProgramSubscribed('prodigy'));
   const [selectedSlab, setSelectedSlab] = useState(AGE_SLABS[0]);
   const [kitOption, setKitOption] = useState<'with_kit' | 'without_kit'>('with_kit');
   const [activeModal, setActiveModal] = useState<{

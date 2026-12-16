@@ -33,7 +33,7 @@ export const GiftRedeemScreen: React.FC<Props> = ({ navigation }) => {
         <TouchableOpacity
           style={styles.redeemButton}
           onPress={() => {
-            navigation.navigate('Pricing', { couponCode: 'ASTROBABY50' } as any);
+            navigation.navigate('Pricing', { couponCode: 'ASTROBABY50' });
           }}
         >
           <Text style={styles.redeemButtonText}>Redeem Now</Text>

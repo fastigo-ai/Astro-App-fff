@@ -36,6 +36,7 @@ import TagSelector from '@/components/activities/TagSelector';
 import {
   ActivityContentType,
   GalleryPhotoItem,
+  GameConfig,
   QuizConfig,
   ReadingPageItem,
 } from '@/components/activities/types';
@@ -336,11 +337,73 @@ const COURSE_PILLAR_LABELS: Record<
   },
 };
 
+function createDefaultReadingPages(): ReadingPageItem[] {
+  return [
+    {
+      id: `pg_init_${Date.now()}`,
+      pageNumber: 1,
+      heading: 'Page 1: Introduction',
+      body: '',
+      imageUrl: '',
+    },
+  ];
+}
+
+function createDefaultQuizConfig(): QuizConfig {
+  return {
+    instructions: 'Select the best answer for each question.',
+    passingPercentage: 60,
+    timeLimitMinutes: undefined,
+    maxAttempts: 3,
+    randomizeQuestions: false,
+    showAnswersAfterSubmit: true,
+    displayMode: 'one_by_one',
+    quizAttachments: [],
+    questions: [
+      {
+        id: 'qq_init_1',
+        questionText: '',
+        explanation: '',
+        order: 1,
+        options: [
+          { id: 'opt_init_a', label: 'A', text: '', isCorrect: true },
+          { id: 'opt_init_b', label: 'B', text: '', isCorrect: false },
+          { id: 'opt_init_c', label: 'C', text: '', isCorrect: false },
+          { id: 'opt_init_d', label: 'D', text: '', isCorrect: false },
+        ],
+        attachments: [],
+      },
+    ],
+  };
+}
+
+function inferActivityContentType(act: any): ActivityContentType {
+  if (act?.contentType && ['audio', 'video', 'photo', 'reading', 'quiz', 'game'].includes(act.contentType)) {
+    return act.contentType as ActivityContentType;
+  }
+  if (act?.gameConfig?.gameType) return 'game';
+  if (act?.quizConfig?.questions?.length > 0 || act?.quiz) return 'quiz';
+  if (Array.isArray(act?.readingPages) && act.readingPages.length > 0) return 'reading';
+  if (Array.isArray(act?.galleryPhotos) && act.galleryPhotos.length > 0) return 'photo';
+  const mediaStr = String(act?.audioUrl || act?.mediaUrl || '').toLowerCase();
+  const typeStr = String(act?.type || '').toLowerCase();
+  if (act?.audioUrl || /\.(mp3|wav|m4a|ogg|aac)(\?|$)/i.test(mediaStr) || typeStr.includes('audio')) {
+    return 'audio';
+  }
+  return 'video';
+}
+
 export default function DailyActivitiesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
   const [courseActivities, setCourseActivities] = useState<any[]>([]);
+  const [courseActivitiesLoaded, setCourseActivitiesLoaded] = useState(false);
+  const [courseActivitiesLoading, setCourseActivitiesLoading] = useState(true);
+  const [courseLoadError, setCourseLoadError] = useState<string | null>(null);
+  const [courseSaveError, setCourseSaveError] = useState<string | null>(null);
+  const [savingCourseActivity, setSavingCourseActivity] = useState(false);
   const [activityFilter, setActivityFilter] = useState<'all' | 'daily' | 'weekly' | 'monthly'>('all');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [dayListFilter, setDayListFilter] = useState<'all' | number>('all');
   const [urlHydrated, setUrlHydrated] = useState(false);
   const [uploadingActivityMedia, setUploadingActivityMedia] = useState(false);
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
@@ -348,7 +411,6 @@ export default function DailyActivitiesPage() {
   const [calendarViewMode, setCalendarViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [selectedWeek, setSelectedWeek] = useState<number>(1);
   const [applyScope, setApplyScope] = useState<'day' | 'week' | 'month'>('day');
-  const [onlySelectedDayList, setOnlySelectedDayList] = useState(false);
   const [showPendingDetails, setShowPendingDetails] = useState(false);
   const [builderTab, setBuilderTab] = useState<'media' | 'zoom'>('media');
   const [activeContentType, setActiveContentType] = useState<ActivityContentType>('video');
@@ -431,6 +493,11 @@ export default function DailyActivitiesPage() {
         },
       ],
     } as QuizConfig,
+    gameConfig: {
+      gameType: 'memory',
+      instructions: '',
+      targetScore: 50,
+    } as GameConfig,
     mediaUrl: '',
     mediaItems: [] as Array<{
       id: string;
@@ -449,7 +516,7 @@ export default function DailyActivitiesPage() {
   const [mediaDraftError, setMediaDraftError] = useState<string | null>(null);
   const [courseSavedMsg, setCourseSavedMsg] = useState(false);
 
-  const [selectedMonth, setSelectedMonth] = useState<number>(4);
+  const [selectedMonth, setSelectedMonth] = useState<number>(1);
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [schedule, setSchedule] = useState<DailySchedule>(DEFAULT_DAYS_SCHEDULE[1]!);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -681,17 +748,63 @@ export default function DailyActivitiesPage() {
     }
   };
 
+  const loadCourseActivities = async (courseId: string) => {
+    setCourseActivitiesLoading(true);
+    setCourseLoadError(null);
+    try {
+      const res = await api.getCourseActivities(courseId);
+      if (res?.success && Array.isArray(res.data?.activities)) {
+        setCourseActivities(res.data.activities);
+        setCourseActivitiesLoaded(true);
+        setCourseLoadError(null);
+      } else {
+        setCourseActivitiesLoaded(false);
+        setCourseLoadError('Unable to verify saved activities from server. Saving is paused to prevent data loss.');
+      }
+    } catch (err: any) {
+      setCourseActivitiesLoaded(false);
+      setCourseLoadError(
+        err?.message || 'Failed to load course activities from server. Please check your session and retry.'
+      );
+    } finally {
+      setCourseActivitiesLoading(false);
+    }
+  };
+
   useEffect(() => {
+    let cancelled = false;
+    setCourseActivitiesLoaded(false);
+    setCourseActivitiesLoading(true);
+    setCourseLoadError(null);
+    setCourseSaveError(null);
+
     api
       .getCourseActivities(selectedCourse)
       .then((res) => {
-        if (res.success && res.data?.activities) {
+        if (cancelled) return;
+        if (res?.success && Array.isArray(res.data?.activities)) {
           setCourseActivities(res.data.activities);
+          setCourseActivitiesLoaded(true);
+          setCourseLoadError(null);
         } else {
-          setCourseActivities([]);
+          setCourseActivitiesLoaded(false);
+          setCourseLoadError('Unable to verify saved activities from server. Saving is paused to prevent data loss.');
         }
       })
-      .catch(() => setCourseActivities([]));
+      .catch((err: any) => {
+        if (cancelled) return;
+        setCourseActivitiesLoaded(false);
+        setCourseLoadError(
+          err?.message || 'Failed to load course activities from server. Please check your session and retry.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setCourseActivitiesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedCourse]);
 
   const handleAddMediaDraftToActivity = () => {
@@ -717,22 +830,25 @@ export default function DailyActivitiesPage() {
     setMediaDraft({ mediaType: mediaDraft.mediaType, title: '', description: '', url: '' });
   };
 
-  const resetCourseActFormInputs = () => {
+  const resetCourseActFormInputs = (dayOverride?: number, monthOverride?: number) => {
     setCourseActForm((prev) => ({
       ...prev,
       title: '',
+      monthNumber: monthOverride ? String(monthOverride) : prev.monthNumber,
+      dayNumber: dayOverride ? String(dayOverride) : prev.dayNumber,
       time: '09:00 AM',
       duration: '15m',
       icon: '🌟',
       description: '',
       thumbnailUrl: '',
+      status: 'published',
       tags: [],
       galleryPhotos: [],
       mediaUrl: '',
       mediaItems: [],
-      readingPages: [
-        { id: `pg_${Date.now()}`, pageNumber: 1, heading: 'Page 1: Introduction', body: '', imageUrl: '' },
-      ],
+      readingPages: createDefaultReadingPages(),
+      quizConfig: createDefaultQuizConfig(),
+      gameConfig: { gameType: 'memory', instructions: '', targetScore: 50 } as GameConfig,
     }));
     setMediaDraft({ mediaType: 'video', title: '', description: '', url: '' });
   };
@@ -790,6 +906,7 @@ export default function DailyActivitiesPage() {
       galleryPhotos: activeContentType === 'photo' ? courseActForm.galleryPhotos : undefined,
       readingPages: activeContentType === 'reading' ? courseActForm.readingPages : undefined,
       quizConfig: activeContentType === 'quiz' ? courseActForm.quizConfig : undefined,
+      gameConfig: activeContentType === 'game' ? courseActForm.gameConfig : undefined,
       mediaUrl: baseMediaUrl,
       mediaItems: finalMediaItems,
     };
@@ -802,18 +919,49 @@ export default function DailyActivitiesPage() {
     resetCourseActFormInputs();
   };
 
+  const fetchFreshCourseActivities = async () => {
+    const fresh = await api.getCourseActivities(selectedCourse);
+    if (!fresh?.success || !Array.isArray(fresh.data?.activities)) {
+      throw new Error('Could not verify existing activities on server before saving.');
+    }
+    return fresh.data.activities as any[];
+  };
+
   const handleAddCourseModuleActivity = async () => {
+    if (!courseActivitiesLoaded || courseLoadError) {
+      setCourseSaveError('Cannot save while course activities failed to load. Click Retry Load first.');
+      return;
+    }
+    setCourseSaveError(null);
+
     if (editingActivityId) {
-      if (!courseActForm.title.trim()) return;
-      const builtRecord = buildCurrentModuleRecord(editingActivityId);
-      const nextList = courseActivities.map((a) => (a.id === editingActivityId ? builtRecord : a));
-      setEditingActivityId(null);
-      setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
-      setCourseActivities(nextList);
-      resetCourseActFormInputs();
-      await api.saveCourseActivities(selectedCourse, nextList);
-      setCourseSavedMsg(true);
-      setTimeout(() => setCourseSavedMsg(false), 2500);
+      if (!courseActForm.title.trim()) {
+        setCourseSaveError('Please enter an activity title before saving.');
+        return;
+      }
+      setSavingCourseActivity(true);
+      try {
+        const builtRecord = buildCurrentModuleRecord(editingActivityId);
+        const serverList = await fetchFreshCourseActivities();
+        const exists = serverList.some((a) => a.id === editingActivityId);
+        const nextList = exists
+          ? serverList.map((a) => (a.id === editingActivityId ? builtRecord : a))
+          : [...serverList, builtRecord];
+        const saveRes: any = await api.saveCourseActivities(selectedCourse, nextList);
+        if (saveRes?.success === false) {
+          throw new Error(saveRes?.message || 'Failed to save activity changes.');
+        }
+        setCourseActivities(nextList);
+        setEditingActivityId(null);
+        setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
+        resetCourseActFormInputs(selectedDay, selectedMonth);
+        setCourseSavedMsg(true);
+        setTimeout(() => setCourseSavedMsg(false), 2500);
+      } catch (err: any) {
+        setCourseSaveError(err?.message || 'Failed to save activity changes. Your previous data was preserved.');
+      } finally {
+        setSavingCourseActivity(false);
+      }
       return;
     }
 
@@ -821,26 +969,65 @@ export default function DailyActivitiesPage() {
     if (courseActForm.title.trim()) {
       itemsToPublish.push(buildCurrentModuleRecord());
     }
-    if (itemsToPublish.length === 0) return;
+    if (itemsToPublish.length === 0) {
+      setCourseSaveError('Please enter an activity title or add an item to the queue first.');
+      return;
+    }
 
-    const nextList = [...courseActivities, ...itemsToPublish];
-    setQueuedBundle([]);
-    setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
-    setCourseActivities(nextList);
-    resetCourseActFormInputs();
-    await api.saveCourseActivities(selectedCourse, nextList);
-    setCourseSavedMsg(true);
-    setTimeout(() => setCourseSavedMsg(false), 2500);
+    setSavingCourseActivity(true);
+    try {
+      const serverList = await fetchFreshCourseActivities();
+      const newIds = new Set(itemsToPublish.map((i) => i.id));
+      const nextList = [...serverList.filter((a) => !newIds.has(a.id)), ...itemsToPublish];
+      const saveRes: any = await api.saveCourseActivities(selectedCourse, nextList);
+      if (saveRes?.success === false) {
+        throw new Error(saveRes?.message || 'Failed to publish activities.');
+      }
+      setCourseActivities(nextList);
+      setQueuedBundle([]);
+      setApplyScope(calendarViewMode === 'weekly' ? 'week' : calendarViewMode === 'monthly' ? 'month' : 'day');
+      resetCourseActFormInputs(selectedDay, selectedMonth);
+      setCourseSavedMsg(true);
+      setTimeout(() => setCourseSavedMsg(false), 2500);
+    } catch (err: any) {
+      setCourseSaveError(err?.message || 'Failed to publish activity. Please retry.');
+    } finally {
+      setSavingCourseActivity(false);
+    }
   };
 
   const handleDeleteCourseModuleActivity = async (id: string) => {
-    const nextList = courseActivities.filter((a) => a.id !== id);
-    if (editingActivityId === id) setEditingActivityId(null);
-    setCourseActivities(nextList);
-    await api.saveCourseActivities(selectedCourse, nextList);
+    if (!courseActivitiesLoaded || courseLoadError) {
+      setCourseSaveError('Cannot delete while course activities failed to load. Click Retry Load first.');
+      return;
+    }
+    setCourseSaveError(null);
+    setSavingCourseActivity(true);
+    try {
+      const serverList = await fetchFreshCourseActivities();
+      const nextList = serverList.filter((a) => a.id !== id);
+      const saveRes: any = await api.saveCourseActivities(selectedCourse, nextList);
+      if (saveRes?.success === false) {
+        throw new Error(saveRes?.message || 'Failed to delete activity.');
+      }
+      if (editingActivityId === id) {
+        setEditingActivityId(null);
+        resetCourseActFormInputs(selectedDay, selectedMonth);
+      }
+      setCourseActivities(nextList);
+    } catch (err: any) {
+      setCourseSaveError(err?.message || 'Failed to delete activity.');
+    } finally {
+      setSavingCourseActivity(false);
+    }
   };
 
   const handleCloneActivityToScope = async (act: any, scope: 'week' | 'month') => {
+    if (!courseActivitiesLoaded || courseLoadError) {
+      setCourseSaveError('Cannot clone while course activities failed to load.');
+      return;
+    }
+    setCourseSaveError(null);
     const baseDay = Math.max(1, Math.min(30, Number(act.dayNumber) || selectedDay || 1));
     const baseMonth = Number(act.monthNumber) || selectedMonth || 1;
     let targetDays: number[] = [];
@@ -852,36 +1039,47 @@ export default function DailyActivitiesPage() {
       targetDays = Array.from({ length: 30 }, (_, i) => i + 1);
     }
 
-    const existingDays = new Set(
-      courseActivities
-        .filter(
-          (a) =>
-            String(a.moduleName || '').toLowerCase() === String(act.moduleName || '').toLowerCase() &&
-            String(a.title || '').toLowerCase() === String(act.title || '').toLowerCase() &&
-            (a.monthNumber ? Number(a.monthNumber) === baseMonth : baseMonth === 1)
-        )
-        .map((a) => Number(a.dayNumber))
-    );
+    setSavingCourseActivity(true);
+    try {
+      const serverList = await fetchFreshCourseActivities();
+      const existingDays = new Set(
+        serverList
+          .filter(
+            (a) =>
+              String(a.moduleName || '').toLowerCase() === String(act.moduleName || '').toLowerCase() &&
+              String(a.title || '').toLowerCase() === String(act.title || '').toLowerCase() &&
+              (a.monthNumber ? Number(a.monthNumber) === baseMonth : baseMonth === 1)
+          )
+          .map((a) => Number(a.dayNumber))
+      );
 
-    const nowTs = Date.now();
-    const cloned = targetDays
-      .filter((d) => !existingDays.has(d))
-      .map((d, idx) => ({
-        ...act,
-        id: `act_custom_${selectedCourse}_${nowTs}_clone_m${baseMonth}_d${d}_${idx}`,
-        monthNumber: baseMonth,
-        dayNumber: d,
-        mediaItems: Array.isArray(act.mediaItems)
-          ? act.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_c${d}_${mIdx}` }))
-          : [],
-      }));
+      const nowTs = Date.now();
+      const cloned = targetDays
+        .filter((d) => !existingDays.has(d))
+        .map((d, idx) => ({
+          ...act,
+          id: `act_custom_${selectedCourse}_${nowTs}_clone_m${baseMonth}_d${d}_${idx}`,
+          monthNumber: baseMonth,
+          dayNumber: d,
+          mediaItems: Array.isArray(act.mediaItems)
+            ? act.mediaItems.map((mi: any, mIdx: number) => ({ ...mi, id: `${mi.id || 'm'}_c${d}_${mIdx}` }))
+            : [],
+        }));
 
-    if (cloned.length === 0) return;
-    const nextList = [...courseActivities, ...cloned];
-    setCourseActivities(nextList);
-    await api.saveCourseActivities(selectedCourse, nextList);
-    setCourseSavedMsg(true);
-    setTimeout(() => setCourseSavedMsg(false), 2500);
+      if (cloned.length === 0) return;
+      const nextList = [...serverList, ...cloned];
+      const saveRes: any = await api.saveCourseActivities(selectedCourse, nextList);
+      if (saveRes?.success === false) {
+        throw new Error(saveRes?.message || 'Failed to clone activity.');
+      }
+      setCourseActivities(nextList);
+      setCourseSavedMsg(true);
+      setTimeout(() => setCourseSavedMsg(false), 2500);
+    } catch (err: any) {
+      setCourseSaveError(err?.message || 'Failed to clone activity.');
+    } finally {
+      setSavingCourseActivity(false);
+    }
   };
 
   const handleExecuteCopySchedule = async () => {
@@ -1038,11 +1236,34 @@ export default function DailyActivitiesPage() {
       return;
     }
 
-    const nextList = [...courseActivities, ...additions];
-    setCourseActivities(nextList);
-    setCopyStatusMsg(`✓ Copied ${additions.length} item${additions.length > 1 ? 's' : ''} successfully!`);
-    await api.saveCourseActivities(selectedCourse, nextList);
-    setTimeout(() => setCopyStatusMsg(null), 6000);
+    if (!courseActivitiesLoaded || courseLoadError) {
+      setCourseSaveError('Cannot copy while course activities failed to load.');
+      return;
+    }
+    setCourseSaveError(null);
+    setSavingCourseActivity(true);
+    try {
+      const serverList = await fetchFreshCourseActivities();
+      const serverKeys = new Set(serverList.map(makeKey));
+      const safeAdditions = additions.filter((a) => !serverKeys.has(makeKey(a)));
+      if (safeAdditions.length === 0) {
+        setCopyStatusMsg('No new items to copy (target already has identical items).');
+        setTimeout(() => setCopyStatusMsg(null), 3500);
+        return;
+      }
+      const nextList = [...serverList, ...safeAdditions];
+      const saveRes: any = await api.saveCourseActivities(selectedCourse, nextList);
+      if (saveRes?.success === false) {
+        throw new Error(saveRes?.message || 'Failed to save copied schedule.');
+      }
+      setCourseActivities(nextList);
+      setCopyStatusMsg(`✓ Copied ${safeAdditions.length} item${safeAdditions.length > 1 ? 's' : ''} successfully!`);
+      setTimeout(() => setCopyStatusMsg(null), 6000);
+    } catch (err: any) {
+      setCourseSaveError(err?.message || 'Failed to copy schedule.');
+    } finally {
+      setSavingCourseActivity(false);
+    }
   };
 
   const handleEditCourseModuleActivity = (act: any) => {
@@ -1052,12 +1273,13 @@ export default function DailyActivitiesPage() {
         : act.scheduleType === 'weekly'
         ? 'weekly'
         : 'daily';
+    const inferredType = inferActivityContentType(act);
+    setCourseSaveError(null);
     setEditingActivityId(act.id);
     setBuilderTab('media');
     setCalendarViewMode(st);
-    if (act.contentType && ['audio', 'video', 'photo', 'reading', 'quiz'].includes(act.contentType)) {
-      setActiveContentType(act.contentType);
-    }
+    setActiveContentType(inferredType);
+    setMediaDraft({ mediaType: 'video', title: '', description: '', url: '' });
     setCourseActForm((prev) => ({
       ...prev,
       title: act.title || '',
@@ -1075,9 +1297,12 @@ export default function DailyActivitiesPage() {
       status: act.status === 'draft' ? 'draft' : 'published',
       tags: Array.isArray(act.tags) ? act.tags : [],
       galleryPhotos: Array.isArray(act.galleryPhotos) ? act.galleryPhotos : [],
-      readingPages: Array.isArray(act.readingPages) && act.readingPages.length > 0 ? act.readingPages : prev.readingPages,
-      quizConfig: act.quizConfig ? act.quizConfig : prev.quizConfig,
-      mediaUrl: act.mediaUrl || '',
+      readingPages:
+        Array.isArray(act.readingPages) && act.readingPages.length > 0
+          ? act.readingPages
+          : createDefaultReadingPages(),
+      quizConfig: act.quizConfig ? act.quizConfig : createDefaultQuizConfig(),
+      mediaUrl: act.mediaUrl || act.audioUrl || '',
       mediaItems: Array.isArray(act.mediaItems) ? act.mediaItems : [],
     }));
     if (typeof document !== 'undefined') {
@@ -1112,11 +1337,13 @@ export default function DailyActivitiesPage() {
 
   const handleDaySelect = (dayNum: number) => {
     setSelectedDay(dayNum);
-    setCourseActForm((p) => ({
-      ...p,
-      dayNumber: String(dayNum),
-      monthNumber: String(selectedMonth),
-    }));
+    if (!editingActivityId) {
+      setCourseActForm((p) => ({
+        ...p,
+        dayNumber: String(dayNum),
+        monthNumber: String(selectedMonth),
+      }));
+    }
     setSavedSuccess(false);
     fetchSchedule(selectedMonth, dayNum, selectedCourse);
   };
@@ -1183,6 +1410,10 @@ export default function DailyActivitiesPage() {
                 onChange={(e) => {
                   const cid = e.target.value;
                   setSelectedCourse(cid);
+                  setEditingActivityId(null);
+                  setQueuedBundle([]);
+                  setCourseSaveError(null);
+                  setDayListFilter('all');
                   setActivityFilter('all');
                   setSelectedCategoryFilter('all');
                   const firstCat = (COURSE_CATEGORIES_MAP[cid] || [])[0]?.category;
@@ -1202,6 +1433,23 @@ export default function DailyActivitiesPage() {
               </select>
             </div>
           </div>
+
+          {courseLoadError && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-900">
+              <div className="flex items-center gap-2 font-bold">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{courseLoadError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadCourseActivities(selectedCourse)}
+                disabled={courseActivitiesLoading}
+                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold disabled:opacity-50"
+              >
+                {courseActivitiesLoading ? 'Retrying...' : 'Retry Load'}
+              </button>
+            </div>
+          )}
 
           {/* Beej Sanskar Tools Panel */}
           {selectedCourse === 'beej_sanskar' && (
@@ -1907,7 +2155,9 @@ export default function DailyActivitiesPage() {
                           type="button"
                           onClick={() => {
                             setSelectedMonth(m.month);
-                            setCourseActForm((p) => ({ ...p, monthNumber: String(m.month) }));
+                            if (!editingActivityId) {
+                              setCourseActForm((p) => ({ ...p, monthNumber: String(m.month) }));
+                            }
                           }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
                             isSelected
@@ -2157,6 +2407,7 @@ export default function DailyActivitiesPage() {
                   { id: 'photo', label: 'Photo Gallery', icon: ImageIcon },
                   { id: 'reading', label: 'Reading (Pages)', icon: BookOpen },
                   { id: 'quiz', label: 'Brainopedia (Quiz)', icon: HelpCircle },
+                  { id: 'game', label: 'Game', icon: Gamepad2 },
                   { id: 'meeting', label: 'Meetings (Zoom)', icon: Video },
                 ] as const
               ).map((mod) => {
@@ -2572,6 +2823,11 @@ export default function DailyActivitiesPage() {
                     {m}
                   </option>
                 ))}
+              {courseActForm.moduleName &&
+                !(COURSE_CATEGORIES_MAP[selectedCourse] || []).some((r) => r.category === courseActForm.moduleName) &&
+                !(selectedCourse === 'parenting' && PARENTING_MODULES.includes(courseActForm.moduleName)) && (
+                  <option value={courseActForm.moduleName}>{courseActForm.moduleName}</option>
+                )}
             </select>
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
               <label htmlFor="activity-icon-input" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
@@ -2616,6 +2872,36 @@ export default function DailyActivitiesPage() {
               </div>
             )}
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <label htmlFor="activity-time-input" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                Time:
+              </label>
+              <input
+                id="activity-time-input"
+                name="activityTime"
+                aria-label="Scheduled Time"
+                type="text"
+                placeholder="08:00 AM"
+                value={courseActForm.time}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, time: e.target.value }))}
+                className="w-24 text-xs font-extrabold text-slate-900 bg-transparent outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <label htmlFor="activity-duration-input" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                Duration:
+              </label>
+              <input
+                id="activity-duration-input"
+                name="activityDuration"
+                aria-label="Duration"
+                type="text"
+                placeholder="15m"
+                value={courseActForm.duration}
+                onChange={(e) => setCourseActForm((p) => ({ ...p, duration: e.target.value }))}
+                className="w-20 text-xs font-extrabold text-slate-900 bg-transparent outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
               <label htmlFor="activity-status-select" className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
                 Status:
               </label>
@@ -2648,6 +2934,8 @@ export default function DailyActivitiesPage() {
               onReadingPagesChange={(readingPages) => setCourseActForm((p) => ({ ...p, readingPages }))}
               quizConfig={courseActForm.quizConfig}
               onQuizConfigChange={(quizConfig) => setCourseActForm((p) => ({ ...p, quizConfig }))}
+              gameConfig={courseActForm.gameConfig}
+              onGameConfigChange={(gameConfig) => setCourseActForm((p) => ({ ...p, gameConfig }))}
             />
             {activeContentType !== 'quiz' && (
               <div className="md:col-span-4">
@@ -2697,6 +2985,37 @@ export default function DailyActivitiesPage() {
                 </div>
               </div>
             )}
+            {courseSaveError && (
+              <div className="md:col-span-4 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-xs font-bold text-rose-800">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{courseSaveError}</span>
+              </div>
+            )}
+            {editingActivityId && (
+              <div className="md:col-span-4 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+                <span className="font-bold">
+                  Editing existing activity: <strong>{courseActForm.title || 'Untitled'}</strong> (Month{' '}
+                  {courseActForm.monthNumber || 1}
+                  {courseActForm.scheduleType === 'daily'
+                    ? ` • Day ${courseActForm.dayNumber || 1}`
+                    : courseActForm.scheduleType === 'weekly'
+                    ? ` • Week ${courseActForm.weekNumber || 1}`
+                    : ' • Monthly'}
+                  )
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingActivityId(null);
+                    setCourseSaveError(null);
+                    resetCourseActFormInputs(selectedDay, selectedMonth);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  Cancel Edit
+                </button>
+              </div>
+            )}
             <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-3 pt-1">
               <span className="text-[11px] text-slate-500">
                 Saves this {activeContentType.toUpperCase()} item into{' '}
@@ -2714,7 +3033,8 @@ export default function DailyActivitiesPage() {
                     type="button"
                     onClick={() => {
                       setEditingActivityId(null);
-                      resetCourseActFormInputs();
+                      setCourseSaveError(null);
+                      resetCourseActFormInputs(selectedDay, selectedMonth);
                     }}
                     className="px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold"
                   >
@@ -2724,7 +3044,7 @@ export default function DailyActivitiesPage() {
                 {!editingActivityId && (
                   <button
                     type="button"
-                    disabled={!courseActForm.title.trim()}
+                    disabled={!courseActForm.title.trim() || savingCourseActivity || !courseActivitiesLoaded || Boolean(courseLoadError)}
                     onClick={handleQueueCurrentItem}
                     className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-xs font-bold rounded-lg px-4 py-2.5 shadow-sm whitespace-nowrap disabled:opacity-40"
                   >
@@ -2734,12 +3054,15 @@ export default function DailyActivitiesPage() {
                 )}
                 <button
                   type="button"
+                  disabled={savingCourseActivity || !courseActivitiesLoaded || Boolean(courseLoadError)}
                   onClick={handleAddCourseModuleActivity}
-                  className="inline-flex items-center justify-center gap-1.5 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-lg px-5 py-2.5 shadow-sm whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-lg px-5 py-2.5 shadow-sm whitespace-nowrap disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" />
                   <span>
-                    {editingActivityId
+                    {savingCourseActivity
+                      ? 'Saving...'
+                      : editingActivityId
                       ? 'Save Changes'
                       : queuedBundle.length > 0
                       ? `Save & Publish All (${queuedBundle.length + (courseActForm.title.trim() ? 1 : 0)} Items)`
@@ -2766,10 +3089,11 @@ export default function DailyActivitiesPage() {
                   selectedCategoryFilter === 'all'
                     ? true
                     : String(a.moduleName || '').toLowerCase() === selectedCategoryFilter.toLowerCase();
-                const matchDay = onlySelectedDayList
-                  ? (!a.monthNumber || Number(a.monthNumber) === selectedMonth) &&
-                    (!a.dayNumber || Number(a.dayNumber) === selectedDay)
-                  : true;
+                const matchDay =
+                  dayListFilter === 'all'
+                    ? true
+                    : (!a.monthNumber || Number(a.monthNumber) === selectedMonth) &&
+                      (!a.dayNumber || Number(a.dayNumber) === dayListFilter);
                 return matchFreq && matchCat && matchDay;
               });
 
@@ -2784,23 +3108,52 @@ export default function DailyActivitiesPage() {
                       {selectedCategoryFilter !== 'all' && (
                         <span className="ml-1 text-purple-700">• {selectedCategoryFilter}</span>
                       )}
-                      {onlySelectedDayList && (
+                      {dayListFilter !== 'all' && (
                         <span className="ml-1 text-amber-700">
-                          • Month {selectedMonth} Day {selectedDay}
+                          • Month {selectedMonth} Day {dayListFilter}
                         </span>
                       )}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
+                      {selectedCategoryFilter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCategoryFilter('all')}
+                          className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-purple-100 text-purple-900 border border-purple-200 hover:bg-purple-200"
+                        >
+                          All Categories
+                        </button>
+                      )}
+                      <select
+                        aria-label="Filter activities by day"
+                        value={dayListFilter === 'all' ? 'all' : String(dayListFilter)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDayListFilter(v === 'all' ? 'all' : Number(v));
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-slate-100 text-slate-700"
+                      >
+                        <option value="all">All Days</option>
+                        {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
+                          <option key={d} value={String(d)}>
+                            Day {d}
+                          </option>
+                        ))}
+                      </select>
                       <button
                         type="button"
-                        onClick={() => setOnlySelectedDayList((v) => !v)}
+                        onClick={() =>
+                          setDayListFilter((prev) => (prev === selectedDay ? 'all' : selectedDay))
+                        }
                         className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                          onlySelectedDayList
+                          dayListFilter === selectedDay
                             ? 'bg-amber-100 text-amber-900 border-amber-300'
                             : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900'
                         }`}
                       >
-                        {onlySelectedDayList ? `✓ Month ${selectedMonth} Day ${selectedDay} Only` : `Filter: Day ${selectedDay} Only`}
+                        {dayListFilter === selectedDay
+                          ? `✓ Month ${selectedMonth} Day ${selectedDay} Only`
+                          : `Filter: Day ${selectedDay} Only`}
                       </button>
                       <div className="inline-flex bg-slate-100 p-1 rounded-xl">
                         {(['all', 'daily', 'weekly', 'monthly'] as const).map((tab) => (
@@ -2827,13 +3180,19 @@ export default function DailyActivitiesPage() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {visibleActivities.map((act) => (
+                      {visibleActivities.map((act) => {
+                        const resolvedType = inferActivityContentType(act);
+                        return (
                         <div
                           key={act.id}
-                          className="flex items-start justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
+                          className={`flex items-start justify-between gap-2 p-3 rounded-xl border ${
+                            editingActivityId === act.id
+                              ? 'border-amber-400 bg-amber-50/60 ring-1 ring-amber-300'
+                              : 'border-slate-200 bg-slate-50'
+                          }`}
                         >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-xs font-bold text-slate-900 truncate">
                                 {act.icon || '✨'} {act.title}
                               </p>
@@ -2847,22 +3206,24 @@ export default function DailyActivitiesPage() {
                                 }`}
                               >
                                 {act.scheduleType === 'monthly'
-                                  ? `Monthly${act.monthNumber ? ` M${act.monthNumber}` : ''}`
+                                  ? `Monthly M${act.monthNumber || 1}`
                                   : act.scheduleType === 'weekly'
-                                  ? `Weekly${act.weekNumber ? ` W${act.weekNumber}` : ''}`
-                                  : 'Daily'}
+                                  ? `Weekly M${act.monthNumber || 1} W${act.weekNumber || 1}`
+                                  : `M${act.monthNumber || 1} • Day ${act.dayNumber || 1}`}
                               </span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[9px] font-extrabold uppercase shrink-0">
+                                {resolvedType}
+                              </span>
+                              {act.status === 'draft' && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-extrabold shrink-0">
+                                  DRAFT
+                                </span>
+                              )}
                             </div>
                             {act.moduleName && (
                               <p className="text-[11px] font-semibold text-teal-700 truncate">{act.moduleName}</p>
                             )}
                             <p className="text-[11px] text-slate-500">
-                              Month {act.monthNumber || 1} •{' '}
-                              {act.scheduleType === 'monthly'
-                                ? 'Whole Month • '
-                                : act.scheduleType === 'weekly'
-                                ? `Week ${act.weekNumber || 1} • `
-                                : `Day ${act.dayNumber || 1} • `}
                               {act.time || '09:00 AM'} • {act.duration || '15m'}
                             </p>
                             {Array.isArray(act.mediaItems) && act.mediaItems.length > 0 && (
@@ -2913,15 +3274,17 @@ export default function DailyActivitiesPage() {
                             </button>
                             <button
                               type="button"
+                              disabled={savingCourseActivity || !courseActivitiesLoaded || Boolean(courseLoadError)}
                               onClick={() => handleDeleteCourseModuleActivity(act.id)}
-                              className="text-rose-500 hover:text-rose-700 p-1"
+                              className="text-rose-500 hover:text-rose-700 p-1 disabled:opacity-40"
                               title="Delete activity"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </>

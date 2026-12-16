@@ -11,6 +11,7 @@ import {
   Animated,
   Platform,
   Linking,
+  Dimensions,
 } from 'react-native';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { AppStackParamList } from '~/app/navigation/types';
@@ -30,6 +31,9 @@ import {
   PlusCircle,
   MoreHorizontal,
   Volume2,
+  VolumeX,
+  SkipBack,
+  SkipForward,
   Play,
   Pause,
   Clock,
@@ -61,12 +65,30 @@ interface ActivityDetail {
   id: string;
   title: string;
   type: string;
+  contentType?: 'audio' | 'video' | 'photo' | 'reading' | 'quiz' | 'meeting';
   duration: string;
   color: string;
   iconName: string;
+  bannerUrl?: string;
+  thumbnailUrl?: string;
   audioUrl?: string;
   storyText?: string;
   moralText?: string;
+  galleryPhotos?: Array<{ id: string; url: string; caption?: string }>;
+  mediaItems?: Array<{ id?: string; type: 'video' | 'image'; url: string; caption?: string; title?: string }>;
+  readingPages?: Array<{ id: string; pageNumber: number; heading: string; body: string; imageUrl?: string }>;
+  quizConfig?: {
+    instructions?: string;
+    passingPercentage?: number;
+    showAnswersAfterSubmit?: boolean;
+    displayMode?: 'one_by_one' | 'all';
+    questions: Array<{
+      id: string;
+      questionText: string;
+      explanation?: string;
+      options: Array<{ id: string; label: string; text: string; isCorrect: boolean }>;
+    }>;
+  };
   quiz?: {
     question: string;
     options: string[];
@@ -74,6 +96,13 @@ interface ActivityDetail {
   };
   contentBlocks: ContentBlock[];
 }
+
+const resolveMediaUrl = (url?: string): string => {
+  if (!url) return '';
+  return /^https?:\/\//i.test(url)
+    ? url
+    : `${baseURL}${url.startsWith('/') ? '' : '/'}${url}`;
+};
 
 const getIcon = (name: string, size: number, color: string) => {
   switch (name) {
@@ -350,16 +379,25 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   const userPhone = useAuthStore((s) => s.user?.phone || s.phoneNumber);
 
   const id = route?.params?.id || '1';
+  const routeDay = route?.params?.day;
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<ActivityDetail | null>(null);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [photoTimerSec, setPhotoTimerSec] = useState(0);
+  const [photoTimerRunning, setPhotoTimerRunning] = useState(false);
+  const [photoMuted, setPhotoMuted] = useState(false);
   const [storyFontSize, setStoryFontSize] = useState<number>(15);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoPosSec, setVideoPosSec] = useState(0);
-  const [videoDurSec, setVideoDurSec] = useState(1500);
+  const [videoDurSec, setVideoDurSec] = useState(0);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [videoLiked, setVideoLiked] = useState(false);
   const [videoRepeat, setVideoRepeat] = useState(false);
   const [videoRate, setVideoRate] = useState<number>(1);
@@ -520,11 +558,11 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   };
 
   useEffect(() => {
-    const vidUrl = data?.contentBlocks?.find((b) => b.type === 'video')?.url;
+    const vidUrl =
+      data?.contentBlocks?.find((b) => b.type === 'video')?.url ||
+      data?.mediaItems?.find((m) => m.type === 'video')?.url;
     if (!castClient || !vidUrl || !data) return;
-    const resolved = /^https?:\/\//i.test(vidUrl)
-      ? vidUrl
-      : `${baseURL}${vidUrl.startsWith('/') ? '' : '/'}${vidUrl}`;
+    const resolved = resolveMediaUrl(vidUrl);
     setVideoPlaying(false);
     castClient
       .loadMedia({
@@ -541,6 +579,21 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
   }, [castClient, data]);
 
   useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+    setVideoPlaying(false);
+    setVideoPosSec(0);
+    setVideoDurSec(0);
+    setVideoError(null);
+    setIsPlaying(false);
+    setPlaybackSec(0);
+    setPhotoIdx(0);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+    setCheckedSteps({});
+    setIsCompleted(false);
+    audioRedirectedRef.current = false;
+
     const fetchDetail = async () => {
       const localResolved = resolveLocalActivity(id);
       const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
@@ -550,17 +603,23 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
       try {
         const [pRaw, aRaw] = await Promise.all([
           AsyncStorage.getItem(`@astro_daily_progress_${programId}_${localKey}`),
-          AsyncStorage.getItem(`@astrobaby/activity_${programId}_${isoKey}`),
+          AsyncStorage.getItem(`@astrobaby/activity_${programId}_day_${routeDay || 1}`),
         ]);
         const pIds: string[] = pRaw ? JSON.parse(pRaw)?.completedIds || [] : [];
         const aIds: string[] = aRaw ? JSON.parse(aRaw)?.completedIds || [] : [];
-        if (pIds.includes(id) || aIds.includes(id)) {
+        if (isMounted && (pIds.includes(id) || aIds.includes(id))) {
           setIsCompleted(true);
         }
       } catch {}
 
       try {
-        const response = await api.get(`/api/v1/activities/${id}`);
+        const response = await api.get(`/api/v1/activities/${id}`, {
+          params: {
+            programId,
+            ...(routeDay ? { day: routeDay } : {}),
+          },
+        });
+        if (!isMounted) return;
         const remote = response.data?.data;
         if (
           response.data?.success &&
@@ -568,21 +627,99 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
           remote.title &&
           remote.title !== 'Brainopedia Session'
         ) {
-          setData({ ...localResolved, ...remote });
+          setData(remote);
+          const durStr = String(remote.duration || '').trim();
+          const mmSs = durStr.match(/^(\d+):(\d{1,2})$/);
+          if (mmSs) {
+            setVideoDurSec(Number(mmSs[1]) * 60 + Number(mmSs[2]));
+          } else {
+            const minsMatch = durStr.match(/(\d+)/);
+            if (minsMatch) setVideoDurSec(Number(minsMatch[1]) * 60);
+          }
           if (remote.completed) setIsCompleted(true);
         } else {
           setData(localResolved);
         }
       } catch {
-        setData(localResolved);
+        if (isMounted) setData(localResolved);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
     fetchDetail();
-  }, [id]);
+    return () => {
+      isMounted = false;
+    };
+  }, [id, routeDay, activeProgramId]);
+
+  useEffect(() => {
+    if (!photoTimerRunning) return;
+    const t = setInterval(() => setPhotoTimerSec((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [photoTimerRunning]);
+
+  const audioRedirectedRef = useRef(false);
+  useEffect(() => {
+    if (!data || audioRedirectedRef.current) return;
+    const t = (data?.title || '').toLowerCase();
+    const ty = (data?.type || '').toLowerCase();
+    const isAudioMode =
+      data?.contentType === 'audio' ||
+      (!data?.contentType &&
+        (Boolean(data?.audioUrl) ||
+          data?.iconName === 'Music' ||
+          t.includes('mantra') ||
+          t.includes('lullaby') ||
+          t.includes('chant') ||
+          t.includes('stotra') ||
+          t.includes('bedtime') ||
+          t.includes('listening') ||
+          t.includes('rhyme') ||
+          t.includes('raga') ||
+          t.includes('music') ||
+          ty.includes('audio') ||
+          ty.includes('chant')));
+    if (isAudioMode && navigation?.replace) {
+      audioRedirectedRef.current = true;
+      const imgUrl =
+        data.bannerUrl ||
+        data.thumbnailUrl ||
+        data.contentBlocks?.find((b) => b.type === 'image')?.url ||
+        'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1000&auto=format&fit=crop';
+      const desc = data.contentBlocks?.find((b) => b.type === 'text')?.text || `Guided audio session for ${data.title}.`;
+      navigation.replace('GarbhSanskarAudio', {
+        activityId: data.id,
+        day: routeDay,
+        initialTrack: {
+          id: data.id,
+          title: data.title,
+          titleHi: data.title,
+          category: 'mantras',
+          categoryLabel: data.type || 'Audio Session',
+          categoryLabelHi: data.type || 'Audio Session',
+          imageUrl: /^https?:\/\//i.test(imgUrl)
+            ? imgUrl
+            : `${baseURL}${imgUrl.startsWith('/') ? '' : '/'}${imgUrl}`,
+          audioUrl: data.audioUrl,
+          duration: data.duration || '15m',
+          frequency: '432Hz',
+          shortDesc: desc,
+          shortDescHi: desc,
+          fullDesc: desc,
+          fullDescHi: desc,
+          fetalBenefit: desc,
+          fetalBenefitHi: desc,
+          instrument: 'Sacred Sound',
+          instrumentHi: 'Sacred Sound',
+        },
+      });
+    }
+  }, [data, navigation, routeDay]);
 
   const handleMarkDone = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
     const programId = normalizeProgramKey(activeProgramId || 'beej_sanskar');
     const now = new Date();
     const localKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -592,6 +729,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
         `@astro_daily_progress_${programId}_${localKey}`,
         `@astro_daily_progress_${programId}_${isoKey}`,
         `@astrobaby/activity_${programId}_${isoKey}`,
+        `@astrobaby/activity_${programId}_day_${routeDay || 1}`,
       ])
     );
 
@@ -619,6 +757,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
           phone: userPhone,
           programId,
           completed: true,
+          ...(routeDay ? { day: routeDay } : {}),
         })
         .catch(() => {});
       if (id.startsWith('par_') || activeProgramId === 'parenting') {
@@ -645,11 +784,15 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
       // ignore
     }
     setIsCompleted(true);
+    setSubmitting(false);
     Alert.alert(
       'Activity Completed! ⭐',
       'Great job completing this activity! Your progress has been updated.',
       [{ text: 'Done', onPress: () => navigation?.goBack?.() }]
     );
+    } catch {
+      setSubmitting(false);
+    }
   };
 
   const formatTime = (sec: number) => {
@@ -658,7 +801,11 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const activityMode: 'audio' | 'story' | 'routine' = (() => {
+  const activityMode: 'audio' | 'story' | 'quiz' | 'routine' = (() => {
+    if (data?.contentType === 'quiz') return 'quiz';
+    if (data?.contentType === 'reading') return 'story';
+    if (data?.contentType === 'audio') return 'audio';
+    if (data?.contentType === 'video' || data?.contentType === 'photo') return 'routine';
     const t = (data?.title || '').toLowerCase();
     const ty = (data?.type || '').toLowerCase();
     if (
@@ -903,7 +1050,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
 
         {/* Spotify-style Top Bar */}
         <View style={[styles.darkTopBar, { paddingTop: (insets.top || 16) + 8 }]}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.darkIconBtn}>
+          <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.darkIconBtn}>
             <ChevronLeft size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={{ alignItems: 'center', flex: 1 }}>
@@ -1015,11 +1162,12 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
             {isPlaying ? 'Playing Sacred Sound • Stay Mindful' : 'Tap Play to Begin Audio Session'}
           </Text>
 
-          {data.contentBlocks.map(renderContentBlock)}
+          {(data.contentBlocks || []).map(renderContentBlock)}
 
           <TouchableOpacity
-            style={[styles.completeBtn, { backgroundColor: '#1DB954' }]}
+            style={[styles.completeBtn, { backgroundColor: '#1DB954' }, submitting && { opacity: 0.65 }]}
             onPress={handleMarkDone}
+            disabled={submitting}
             activeOpacity={0.85}
           >
             <View style={styles.completeBtnContent}>
@@ -1034,15 +1182,211 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
     );
   }
 
+  if (activityMode === 'quiz') {
+    const effectiveQuizConfig = data.quizConfig?.questions?.length
+      ? data.quizConfig
+      : data.quiz?.question && Array.isArray(data.quiz.options) && data.quiz.options.length > 0
+      ? {
+          questions: [
+            {
+              id: 'legacy_q1',
+              questionText: data.quiz.question,
+              options: data.quiz.options.map((optText, oIdx) => ({
+                id: `opt_${oIdx}`,
+                label: String.fromCharCode(65 + oIdx),
+                text: optText,
+                isCorrect: oIdx === data.quiz!.correctIndex,
+              })),
+            },
+          ],
+        }
+      : { questions: [] };
+    const questions = effectiveQuizConfig.questions;
+    const totalQ = questions.length;
+    const correctCount = questions.reduce((acc, q) => {
+      const chosenId = quizAnswers[q.id];
+      const correctOpt = (q.options || []).find((o) => o.isCorrect);
+      return acc + (chosenId && correctOpt && chosenId === correctOpt.id ? 1 : 0);
+    }, 0);
+    const scorePct = totalQ > 0 ? Math.round((correctCount / totalQ) * 100) : 0;
+    const passingPct = effectiveQuizConfig.passingPercentage ?? 60;
+    const showAnswers = effectiveQuizConfig.showAnswersAfterSubmit !== false;
+
+    return (
+      <View style={styles.vidPageContainer}>
+        <View style={[styles.vidTopBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
+          <TouchableOpacity style={styles.vidBackBtn} onPress={() => navigation?.goBack?.()}>
+            <ChevronLeft size={19} color="#1F2937" />
+            <Text style={styles.vidBackTxt}>Back</Text>
+          </TouchableOpacity>
+          <View style={styles.vidDurationPill}>
+            <Sparkles size={11} color="#B45309" />
+            <Text style={styles.vidDurationPillTxt}>
+              QUIZ • {totalQ} Qs • PASS {passingPct}%
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.vidScrollContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.vidHeroHeader}>
+            <Text style={styles.vidOverline}>INTERACTIVE KNOWLEDGE QUIZ</Text>
+            <Text style={styles.vidHeroTitle}>{data.title}</Text>
+            {!!effectiveQuizConfig.instructions && (
+              <Text style={{ fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 6 }}>
+                {effectiveQuizConfig.instructions}
+              </Text>
+            )}
+          </View>
+
+          {questions.length === 0 ? (
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 16,
+                padding: 18,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+              }}
+            >
+              <Text style={{ fontSize: 14, color: '#4B5563', textAlign: 'center' }}>
+                Quiz questions will be available soon.
+              </Text>
+            </View>
+          ) : (
+            questions.map((q, qIdx) => {
+              const chosenId = quizAnswers[q.id];
+              return (
+                <View
+                  key={q.id || `q_${qIdx}`}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 16,
+                    padding: 16,
+                    marginBottom: 14,
+                    borderWidth: 1,
+                    borderColor: '#E5E7EB',
+                  }}
+                >
+                  <Text style={{ fontSize: 14.5, fontWeight: '700', color: '#111827', marginBottom: 10 }}>
+                    {qIdx + 1}. {q.questionText}
+                  </Text>
+                  <View style={{ gap: 8 }}>
+                    {(q.options || []).map((opt) => {
+                      const isSelected = chosenId === opt.id;
+                      const showResult = quizSubmitted && showAnswers;
+                      const isRight = opt.isCorrect;
+                      let bg = '#F9FAFB';
+                      let border = '#E5E7EB';
+                      let txtColor = '#1F2937';
+                      if (showResult) {
+                        if (isRight) {
+                          bg = '#ECFDF5';
+                          border = '#10B981';
+                          txtColor = '#065F46';
+                        } else if (isSelected && !isRight) {
+                          bg = '#FEF2F2';
+                          border = '#EF4444';
+                          txtColor = '#991B1B';
+                        }
+                      } else if (isSelected) {
+                        bg = '#FEF3C7';
+                        border = '#D97706';
+                        txtColor = '#92400E';
+                      }
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          disabled={quizSubmitted}
+                          onPress={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingVertical: 11,
+                            paddingHorizontal: 12,
+                            borderRadius: 12,
+                            borderWidth: 1.5,
+                            borderColor: border,
+                            backgroundColor: bg,
+                          }}
+                        >
+                          <Text style={{ fontWeight: '800', marginRight: 8, color: txtColor }}>
+                            {opt.label}.
+                          </Text>
+                          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '600', color: txtColor }}>
+                            {opt.text}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  {quizSubmitted && showAnswers && !!q.explanation && (
+                    <Text style={{ fontSize: 12.5, color: '#B45309', marginTop: 10, fontWeight: '600' }}>
+                      {q.explanation}
+                    </Text>
+                  )}
+                </View>
+              );
+            })
+          )}
+
+          {questions.length > 0 &&
+            (!quizSubmitted ? (
+              <TouchableOpacity
+                style={[styles.completeBtn, { backgroundColor: '#D97706', marginBottom: 10 }]}
+                onPress={() => setQuizSubmitted(true)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.completeBtnText}>Submit Quiz</Text>
+              </TouchableOpacity>
+            ) : (
+              <View
+                style={{
+                  backgroundColor: scorePct >= passingPct ? '#ECFDF5' : '#FEF3C7',
+                  borderRadius: 14,
+                  padding: 14,
+                  marginBottom: 12,
+                  borderWidth: 1,
+                  borderColor: scorePct >= passingPct ? '#10B981' : '#F59E0B',
+                }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#111827', textAlign: 'center' }}>
+                  Score: {correctCount} / {totalQ} ({scorePct}%) •{' '}
+                  {scorePct >= passingPct ? 'Passed!' : `Pass mark: ${passingPct}%`}
+                </Text>
+              </View>
+            ))}
+
+          <TouchableOpacity
+            style={[styles.completeBtn, { backgroundColor: '#0F766E' }, submitting && { opacity: 0.65 }]}
+            onPress={handleMarkDone}
+            disabled={submitting}
+            activeOpacity={0.85}
+          >
+            <View style={styles.completeBtnContent}>
+              {isCompleted && <CheckCircle2 size={20} color="#FFFFFF" style={{ marginRight: 8 }} />}
+              <Text style={styles.completeBtnText}>
+                {isCompleted ? 'Activity Completed' : 'Mark Activity as Complete'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (activityMode === 'story') {
+    const resolvedReadingPages =
+      Array.isArray(data.readingPages) && data.readingPages.length > 0
+        ? data.readingPages.map((rp) => ({
+            ...rp,
+            imageUrl: rp.imageUrl ? resolveMediaUrl(rp.imageUrl) : undefined,
+          }))
+        : undefined;
     const textBlock = data.contentBlocks?.find((b) => b.type === 'text')?.text || '';
-    const imageBlock = data.contentBlocks?.find((b) => b.type === 'image')?.url;
+    const imageBlock = data.bannerUrl || data.thumbnailUrl || data.contentBlocks?.find((b) => b.type === 'image')?.url;
     const stepsBlock = data.contentBlocks?.find((b) => b.type === 'steps')?.steps || [];
-    const resolvedStoryImg = imageBlock
-      ? /^https?:\/\//i.test(imageBlock)
-        ? imageBlock
-        : `${baseURL}${imageBlock.startsWith('/') ? '' : '/'}${imageBlock}`
-      : undefined;
+    const resolvedStoryImg = imageBlock ? resolveMediaUrl(imageBlock) : undefined;
 
     return (
       <ParchmentStoryReader
@@ -1053,6 +1397,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
         imageUrl={resolvedStoryImg}
         storyHeading={data.title}
         storyBody={data.storyText || textBlock}
+        readingPages={resolvedReadingPages}
         moralText={data.moralText}
         audioUrl={data.audioUrl}
         quiz={data.quiz}
@@ -1069,25 +1414,250 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
     );
   }
 
-  const mediaBlocks = (data.contentBlocks || []).filter(
+  const rawMediaItems = Array.isArray(data.mediaItems)
+    ? data.mediaItems.filter((m) => (m.type === 'video' || m.type === 'image') && m.url)
+    : [];
+  const blockMedia = (data.contentBlocks || []).filter(
     (b) => (b.type === 'video' || b.type === 'image') && b.url
   );
+  const seenMediaUrls = new Set<string>();
+  const mediaBlocks: Array<{ type: 'video' | 'image'; url: string; caption?: string }> = [];
+  for (const item of [...blockMedia, ...rawMediaItems]) {
+    if (item.url && !seenMediaUrls.has(item.url)) {
+      seenMediaUrls.add(item.url);
+      mediaBlocks.push({
+        type: item.type as 'video' | 'image',
+        url: item.url,
+        caption: (item as any).caption,
+      });
+    }
+  }
   const videoBlocks = mediaBlocks.filter((b) => b.type === 'video');
   const imageBlocks = mediaBlocks.filter((b) => b.type === 'image');
+  const fallbackBannerPhoto = data.bannerUrl || data.thumbnailUrl;
+  const galleryList =
+    Array.isArray(data.galleryPhotos) && data.galleryPhotos.length > 0
+      ? data.galleryPhotos
+      : imageBlocks.length > 0
+      ? imageBlocks.map((ib, i) => ({
+          id: `img_${i}`,
+          url: ib.url,
+          caption: ib.caption || '',
+        }))
+      : data.contentType === 'photo'
+      ? [
+          {
+            id: 'photo_default',
+            url:
+              fallbackBannerPhoto ||
+              'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?q=80&w=1000&auto=format&fit=crop',
+            caption: '',
+          },
+        ]
+      : [];
+
+  const isPhotoOnlyMode =
+    data.contentType === 'photo' ||
+    (!data.contentType && videoBlocks.length === 0 && galleryList.length > 0);
+
+  if (isPhotoOnlyMode && galleryList.length > 0) {
+    const safeIdx = Math.min(photoIdx, galleryList.length - 1);
+    const currentPhoto = galleryList[safeIdx];
+    const rawPhotoUrl = currentPhoto?.url || '';
+    const resolvedPhotoUrl = /^https?:\/\//i.test(rawPhotoUrl)
+      ? rawPhotoUrl
+      : `${baseURL}${rawPhotoUrl.startsWith('/') ? '' : '/'}${rawPhotoUrl}`;
+    const descBlock = currentPhoto?.caption || data.contentBlocks?.find((b) => b.type === 'text')?.text || '';
+    const heroHeight = Math.round(Dimensions.get('window').height * 0.5);
+
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        {/* Full-bleed Hero Photo (clean image, no video play/timer overlay) */}
+        <View style={{ width: '100%', height: heroHeight, backgroundColor: '#111827' }}>
+          <Image
+            source={{ uri: resolvedPhotoUrl }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
+          <View
+            style={{
+              position: 'absolute',
+              top: Math.max(insets.top, 14) + 6,
+              left: 16,
+              right: 16,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => navigation?.goBack?.()}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: 'rgba(255,255,255,0.92)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ChevronLeft size={22} color="#111827" />
+            </TouchableOpacity>
+          </View>
+
+          {galleryList.length > 1 && (
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 36,
+                left: 16,
+                right: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => setPhotoIdx((i) => Math.max(0, i - 1))}
+                disabled={safeIdx === 0}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: 'rgba(0,0,0,0.45)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: safeIdx === 0 ? 0.35 : 1,
+                }}
+              >
+                <ChevronLeft size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {galleryList.map((_, dIdx) => (
+                  <View
+                    key={`dot_${dIdx}`}
+                    style={{
+                      width: dIdx === safeIdx ? 18 : 7,
+                      height: 7,
+                      borderRadius: 4,
+                      backgroundColor: dIdx === safeIdx ? '#FFFFFF' : 'rgba(255,255,255,0.5)',
+                    }}
+                  />
+                ))}
+              </View>
+              <TouchableOpacity
+                onPress={() => setPhotoIdx((i) => Math.min(galleryList.length - 1, i + 1))}
+                disabled={safeIdx >= galleryList.length - 1}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: 'rgba(0,0,0,0.45)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: safeIdx >= galleryList.length - 1 ? 0.35 : 1,
+                }}
+              >
+                <ChevronLeft size={20} color="#FFFFFF" style={{ transform: [{ rotate: '180deg' }] }} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {/* Rounded Overlapping Bottom Sheet */}
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: '#FFFFFF',
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            marginTop: -24,
+            paddingHorizontal: 22,
+            paddingTop: 22,
+            paddingBottom: Math.max(insets.bottom, 16),
+          }}
+        >
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ flex: 1, fontSize: 22, fontWeight: '800', color: '#111827', marginRight: 12 }}>
+                {data.title}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setIsFavorite((f) => !f)}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: '#F3F4F6',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Heart
+                  size={19}
+                  color={isFavorite ? '#65A30D' : '#6B7280'}
+                  fill={isFavorite ? '#65A30D' : 'transparent'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 14 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#65A30D', marginRight: 6 }} />
+              <Text style={{ fontSize: 13, color: '#6B7280', fontWeight: '600' }}>
+                {data.duration || '15 min'}
+                {galleryList.length > 1 ? `  •  Photo ${safeIdx + 1} of ${galleryList.length}` : ''}
+              </Text>
+            </View>
+
+            <Text style={{ fontSize: 14, lineHeight: 22, color: '#4B5563' }}>
+              {descBlock || `Practice "${data.title}" mindfully at your own comfortable pace.`}
+            </Text>
+          </ScrollView>
+
+          <View style={{ paddingTop: 8 }}>
+            <TouchableOpacity
+              onPress={handleMarkDone}
+              activeOpacity={0.85}
+              style={{
+                backgroundColor: isCompleted ? '#0F766E' : '#C5DF9B',
+                borderRadius: 26,
+                paddingVertical: 15,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 15.5,
+                  fontWeight: '800',
+                  color: isCompleted ? '#FFFFFF' : '#1F2937',
+                }}
+              >
+                {isCompleted ? 'Completed' : 'Mark Activity as Complete'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   const isVisualOrRemedies =
     String(data.title || '').toLowerCase().includes('remedies') ||
     String(data.title || '').toLowerCase().includes('bonding') ||
     String(data.title || '').toLowerCase().includes('couple') ||
+    String(data.title || '').toLowerCase().includes('yoga') ||
+    String(data.title || '').toLowerCase().includes('diet') ||
     String(data.type || '').toLowerCase().includes('astrology') ||
-    String(data.type || '').toLowerCase().includes('couple');
-  const hasVideoBlock = videoBlocks.length > 0 || imageBlocks.length > 1 || isVisualOrRemedies;
+    String(data.type || '').toLowerCase().includes('couple') ||
+    String(data.type || '').toLowerCase().includes('yoga') ||
+    String(data.type || '').toLowerCase().includes('diet');
+  const hasVideoBlock =
+    data.contentType === 'video' ||
+    (!data.contentType && (videoBlocks.length > 0 || imageBlocks.length > 1 || isVisualOrRemedies));
   if (hasVideoBlock) {
     const rawVidUrl = videoBlocks[0]?.url || '';
-    const resolvedVidUrl = rawVidUrl
-      ? /^https?:\/\//i.test(rawVidUrl)
-        ? rawVidUrl
-        : `${baseURL}${rawVidUrl.startsWith('/') ? '' : '/'}${rawVidUrl}`
-      : '';
+    const resolvedVidUrl = resolveMediaUrl(rawVidUrl);
     const descBlock = data.contentBlocks?.find((b) => b.type === 'text')?.text || '';
     const stepsBlock = data.contentBlocks?.find((b) => b.type === 'steps')?.steps || [];
     const vidPct = Math.min(100, (videoPosSec / Math.max(1, videoDurSec)) * 100);
@@ -1155,7 +1725,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
             <View style={styles.vidDurationPill}>
               <Sparkles size={11} color="#B45309" />
               <Text style={styles.vidDurationPillTxt}>
-                {videoBlocks.length > 0 ? 'VIDEO' : 'VISUAL'} • {String(data.duration || '15 MINS').toUpperCase()}
+                {data.contentType === 'video' || videoBlocks.length > 0 ? 'VIDEO' : 'VISUAL'} • {String(data.duration || '15 MINS').toUpperCase()}
               </Text>
             </View>
           </View>
@@ -1164,25 +1734,40 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
         <ScrollView contentContainerStyle={styles.vidScrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.vidHeroHeader}>
             <Text style={styles.vidOverline}>
-              {videoBlocks.length > 0 ? 'GUIDED VIDEO SESSION' : 'GUIDED VISUAL SESSION'}
+              {data.contentType === 'video' || videoBlocks.length > 0 ? 'GUIDED VIDEO SESSION' : 'GUIDED VISUAL SESSION'}
             </Text>
             <Text style={styles.vidHeroTitle}>{data.title}</Text>
           </View>
 
           {/* Primary Interactive Video Player (when video exists) */}
-          {Boolean(resolvedVidUrl) && (
+          {Boolean(resolvedVidUrl) && (() => {
+            const rawPoster = data.bannerUrl || data.thumbnailUrl;
+            const resolvedPosterUrl = rawPoster
+              ? /^https?:\/\//i.test(rawPoster)
+                ? rawPoster
+                : `${baseURL}${rawPoster.startsWith('/') ? '' : '/'}${rawPoster}`
+              : undefined;
+            return (
             <View style={styles.vidFrameCard}>
             <Video
               ref={playerVideoRef}
               source={{ uri: resolvedVidUrl }}
               style={styles.vidFramePlayer}
               resizeMode="cover"
+              useTextureView={true}
               paused={!videoPlaying}
               repeat={videoRepeat}
               rate={videoRate}
+              playInBackground={false}
+              ignoreSilentSwitch="ignore"
               fullscreen={videoFullscreen}
               onFullscreenPlayerWillDismiss={() => setVideoFullscreen(false)}
+              onError={(err) => {
+                console.warn('[ActivityDetail] Video playback error:', err);
+                setVideoError('Unable to play video on this device');
+              }}
               onLoad={(meta) => {
+                setVideoError(null);
                 if (meta?.duration && meta.duration > 0) {
                   setVideoDurSec(Math.round(meta.duration));
                 }
@@ -1196,14 +1781,36 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
                 if (!videoRepeat) setVideoPlaying(false);
               }}
             />
+            {!videoPlaying && videoPosSec === 0 && Boolean(resolvedPosterUrl) && (
+              <Image
+                source={{ uri: resolvedPosterUrl }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                resizeMode="cover"
+              />
+            )}
 
             {/* Top-left HD Badge */}
             <View style={styles.vidHdBadge}>
               <Text style={styles.vidHdTxt}>HD</Text>
             </View>
+            {Boolean(videoError) && (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  right: 10,
+                  backgroundColor: 'rgba(220,38,38,0.9)',
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{videoError}</Text>
+              </View>
+            )}
 
             {/* Center Overlay Controls: -10s | Play/Pause | +10s */}
-            <View style={styles.vidCenterOverlay}>
+            <View style={styles.vidCenterOverlay} pointerEvents="box-none">
               <TouchableOpacity
                 style={styles.vidSeekCircle}
                 onPress={() => {
@@ -1269,7 +1876,8 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
               </View>
             </View>
           </View>
-          )}
+            );
+          })()}
 
           {/* Additional Videos & Photos (one after another) */}
           {videoBlocks.slice(1).map((vb, vIdx) => {
@@ -1288,16 +1896,32 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
               </View>
             );
           })}
-          {imageBlocks.map((ib, iIdx) => {
-            const imgUrl = /^https?:\/\//i.test(ib.url!)
-              ? ib.url!
-              : `${baseURL}${ib.url!.startsWith('/') ? '' : '/'}${ib.url}`;
-            return (
-              <View key={`img_item_${iIdx}`} style={styles.imageWrapper}>
-                <Image source={{ uri: imgUrl }} style={styles.contentImage} resizeMode="cover" />
-              </View>
-            );
-          })}
+          {Array.isArray(data.galleryPhotos) && data.galleryPhotos.length > 0
+            ? data.galleryPhotos.map((gp, iIdx) => {
+                const imgUrl = /^https?:\/\//i.test(gp.url)
+                  ? gp.url
+                  : `${baseURL}${gp.url.startsWith('/') ? '' : '/'}${gp.url}`;
+                return (
+                  <View key={gp.id || `gp_${iIdx}`} style={styles.imageWrapper}>
+                    <Image source={{ uri: imgUrl }} style={styles.contentImage} resizeMode="cover" />
+                    {!!gp.caption && (
+                      <Text style={{ fontSize: 12.5, color: '#4B5563', padding: 10, fontWeight: '600' }}>
+                        {gp.caption}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })
+            : imageBlocks.map((ib, iIdx) => {
+                const imgUrl = /^https?:\/\//i.test(ib.url!)
+                  ? ib.url!
+                  : `${baseURL}${ib.url!.startsWith('/') ? '' : '/'}${ib.url}`;
+                return (
+                  <View key={`img_item_${iIdx}`} style={styles.imageWrapper}>
+                    <Image source={{ uri: imgUrl }} style={styles.contentImage} resizeMode="cover" />
+                  </View>
+                );
+              })}
 
           {/* Session Title & Action Pills */}
           <Text style={styles.vidSectionTitle}>{data.title}</Text>
@@ -1411,7 +2035,7 @@ export const ActivityDetailScreen: React.FC<any> = ({ navigation: propNavigation
       <View style={[styles.header, { paddingTop: (insets.top || 20) + 12, backgroundColor: '#223F4A' }]}>
         <View style={styles.headerWarmGlow} />
         <View style={styles.headerWarmGlowInner} />
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation?.goBack?.()}>
           <ChevronLeft size={22} color="#FFF" />
         </TouchableOpacity>
 

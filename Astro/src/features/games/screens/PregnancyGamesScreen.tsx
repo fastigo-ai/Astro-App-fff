@@ -10,7 +10,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   ArrowLeft,
   Trophy,
@@ -171,11 +171,24 @@ const GAMES_LIST: {
 
 export const PregnancyGamesScreen: React.FC = () => {
   const navigation = useNavigation();
+  const route = useRoute<any>();
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
 
   const user = useAuthStore((state) => state.user);
-  const [activeTab, setActiveTab] = useState<GameMode>('cravings');
+  const activeProgramId = useAuthStore((state) => state.activeProgramId);
+  const activityIdParam = route?.params?.activityId as string | undefined;
+  const activityDayParam = route?.params?.day as number | undefined;
+  const activityTitleParam = route?.params?.title as string | undefined;
+  const activityInstructionsParam = route?.params?.instructions as string | undefined;
+  const [activityDone, setActivityDone] = useState(false);
+  const [markingDone, setMarkingDone] = useState(false);
+  const rawGameParam = route?.params?.initialGame as string | undefined;
+  const mappedGame = (rawGameParam === 'kick' ? 'kicks' : rawGameParam) as GameMode;
+  const validGames: GameMode[] = ['cravings', 'kicks', 'myths', 'memory'];
+  const [activeTab, setActiveTab] = useState<GameMode>(
+    validGames.includes(mappedGame) ? mappedGame : 'cravings'
+  );
   const [totalPoints, setTotalPoints] = useState<number>(0);
 
   // Load points
@@ -977,6 +990,60 @@ export const PregnancyGamesScreen: React.FC = () => {
             </Text>
           </View>
         </View>
+
+        {Boolean(activityIdParam) && (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 28, paddingTop: 6 }}>
+            {Boolean(activityTitleParam || activityInstructionsParam) && (
+              <Text style={{ fontSize: 12.5, color: '#475569', textAlign: 'center', marginBottom: 10 }}>
+                {activityTitleParam ? `${activityTitleParam}${activityInstructionsParam ? ` — ${activityInstructionsParam}` : ''}` : activityInstructionsParam}
+              </Text>
+            )}
+            <TouchableOpacity
+              disabled={markingDone || activityDone}
+              onPress={async () => {
+                if (!activityIdParam || markingDone) return;
+                setMarkingDone(true);
+                const progId = activeProgramId === 'garbhadhaan' ? 'garbhdhaan_sanskar' : activeProgramId || 'garbh_sanskar';
+                const dayNum = Number(activityDayParam) || 1;
+                try {
+                  const key = `@astrobaby/activity_${progId}_day_${dayNum}`;
+                  const raw = await AsyncStorage.getItem(key);
+                  const parsed = raw ? JSON.parse(raw) : {};
+                  const prevIds: string[] = Array.isArray(parsed.completedIds) ? parsed.completedIds : [];
+                  if (!prevIds.includes(activityIdParam)) {
+                    await AsyncStorage.setItem(key, JSON.stringify({ ...parsed, completedIds: [...prevIds, activityIdParam] }));
+                  }
+                  await api.post(`/api/v1/activities/${activityIdParam}/complete`, {
+                    phone: user?.phone,
+                    programId: progId,
+                    completed: true,
+                    day: dayNum,
+                  });
+                  setActivityDone(true);
+                  Alert.alert('Activity Completed! ⭐', 'Great job! Your game activity has been marked complete.', [
+                    { text: 'Done', onPress: () => navigation.goBack() },
+                  ]);
+                } catch {
+                  Alert.alert('Error', 'Could not mark activity complete. Please try again.');
+                } finally {
+                  setMarkingDone(false);
+                }
+              }}
+              style={{
+                backgroundColor: activityDone ? '#10B981' : '#0F766E',
+                borderRadius: 16,
+                paddingVertical: 15,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: markingDone ? 0.7 : 1,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>
+                {activityDone ? 'Activity Completed ✓' : markingDone ? 'Saving...' : 'Mark Activity as Done'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

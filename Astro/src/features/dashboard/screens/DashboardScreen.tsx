@@ -48,16 +48,18 @@ export const DashboardScreen = () => {
     (activeProgramId === 'garbhadhaan' ? activeSubscriptions?.garbhdhaan_sanskar : undefined);
   const isCourseSubscribed = isProgramSubscribed(activeProgramId);
   const courseEndRaw = courseSub?.expiresAt || courseSub?.endDate;
+  const courseEndMs = courseEndRaw ? new Date(courseEndRaw).getTime() : NaN;
+  const courseStartMs = courseSub?.startDate ? new Date(courseSub.startDate).getTime() : NaN;
   const courseDaysRemaining =
     typeof courseSub?.daysRemaining === 'number'
       ? courseSub.daysRemaining
-      : courseEndRaw
-      ? Math.max(0, Math.ceil((new Date(courseEndRaw).getTime() - Date.now()) / 86400000))
-      : courseSub?.startDate
+      : !Number.isNaN(courseEndMs)
+      ? Math.max(0, Math.ceil((courseEndMs - Date.now()) / 86400000))
+      : !Number.isNaN(courseStartMs)
       ? Math.max(
           0,
           (courseSub.durationDays || (courseSub.durationMonths || 3) * 30) -
-            Math.max(0, Math.floor((Date.now() - new Date(courseSub.startDate).getTime()) / 86400000))
+            Math.max(0, Math.floor((Date.now() - courseStartMs) / 86400000))
         )
       : courseSub
       ? courseSub.durationDays || (courseSub.durationMonths || 3) * 30

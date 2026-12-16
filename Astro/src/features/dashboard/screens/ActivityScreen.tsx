@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -6,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -29,33 +31,35 @@ import {
   normalizeProgramKey,
 } from '../data/courseActivities';
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const getIstDateKey = (date: Date = new Date()): string => {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 const buildDynamicDays = (
-  startDate?: string,
-  completedDays: number[] = [],
-  completedDateKeys: string[] = []
+  currentCourseDay = 1,
+  completedCourseDays: number[] = []
 ) => {
-  const today = new Date();
-  const startMs = startDate ? new Date(startDate).getTime() : today.getTime();
-  return Array.from({ length: 7 }, (_, idx) => {
-    const offset = idx - 2; // 2 past days, Today, 4 upcoming days
-    const d = new Date(today);
-    d.setDate(today.getDate() + offset);
-    const dateNum = d.getDate();
-    const dateKey = d.toISOString().slice(0, 10);
-    const label = offset === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
-    const planDay = Math.max(1, Math.floor((d.getTime() - startMs) / 86400000) + 1);
-    const isCompleted = completedDays.includes(dateNum) || completedDateKeys.includes(dateKey);
+  const safeCurrent = Math.max(1, Number(currentCourseDay) || 1);
+  const startDay = Math.max(1, safeCurrent - 2);
+  return Array.from({ length: 6 }, (_, idx) => {
+    const planDay = startDay + idx;
+    const isCompleted = completedCourseDays.includes(planDay);
     const status = isCompleted
       ? 'completed'
-      : offset === 0
+      : planDay === safeCurrent
       ? 'today'
-      : offset > 0
+      : planDay > safeCurrent
       ? 'locked'
       : 'past';
+    const label = planDay === safeCurrent ? 'Today' : planDay < safeCurrent ? 'Day' : 'Day';
     return {
-      day: dateNum,
+      day: planDay,
       planDay,
-      dateKey,
       label,
       status,
     };
@@ -75,35 +79,42 @@ export const ActivityScreen = () => {
   const courseMeta = getCourseMetaForProgram(normalizedProgId);
   const isEnrolled = isProgramSubscribed(normalizedProgId);
   const activeSub = activeSubscriptions[normalizedProgId] || activeSubscriptions[activeProgramId];
+  const subStartDate = activeSub?.startDate || activeSub?.activatedAt;
+  const courseEndRaw = activeSub?.expiresAt || activeSub?.endDate;
+  const courseEndMs = courseEndRaw ? new Date(courseEndRaw).getTime() : NaN;
   const courseDaysLeft =
     typeof activeSub?.daysRemaining === 'number'
       ? activeSub.daysRemaining
-      : activeSub?.expiresAt || activeSub?.endDate
-      ? Math.max(0, Math.ceil((new Date(activeSub.expiresAt || activeSub.endDate).getTime() - Date.now()) / 86400000))
+      : !Number.isNaN(courseEndMs)
+      ? Math.max(0, Math.ceil((courseEndMs - Date.now()) / 86400000))
       : activeSub
       ? activeSub.durationDays || (activeSub.durationMonths || 3) * 30
       : daysRemaining;
-  const planBadgeText = isEnrolled
-    ? `${activeSub?.planName ? activeSub.planName : 'Active Plan'}${typeof courseDaysLeft === 'number' && courseDaysLeft > 0 ? ` • ${courseDaysLeft}d left` : ''}`
-    : 'Preview Routine';
 
   const courseActivities = getCourseActivitiesForProgram(normalizedProgId);
 
-  const todayDateNum = new Date().getDate();
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const storageKey = `@astrobaby/activity_${normalizedProgId}_${todayKey}`;
-  const [selectedDay, setSelectedDay] = useState(todayDateNum);
-  const [days, setDays] = useState<any[]>(() => buildDynamicDays(activeSub?.startDate));
-  const [activities, setActivities] = useState<any[]>(courseActivities);
+  const todayKey = getIstDateKey();
+  const [selectedDay, setSelectedDay] = useState(1);
+  const [hasUserSelectedDay, setHasUserSelectedDay] = useState(false);
+  const [serverCourseDay, setServerCourseDay] = useState<number>(1);
+  const [days, setDays] = useState<any[]>(() => buildDynamicDays(1));
+  const selectedPlanDay = Math.max(
+    1,
+    hasUserSelectedDay ? selectedDay : serverCourseDay
+  );
+  const storageKey = `@astrobaby/activity_${normalizedProgId}_day_${selectedPlanDay}`;
+  const planBadgeText = isEnrolled
+    ? `Day ${selectedPlanDay} • ${activeSub?.planName ? activeSub.planName : 'Active Plan'}${typeof courseDaysLeft === 'number' && courseDaysLeft > 0 ? ` • ${courseDaysLeft}d left` : ''}`
+    : 'Preview Routine';
+  const [activities, setActivities] = useState<any[]>([]);
   const [streak, setStreak] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [completingDay, setCompletingDay] = useState(false);
 
   const fetchJourney = useCallback(async () => {
+    setError(null);
     try {
-      const baseList = getCourseActivitiesForProgram(normalizedProgId).map((a) => ({
-        ...a,
-        completed: false,
-      }));
-
       // Hydrate instantly from AsyncStorage so reloads never wipe UI state
       let cachedIds: string[] = [];
       let cachedStreak = 0;
@@ -116,29 +127,40 @@ export const ActivityScreen = () => {
         }
       } catch {}
 
-      let mergedActs = baseList.map((a) => ({
-        ...a,
-        completed: cachedIds.includes(a.id),
-      }));
+      let mergedActs: any[] = [];
       let nextStreak = cachedStreak;
 
       const response = await api.get('/api/v1/activities/daily', {
         params: {
           programId: normalizedProgId,
-          day: selectedDay,
+          ...(hasUserSelectedDay ? { day: selectedPlanDay } : {}),
           ...(userPhone ? { phone: userPhone } : {}),
         },
       });
+      let resolvedCourseDay = serverCourseDay;
       let serverCompletedDates: string[] = [];
+      let serverCompletedCourseDays: number[] = [];
       if (response.data && response.data.success && response.data.data) {
         const d = response.data.data;
+        if (typeof d.currentCourseDay === 'number' && d.currentCourseDay >= 1) {
+          resolvedCourseDay = d.currentCourseDay;
+          setServerCourseDay(d.currentCourseDay);
+          if (!hasUserSelectedDay) {
+            setSelectedDay(d.currentCourseDay);
+          }
+        }
         if (typeof d.streak === 'number' && d.streak >= nextStreak) {
           nextStreak = d.streak;
         }
         if (Array.isArray(d.completedDates)) {
           serverCompletedDates = d.completedDates;
         }
-        const isTodayServerCompleted = serverCompletedDates.includes(todayKey);
+        if (Array.isArray(d.completedCourseDays)) {
+          serverCompletedCourseDays = d.completedCourseDays;
+        }
+        const isTodayServerCompleted =
+          serverCompletedCourseDays.includes(selectedPlanDay) ||
+          (selectedPlanDay === resolvedCourseDay && serverCompletedDates.includes(todayKey));
         const serverDoneIds: string[] = Array.isArray(d.completedActivityIds) ? d.completedActivityIds : [];
         if (serverDoneIds.length > 0 || isTodayServerCompleted) {
           mergedActs = mergedActs.map((item) => ({
@@ -146,22 +168,32 @@ export const ActivityScreen = () => {
             completed: isTodayServerCompleted || serverDoneIds.includes(item.id) || item.completed,
           }));
         }
-        if (Array.isArray(d.activities) && d.activities.length > 0) {
-          const customExtras = d.activities
-            .filter((a: any) => String(a.id).startsWith('act_custom_') || String(a.id).startsWith('custom_'))
-            .map((a: any, idx: number) => ({
-              id: a.id || `act_custom_${idx + 1}`,
-              category: a.moduleName || a.category || '',
-              title: a.title || 'Course Activity',
-              time: a.time || '10:00 AM',
-              duration: a.duration || '15m',
-              completed: isTodayServerCompleted || serverDoneIds.includes(a.id) || cachedIds.includes(a.id) || Boolean(a.completed),
-              icon: a.icon || '✨',
-              color: a.color || courseMeta.color,
-              bgColor: a.bgColor || courseMeta.bgLight,
-            }));
-          const existingIds = new Set(mergedActs.map((p) => p.id));
-          mergedActs = [...mergedActs, ...customExtras.filter((c: any) => !existingIds.has(c.id))];
+        if (Array.isArray(d.activities)) {
+          mergedActs = d.activities.map((a: any, idx: number) => ({
+            id: a.id || `act_${idx + 1}`,
+            category: a.moduleName || a.category || '',
+            title: a.title || 'Course Activity',
+            time: a.time || '10:00 AM',
+            duration: a.duration || '15m',
+            completed: isTodayServerCompleted || serverDoneIds.includes(a.id) || cachedIds.includes(a.id) || Boolean(a.completed),
+            icon: a.icon || '✨',
+            color: a.color || courseMeta.color,
+            bgColor: a.bgColor || courseMeta.bgLight,
+            contentType: a.contentType,
+            bannerUrl: a.bannerUrl || a.thumbnailUrl,
+            thumbnailUrl: a.thumbnailUrl || a.bannerUrl,
+            mediaUrl: a.mediaUrl,
+            mediaUrls: a.mediaUrls,
+            audioUrl: a.audioUrl,
+            galleryPhotos: a.galleryPhotos,
+            readingPages: a.readingPages,
+            quizConfig: a.quizConfig,
+            gameConfig: a.gameConfig,
+            mediaItems: a.mediaItems,
+            description: a.description,
+            steps: a.steps,
+            quiz: a.quiz,
+          }));
         }
       }
 
@@ -190,9 +222,10 @@ export const ActivityScreen = () => {
       const allDoneToday = mergedActs.length > 0 && mergedActs.every((a) => a.completed);
       setDays(
         buildDynamicDays(
-          activeSub?.startDate,
-          allDoneToday ? [todayDateNum] : [],
-          serverCompletedDates
+          resolvedCourseDay,
+          allDoneToday
+            ? Array.from(new Set([...serverCompletedCourseDays, selectedPlanDay]))
+            : serverCompletedCourseDays
         )
       );
       AsyncStorage.setItem(
@@ -203,14 +236,11 @@ export const ActivityScreen = () => {
         })
       ).catch(() => {});
     } catch {
-      // Offline / local backend unreachable — keep cached & local fallback activities cleanly
+      setError('Could not load today’s activities. Please try again.');
+    } finally {
+      setLoading(false);
     }
-  }, [normalizedProgId, selectedDay, userPhone, activeSub?.startDate, todayDateNum, storageKey, courseMeta.color, courseMeta.bgLight]);
-
-  useEffect(() => {
-    setDays(buildDynamicDays(activeSub?.startDate));
-    fetchJourney();
-  }, [fetchJourney, activeSub?.startDate]);
+  }, [normalizedProgId, hasUserSelectedDay, selectedPlanDay, serverCourseDay, userPhone, todayKey, storageKey, courseMeta.color, courseMeta.bgLight]);
 
   useFocusEffect(
     useCallback(() => {
@@ -243,6 +273,7 @@ export const ActivityScreen = () => {
       .post(`/api/v1/activities/${activityId}/complete`, {
         programId: normalizedProgId,
         completed: nextCompleted,
+        day: selectedPlanDay,
         ...(userPhone ? { phone: userPhone } : {}),
       })
       .catch(() => {});
@@ -250,11 +281,11 @@ export const ActivityScreen = () => {
     const allNowDone = nextList.length > 0 && nextList.every((a) => a.completed);
     if (allNowDone) {
       setDays((prev) =>
-        prev.map((d) => (d.day === selectedDay ? { ...d, status: 'completed' } : d))
+        prev.map((d) => (d.day === selectedPlanDay ? { ...d, status: 'completed' } : d))
       );
       api
         .post('/api/v1/activities/complete', {
-          day: selectedDay,
+          day: selectedPlanDay,
           programId: normalizedProgId,
           ...(userPhone ? { phone: userPhone } : {}),
         })
@@ -301,6 +332,8 @@ export const ActivityScreen = () => {
               onPress={() => {
                 if (navigation.canGoBack()) {
                   navigation.goBack();
+                } else {
+                  (navigation as any).navigate('Dashboard');
                 }
               }}
               activeOpacity={0.7}
@@ -394,7 +427,10 @@ export const ActivityScreen = () => {
                   <TouchableOpacity
                     key={item.day}
                     style={[styles.dayBox, { backgroundColor: bgColor, borderColor }]}
-                    onPress={() => setSelectedDay(item.day)}
+                    onPress={() => {
+                      setHasUserSelectedDay(true);
+                      setSelectedDay(item.day);
+                    }}
                     activeOpacity={0.8}
                   >
                     <Text
@@ -433,6 +469,91 @@ export const ActivityScreen = () => {
                 Complete today&apos;s activities to unlock the next day&apos;s journey.
               </Text>
             </View>
+          ) : loading && activities.length === 0 ? (
+            <View style={{ paddingVertical: 48, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color={courseMeta.color} />
+              <Text style={{ marginTop: 10, fontSize: 13, color: '#64748B', fontWeight: '600' }}>
+                Loading Day {selectedPlanDay} activities...
+              </Text>
+            </View>
+          ) : error && activities.length === 0 ? (
+            <View style={{ paddingVertical: 36, paddingHorizontal: 24, alignItems: 'center' }}>
+              <Text style={{ fontSize: 14, color: '#B91C1C', fontWeight: '700', textAlign: 'center', marginBottom: 12 }}>
+                {error}
+              </Text>
+              <TouchableOpacity
+                style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: courseMeta.color }}
+                onPress={() => {
+                  setLoading(true);
+                  fetchJourney();
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : activities.length === 0 ? (
+            <View
+              style={{
+                marginHorizontal: 16,
+                marginTop: 18,
+                paddingVertical: 36,
+                paddingHorizontal: 24,
+                borderRadius: 22,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: courseMeta.borderLight,
+                alignItems: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: 68,
+                  height: 68,
+                  borderRadius: 34,
+                  backgroundColor: courseMeta.bgLight,
+                  borderWidth: 1.5,
+                  borderColor: courseMeta.borderLight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 14,
+                }}
+              >
+                <Sparkles size={28} color={courseMeta.color} />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#0F172A', textAlign: 'center' }}>
+                No Content for Day {selectedPlanDay}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: '#64748B',
+                  textAlign: 'center',
+                  lineHeight: 19,
+                  marginTop: 6,
+                }}
+              >
+                No activities are uploaded for Day {selectedPlanDay} yet. Check back soon or switch to another unlocked day.
+              </Text>
+              {selectedPlanDay !== serverCourseDay && (
+                <TouchableOpacity
+                  style={{
+                    marginTop: 16,
+                    paddingHorizontal: 18,
+                    paddingVertical: 10,
+                    borderRadius: 20,
+                    backgroundColor: courseMeta.color,
+                  }}
+                  onPress={() => {
+                    setHasUserSelectedDay(false);
+                    setSelectedDay(serverCourseDay);
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>
+                    Go to Today (Day {serverCourseDay})
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           ) : (
             <View style={styles.activitiesSection}>
               <View style={styles.sectionHeaderRow}>
@@ -446,7 +567,62 @@ export const ActivityScreen = () => {
                     key={activity.id}
                     style={styles.circleActivityItem}
                     activeOpacity={0.82}
-                    onPress={() => navigation.navigate('ActivityDetail', { id: activity.id })}
+                    onPress={() => {
+                      if (activity.contentType === 'game' || activity.gameConfig?.gameType) {
+                        navigation.navigate('PregnancyGames', {
+                          initialGame: activity.gameConfig?.gameType || 'memory',
+                          activityId: activity.id,
+                          day: selectedPlanDay,
+                          title: activity.title,
+                          instructions: activity.gameConfig?.instructions || activity.description,
+                        });
+                        return;
+                      }
+                      const catLower = String(activity.category || activity.moduleName || '').toLowerCase();
+                      const titleLower = String(activity.title || '').toLowerCase();
+                      const isDirectAudio =
+                        activity.contentType === 'audio' ||
+                        Boolean(activity.audioUrl) ||
+                        catLower.includes('music') ||
+                        catLower.includes('hymn') ||
+                        titleLower.includes('raga') ||
+                        titleLower.includes('stotra') ||
+                        titleLower.includes('mantra');
+                      if (isDirectAudio) {
+                        const imgUrl =
+                          activity.bannerUrl ||
+                          activity.thumbnailUrl ||
+                          'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=1000&auto=format&fit=crop';
+                        const desc =
+                          activity.description || `Guided audio session for ${activity.title}.`;
+                        navigation.navigate('GarbhSanskarAudio', {
+                          activityId: activity.id,
+                          day: selectedPlanDay,
+                          initialTrack: {
+                            id: activity.id,
+                            title: activity.title,
+                            titleHi: activity.title,
+                            category: 'mantras',
+                            categoryLabel: activity.category || 'Audio Session',
+                            categoryLabelHi: activity.category || 'Audio Session',
+                            imageUrl: imgUrl,
+                            audioUrl: activity.audioUrl,
+                            duration: activity.duration || '15m',
+                            frequency: '432Hz',
+                            shortDesc: desc,
+                            shortDescHi: desc,
+                            fullDesc: desc,
+                            fullDescHi: desc,
+                            fetalBenefit: desc,
+                            fetalBenefitHi: desc,
+                            instrument: 'Sacred Sound',
+                            instrumentHi: 'Sacred Sound',
+                          },
+                        });
+                        return;
+                      }
+                      navigation.navigate('ActivityDetail', { id: activity.id, day: selectedPlanDay } as any);
+                    }}
                   >
                     {/* Pure Round Circle Icon (no outer box) */}
                     <View style={styles.circleWrapper}>
@@ -470,7 +646,10 @@ export const ActivityScreen = () => {
                       <TouchableOpacity
                         style={styles.gridCheckBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        onPress={() => handleToggleComplete(activity.id)}
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          handleToggleComplete(activity.id);
+                        }}
                       >
                         {activity.completed ? (
                           <CheckCircle2 size={20} color="#FFFFFF" fill="#059669" />
@@ -502,17 +681,20 @@ export const ActivityScreen = () => {
 
               {/* Mark Day Complete Button */}
               <TouchableOpacity
-                style={[styles.completeDayButton, { backgroundColor: courseMeta.color }]}
+                style={[styles.completeDayButton, { backgroundColor: courseMeta.color }, completingDay && { opacity: 0.65 }]}
                 activeOpacity={0.85}
+                disabled={completingDay}
                 onPress={async () => {
+                  if (completingDay) return;
+                  setCompletingDay(true);
                   const completedList = activities.map((a) => ({ ...a, completed: true }));
                   setActivities(completedList);
                   setDays((prev) =>
-                    prev.map((d) => (d.day === selectedDay ? { ...d, status: 'completed' } : d))
+                    prev.map((d) => (d.day === selectedPlanDay ? { ...d, status: 'completed' } : d))
                   );
                   try {
                     const response = await api.post('/api/v1/activities/complete', {
-                      day: selectedDay,
+                      day: selectedPlanDay,
                       programId: normalizedProgId,
                       ...(userPhone ? { phone: userPhone } : {}),
                     });
@@ -535,9 +717,11 @@ export const ActivityScreen = () => {
                         streakDays: updatedStreak,
                       });
                     }
-                    Alert.alert('Day Completed! ✨', `Great job completing Day ${currentDayInfo?.planDay || selectedDay} of your ${courseMeta.label} routine!`);
+                    Alert.alert('Day Completed! ✨', `Great job completing Day ${currentDayInfo?.planDay || selectedPlanDay} of your ${courseMeta.label} routine!`);
                   } catch (e) {
-                    console.error('Failed to mark complete', e);
+                    Alert.alert('Sync Error', 'Could not save day completion. Please try again.');
+                  } finally {
+                    setCompletingDay(false);
                   }
                 }}
               >

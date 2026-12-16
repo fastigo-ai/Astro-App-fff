@@ -18,9 +18,12 @@ export default function CommunityPage() {
   const [bMessage, setBMessage] = useState('');
   const [bType, setBType] = useState('system');
   const [sending, setSending] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       if (activeTab === 'callbacks') {
         const res = await api.getContactInquiries();
@@ -32,8 +35,8 @@ export default function CommunityPage() {
         const res = await api.getBroadcasts();
         setBroadcasts(res.data || []);
       }
-    } catch {
-      // keep existing
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load community data');
     } finally {
       setLoading(false);
     }
@@ -44,28 +47,38 @@ export default function CommunityPage() {
   }, [activeTab]);
 
   const handleStatusChange = async (id: string, status: 'pending' | 'contacted' | 'resolved') => {
+    if (busyId) return;
     try {
+      setBusyId(id);
+      setError(null);
       await api.updateContactStatus(id, status);
       await loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to update status');
+      setError(err.message || 'Failed to update status');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleDeleteReview = async (id: string) => {
-    if (!confirm('Remove this review?')) return;
+    if (busyId || !confirm('Remove this review?')) return;
     try {
+      setBusyId(id);
+      setError(null);
       await api.deleteReview(id);
       await loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete review');
+      setError(err.message || 'Failed to delete review');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleSendBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bTitle.trim() || !bMessage.trim()) return;
+    if (!bTitle.trim() || !bMessage.trim() || sending) return;
     setSending(true);
+    setError(null);
     try {
       await api.createBroadcast({
         title: bTitle.trim(),
@@ -76,7 +89,7 @@ export default function CommunityPage() {
       setBMessage('');
       await loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to send announcement');
+      setError(err.message || 'Failed to send announcement');
     } finally {
       setSending(false);
     }
@@ -90,6 +103,14 @@ export default function CommunityPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
+            <span className="font-semibold">{error}</span>
+            <button onClick={loadData} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+              Retry
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
           <button
             onClick={() => setActiveTab('callbacks')}

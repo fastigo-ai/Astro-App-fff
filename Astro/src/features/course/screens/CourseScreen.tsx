@@ -166,7 +166,7 @@ export const CourseScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'pricing' | 'faqs'>(
     route.params?.initialTab || 'overview'
   );
-  const [selectedTier, setSelectedTier] = useState<ProgramTier>(program.tiers[0] || {} as ProgramTier);
+  const [selectedTier, setSelectedTier] = useState<ProgramTier>(program.tiers?.[0] || ({} as ProgramTier));
   const [expandedModule, setExpandedModule] = useState<number | null>(0);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const { faqs: dynamicCourseFaqs, trackFaqAsk } = useDynamicFaqs(
@@ -177,6 +177,7 @@ export const CourseScreen: React.FC = () => {
   const [courseReviews, setCourseReviews] = useState<any[]>([]);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewInput, setReviewInput] = useState('');
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   useEffect(() => {
     api
@@ -190,7 +191,8 @@ export const CourseScreen: React.FC = () => {
   }, [program.id]);
 
   const handlePostCourseReview = async () => {
-    if (!reviewInput.trim()) return;
+    if (!reviewInput.trim() || isSubmittingReview) return;
+    setIsSubmittingReview(true);
     try {
       const res = await api.post('/api/v1/reviews', {
         phone: user?.phone,
@@ -208,6 +210,8 @@ export const CourseScreen: React.FC = () => {
       }
     } catch {
       Alert.alert('Error', 'Unable to post review right now.');
+    } finally {
+      setIsSubmittingReview(false);
     }
   };
 
@@ -352,10 +356,11 @@ export const CourseScreen: React.FC = () => {
       const planName = `${program.title} - ${selectedTier.name}`;
 
       // 1. Create real Razorpay order on backend
-      const orderIdempotencyKey = `order_${program.id}_${selectedTier.id}_${phone}_${Math.floor(Date.now() / 10000)}`;
+      const tierId = String(selectedTier?.id || '');
+      const orderIdempotencyKey = `order_${program.id}_${tierId}_${phone}_${Math.floor(Date.now() / 10000)}`;
       const orderRes = await api.post('/api/v1/subscription/razorpay/create-order', {
-        planId: selectedTier.id,
-        tier: selectedTier.id.includes('full') || selectedTier.id.includes('complete') || selectedTier.id.includes('utkarsh') ? 'full' : 'half',
+        planId: tierId,
+        tier: tierId.includes('full') || tierId.includes('complete') || tierId.includes('utkarsh') ? 'full' : 'half',
         amount: orderAmount,
         phone,
         programId: program.id,
@@ -614,7 +619,7 @@ export const CourseScreen: React.FC = () => {
 
               <Text style={styles.sectionHeading}>What You Receive</Text>
               <View style={styles.deliverablesList}>
-                {program.deliverables.map((item, idx) => (
+                {(program.deliverables || []).map((item, idx) => (
                   <View key={idx} style={styles.deliverableRow}>
                     <CheckCircle2 size={18} color={program.color} />
                     <Text style={styles.deliverableText}>{item}</Text>
@@ -627,7 +632,7 @@ export const CourseScreen: React.FC = () => {
                 Subscribing to this program grants full access to these tools inside your app:
               </Text>
               <View style={styles.unlockedModulesGrid}>
-                {program.unlockedModules.map((mod, idx) => (
+                {(program.unlockedModules || []).map((mod, idx) => (
                   <View key={idx} style={styles.unlockedModuleBadge}>
                     <Sparkles size={14} color="#16A34A" />
                     <Text style={styles.unlockedModuleName}>
@@ -754,7 +759,7 @@ export const CourseScreen: React.FC = () => {
                     Video Consultations Pricing
                   </Text>
                   <View style={{ gap: 8 }}>
-                    {program.consultations.map((c, idx) => (
+                    {(program.consultations || []).map((c, idx) => (
                       <View
                         key={idx}
                         style={{
@@ -809,7 +814,7 @@ export const CourseScreen: React.FC = () => {
                 Designed meticulously by experienced gynecologists and Ayurvedic scholars:
               </Text>
 
-              {program.modules.map((mod, index) => {
+              {(program.modules || []).map((mod, index) => {
                 const isExpanded = expandedModule === index;
                 return (
                   <TouchableOpacity
@@ -834,7 +839,7 @@ export const CourseScreen: React.FC = () => {
                       <View style={styles.moduleBody}>
                         <Text style={styles.moduleDescription}>{mod.description}</Text>
                         <View style={styles.moduleItemsList}>
-                          {mod.items.map((item, itemIdx) => (
+                          {(mod.items || []).map((item, itemIdx) => (
                             <View key={itemIdx} style={styles.moduleItemRow}>
                               <Check size={15} color={program.color} />
                               <Text style={styles.moduleItemText}>{item}</Text>
@@ -857,7 +862,7 @@ export const CourseScreen: React.FC = () => {
                 Select the duration and support tier that fits your family's needs:
               </Text>
 
-              {program.tiers.map((tier) => {
+              {(program.tiers || []).map((tier) => {
                 const isSelected = selectedTier.id === tier.id;
                 return (
                   <TouchableOpacity
@@ -897,7 +902,7 @@ export const CourseScreen: React.FC = () => {
                     <View style={styles.tierDivider} />
 
                     <View style={styles.tierFeaturesList}>
-                      {tier.features.map((feat, featIdx) => (
+                      {(tier.features || []).map((feat, featIdx) => (
                         <View key={featIdx} style={styles.tierFeatureRow}>
                           <CheckCircle2 size={16} color={program.color} />
                           <Text style={styles.tierFeatureText}>{feat}</Text>
@@ -1014,7 +1019,7 @@ export const CourseScreen: React.FC = () => {
             <View style={styles.tabContent}>
               <Text style={styles.sectionHeading}>Expert Doctors & Faculty</Text>
               <View style={styles.facultyGrid}>
-                {program.faculty.map((doc, idx) => (
+                {(program.faculty || []).map((doc, idx) => (
                   <View key={idx} style={styles.facultyCard}>
                     <Award size={20} color={program.color} />
                     <Text style={styles.facultyName}>{doc.name}</Text>
@@ -1075,9 +1080,18 @@ export const CourseScreen: React.FC = () => {
                   />
                   <TouchableOpacity
                     onPress={handlePostCourseReview}
-                    style={{ backgroundColor: program.color || '#BE123C', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }}
+                    disabled={isSubmittingReview || !reviewInput.trim()}
+                    style={{
+                      backgroundColor: program.color || '#BE123C',
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      opacity: isSubmittingReview || !reviewInput.trim() ? 0.6 : 1,
+                    }}
                   >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Post</Text>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>
+                      {isSubmittingReview ? 'Posting...' : 'Post'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>

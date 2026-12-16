@@ -100,7 +100,7 @@ export const KrishnaLiveMasterclassBanner = () => {
               : 'When an admin schedules a live class for this course, it will appear here in real time.'}
           </Text>
           <View style={styles.bottomRow}>
-            <TouchableOpacity style={styles.joinBtn} onPress={handleOpenLive} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.joinBtn} onPress={(e) => { e.stopPropagation?.(); handleOpenLive(); }} activeOpacity={0.85}>
               <Video size={15} color="#FFFFFF" />
               <Text style={styles.joinBtnText}>
                 {isHindi ? 'सभी कक्षाएं देखें ↗' : 'Browse Recorded Classes ↗'}
@@ -154,7 +154,7 @@ export const KrishnaLiveMasterclassBanner = () => {
 
         {/* Bottom CTA Row */}
         <View style={styles.bottomRow}>
-          <TouchableOpacity style={styles.joinBtn} onPress={handleJoinPress} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.joinBtn} onPress={(e) => { e.stopPropagation?.(); handleJoinPress(); }} activeOpacity={0.85}>
             <Video size={15} color="#FFFFFF" />
             <Text style={styles.joinBtnText}>
               {isHindi ? 'सत्र में जुड़ें (Zoom) ↗' : 'Join Zoom Masterclass ↗'}

@@ -75,7 +75,7 @@ const NORMAL_DELIVERY_CATEGORIES = [
 
 export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
   const user = useAuthStore((s) => s.user);
-  const isSubscribed = useAuthStore.getState().isProgramSubscribed('post_natal');
+  const isSubscribed = useAuthStore((s) => s.isProgramSubscribed('post_natal'));
   const [motherName, setMotherName] = useState(user?.name || '');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);

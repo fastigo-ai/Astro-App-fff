@@ -75,7 +75,10 @@ export const FertilityRecipesScreen: React.FC = () => {
   useEffect(() => {
     AsyncStorage.getItem(recipeStorageKey)
       .then((raw) => {
-        if (raw) setPreparedTodayIds(JSON.parse(raw));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setPreparedTodayIds(parsed);
+        }
       })
       .catch(() => {});
   }, [recipeStorageKey]);
@@ -303,11 +306,11 @@ export const FertilityRecipesScreen: React.FC = () => {
 
             {recipes.map((recipe) => {
               const isExpanded = expandedId === recipe.id;
-              const ingredients = (useHindi ? recipe.ingredientsHi : recipe.ingredientsEn)
+              const ingredients = String((useHindi ? recipe.ingredientsHi || recipe.ingredientsEn : recipe.ingredientsEn) || '')
                 .split('\n')
                 .map((s) => s.replace(/^[•\-]\s*/, '').trim())
                 .filter(Boolean);
-              const steps = (useHindi ? recipe.stepsHi : recipe.stepsEn)
+              const steps = String((useHindi ? recipe.stepsHi || recipe.stepsEn : recipe.stepsEn) || '')
                 .split('\n')
                 .map((s) => s.trim())
                 .filter(Boolean);
@@ -329,7 +332,7 @@ export const FertilityRecipesScreen: React.FC = () => {
                         <View style={styles.badge}>
                           <Sparkles size={11} color="#B45309" />
                           <Text style={styles.badgeText}>
-                            {useHindi ? recipe.categoryLabelHi : recipe.categoryLabelEn}
+                            {useHindi ? (recipe.categoryLabelHi || recipe.categoryLabelEn) : recipe.categoryLabelEn}
                           </Text>
                         </View>
                       </View>
@@ -344,9 +347,9 @@ export const FertilityRecipesScreen: React.FC = () => {
                       <Image source={{ uri: recipe.photoUrl }} style={styles.recipeImg} />
                     )}
 
-                    <Text style={styles.cardTitle}>{useHindi ? recipe.titleHi : recipe.titleEn}</Text>
+                    <Text style={styles.cardTitle}>{useHindi ? (recipe.titleHi || recipe.titleEn) : recipe.titleEn}</Text>
                     <Text style={styles.cardBenefit} numberOfLines={isExpanded ? undefined : 2}>
-                      {useHindi ? recipe.benefitHi : recipe.benefitEn}
+                      {useHindi ? (recipe.benefitHi || recipe.benefitEn) : recipe.benefitEn}
                     </Text>
                   </TouchableOpacity>
 

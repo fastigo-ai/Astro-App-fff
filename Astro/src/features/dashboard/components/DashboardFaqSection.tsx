@@ -25,6 +25,7 @@ export const DashboardFaqSection: React.FC = () => {
 
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
   const [questionInput, setQuestionInput] = useState('');
+  const [submittingQuestion, setSubmittingQuestion] = useState(false);
   const [uiHeader, setUiHeader] = useState({
     title: '',
     subtitle: '',
@@ -103,16 +104,26 @@ export const DashboardFaqSection: React.FC = () => {
   }, [isHindi]);
 
   const handleAskSubmit = async () => {
-    if (!questionInput.trim()) return;
-    const ok = await submitUserQuestion(questionInput, user?.name || user?.phone);
-    if (ok) {
-      setQuestionInput('');
-      Alert.alert(
-        isHindi ? 'प्रश्न भेजा गया ✨' : 'Question Submitted ✨',
-        isHindi
-          ? 'हमारी टीम आपके प्रश्न का उत्तर जल्द ही FAQ में प्रकाशित करेगी।'
-          : 'Our team received your question! Popular questions are automatically answered & featured here.'
-      );
+    if (submittingQuestion || !questionInput.trim()) return;
+    setSubmittingQuestion(true);
+    try {
+      const ok = await submitUserQuestion(questionInput, user?.name || user?.phone);
+      if (ok) {
+        setQuestionInput('');
+        Alert.alert(
+          isHindi ? 'प्रश्न भेजा गया ✨' : 'Question Submitted ✨',
+          isHindi
+            ? 'हमारी टीम आपके प्रश्न का उत्तर जल्द ही FAQ में प्रकाशित करेगी।'
+            : 'Our team received your question! Popular questions are automatically answered & featured here.'
+        );
+      } else {
+        Alert.alert(
+          isHindi ? 'त्रुटि' : 'Unable to Send',
+          isHindi ? 'कृपया पुनः प्रयास करें।' : 'Could not submit your question right now. Please try again.'
+        );
+      }
+    } finally {
+      setSubmittingQuestion(false);
     }
   };
 
@@ -181,9 +192,9 @@ export const DashboardFaqSection: React.FC = () => {
           onChangeText={setQuestionInput}
         />
         <TouchableOpacity
-          style={[styles.askBtn, !questionInput.trim() && { opacity: 0.5 }]}
+          style={[styles.askBtn, (!questionInput.trim() || submittingQuestion) && { opacity: 0.5 }]}
           onPress={handleAskSubmit}
-          disabled={!questionInput.trim()}
+          disabled={!questionInput.trim() || submittingQuestion}
           activeOpacity={0.85}
         >
           <Send size={15} color="#FFFFFF" />

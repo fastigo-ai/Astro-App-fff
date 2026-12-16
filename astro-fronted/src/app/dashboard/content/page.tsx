@@ -108,6 +108,8 @@ const COURSE_FILTERS: { id: string; label: string; tabs: CmsType[] }[] = [
 
 export default function ContentCmsPage() {
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>('all');
+  const [bannerCourseId, setBannerCourseId] = useState<string>('beej_sanskar');
+  const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
   const [activeType, setActiveType] = useState<CmsType>('ui-config');
   const [items, setItems] = useState<any[]>([]);
   const [uiConfig, setUiConfig] = useState<Record<string, any>>({
@@ -701,6 +703,141 @@ export default function ContentCmsPage() {
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                     />
                   </div>
+                </div>
+
+                {/* Course Audio & Library Home Banners */}
+                <div className="pt-6 border-t border-slate-200 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">Course Audio &amp; Library Home Banners</h3>
+                      <p className="text-xs text-slate-500">
+                        Upload the left-side banner photos and customize the titles/subtitles shown on the Home Dashboard for each course.
+                      </p>
+                    </div>
+                    <select
+                      value={bannerCourseId}
+                      onChange={(e) => setBannerCourseId(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800"
+                    >
+                      {COURSE_FILTERS.filter((c) => c.id !== 'all').map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {(() => {
+                    const allBanners = uiConfig.courseBanners || {};
+                    const cur = allBanners[bannerCourseId] || {};
+                    const setCur = (patch: Record<string, string>) =>
+                      setUiConfig({
+                        ...uiConfig,
+                        courseBanners: {
+                          ...allBanners,
+                          [bannerCourseId]: { ...cur, ...patch },
+                        },
+                      });
+                    const uploadBannerPhoto = async (field: 'audioImageUrl' | 'libraryImageUrl', file: File) => {
+                      setUploadingBannerKey(field);
+                      try {
+                        const res = await api.uploadMedia(file);
+                        if (res?.url) setCur({ [field]: res.url });
+                      } catch (err: any) {
+                        alert(err?.message || 'Failed to upload banner photo');
+                      } finally {
+                        setUploadingBannerKey(null);
+                      }
+                    };
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="p-4 rounded-xl bg-purple-50/50 border border-purple-200 space-y-2.5">
+                          <div className="text-xs font-extrabold text-purple-950">Audio Banner (Top Card)</div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Audio Banner Image URL"
+                              value={cur.audioImageUrl || ''}
+                              onChange={(e) => setCur({ audioImageUrl: e.target.value })}
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                            />
+                            <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-purple-700 text-white text-xs font-bold shrink-0">
+                              {uploadingBannerKey === 'audioImageUrl' ? '...' : 'Upload'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) uploadBannerPhoto('audioImageUrl', f);
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Course Label (e.g. Beej Sanskar)"
+                            value={cur.audioSub || ''}
+                            onChange={(e) => setCur({ audioSub: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Banner Title (e.g. Dhyan & Audio)"
+                            value={cur.audioTitle || ''}
+                            onChange={(e) => setCur({ audioTitle: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Tap Prompt (e.g. Tap to listen to Beej mantras...)"
+                            value={cur.audioTap || ''}
+                            onChange={(e) => setCur({ audioTap: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+
+                        <div className="p-4 rounded-xl bg-amber-50/50 border border-amber-200 space-y-2.5">
+                          <div className="text-xs font-extrabold text-amber-950">Library Banner (Bottom Card)</div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Library Banner Image URL"
+                              value={cur.libraryImageUrl || ''}
+                              onChange={(e) => setCur({ libraryImageUrl: e.target.value })}
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                            />
+                            <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold shrink-0">
+                              {uploadingBannerKey === 'libraryImageUrl' ? '...' : 'Upload'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) uploadBannerPhoto('libraryImageUrl', f);
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Banner Title (e.g. Detox Protocols)"
+                            value={cur.libTitle || ''}
+                            onChange={(e) => setCur({ libTitle: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Tap Prompt (e.g. Tap to read Ayurvedic detox guides...)"
+                            value={cur.libTap || ''}
+                            onChange={(e) => setCur({ libTap: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             ) : (

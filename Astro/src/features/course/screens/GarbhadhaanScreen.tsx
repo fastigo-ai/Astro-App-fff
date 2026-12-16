@@ -50,10 +50,10 @@ export const GarbhadhaanScreen: React.FC<any> = ({ navigation: propNavigation })
   };
 
   const handleBack = () => {
-    if (navigation.canGoBack()) {
+    if (navigation?.canGoBack()) {
       navigation.goBack();
     } else {
-      navigation.navigate('WelcomeCourseSelection');
+      navigation?.navigate('WelcomeCourseSelection');
     }
   };
 

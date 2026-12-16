@@ -48,6 +48,8 @@ export default function LiveZoomPage() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [publishModalClass, setPublishModalClass] = useState<any | null>(null);
   const [recordingUrl, setRecordingUrl] = useState('');
@@ -96,23 +98,30 @@ export default function LiveZoomPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setModalError(null);
     try {
+      setSubmitting(true);
       await api.createClass({
         ...formData,
         startTime: new Date(formData.startTime).toISOString(),
       });
       setShowCreateModal(false);
+      setFormData((prev) => ({ ...prev, title: '', subtitle: '', description: '', meetingUrl: '' }));
       loadClasses();
     } catch (err: any) {
-      alert(err.message || 'Failed to schedule Zoom meeting');
+      setModalError(err.message || 'Failed to schedule Zoom meeting');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handlePublishRecording = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!publishModalClass || !recordingUrl.trim()) return;
-
+    if (!publishModalClass || !recordingUrl.trim() || submitting) return;
+    setModalError(null);
     try {
+      setSubmitting(true);
       await api.publishRecording(publishModalClass.id, {
         videoUrl: recordingUrl.trim(),
         durationMinutes: publishModalClass.durationMinutes || 60,
@@ -121,17 +130,20 @@ export default function LiveZoomPage() {
       setRecordingUrl('');
       loadClasses();
     } catch (err: any) {
-      alert(err.message || 'Failed to publish recording');
+      setModalError(err.message || 'Failed to publish recording');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this live Zoom session?')) return;
     try {
+      setError(null);
       await api.deleteClass(id);
       loadClasses();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete class');
+      setError(err.message || 'Failed to delete class');
     }
   };
 
@@ -151,6 +163,17 @@ export default function LiveZoomPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span className="font-semibold">{error}</span>
+            </div>
+            <button onClick={loadClasses} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+              Retry
+            </button>
+          </div>
+        )}
         {/* Search & Filter Bar */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <div className="relative flex-1">
@@ -401,9 +424,10 @@ export default function LiveZoomPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm disabled:opacity-50"
                   >
-                    Schedule Session
+                    {submitting ? 'Scheduling...' : 'Schedule Session'}
                   </button>
                 </div>
               </form>
@@ -421,6 +445,11 @@ export default function LiveZoomPage() {
               </p>
 
               <form onSubmit={handlePublishRecording} className="space-y-4">
+                {modalError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                    {modalError}
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Recorded Video Stream URL (MP4 / YouTube / Cloudinary) *
@@ -445,9 +474,10 @@ export default function LiveZoomPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
                   >
-                    Confirm & Publish
+                    {submitting ? 'Publishing...' : 'Confirm & Publish'}
                   </button>
                 </div>
               </form>

@@ -19,6 +19,7 @@ import TagSelector from './TagSelector';
 import {
   ActivityContentType,
   GalleryPhotoItem,
+  GameConfig,
   MediaAttachmentItem,
   QuizConfig,
   QuizQuestionItem,
@@ -41,6 +42,8 @@ interface ModuleFormsProps {
   onReadingPagesChange: (pages: ReadingPageItem[]) => void;
   quizConfig: QuizConfig;
   onQuizConfigChange: (cfg: QuizConfig) => void;
+  gameConfig?: GameConfig;
+  onGameConfigChange?: (cfg: GameConfig) => void;
 }
 
 export default function ModuleForms({
@@ -59,8 +62,11 @@ export default function ModuleForms({
   onReadingPagesChange,
   quizConfig,
   onQuizConfigChange,
+  gameConfig,
+  onGameConfigChange,
 }: ModuleFormsProps) {
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [photoDraftUrl, setPhotoDraftUrl] = useState('');
   const [photoDraftCaption, setPhotoDraftCaption] = useState('');
 
@@ -98,11 +104,16 @@ export default function ModuleForms({
 
   const uploadSingleFile = async (file: File, onUrl: (url: string) => void) => {
     setUploading(true);
+    setUploadError(null);
     try {
       const res = await api.uploadMedia(file);
       if (res?.success && res?.url) {
         onUrl(res.url);
+      } else {
+        setUploadError('Media upload did not return a valid URL. Please try again.');
       }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Failed to upload media file. Please check your connection and try again.');
     } finally {
       setUploading(false);
     }
@@ -128,6 +139,11 @@ export default function ModuleForms({
               {uploading && <span className="text-[11px] font-bold text-amber-700">Uploading...</span>}
             </div>
           </div>
+          {uploadError && (
+            <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+              {uploadError}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Media Upload / URL */}
@@ -217,6 +233,7 @@ export default function ModuleForms({
     const handleMultiPhotoUpload = async (files: FileList | null) => {
       if (!files || files.length === 0) return;
       setUploading(true);
+      setUploadError(null);
       try {
         const added: GalleryPhotoItem[] = [];
         for (let i = 0; i < files.length; i++) {
@@ -233,7 +250,11 @@ export default function ModuleForms({
         if (added.length > 0) {
           onGalleryPhotosChange([...galleryPhotos, ...added]);
           if (!thumbnailUrl) onThumbnailChange(added[0].url);
+        } else {
+          setUploadError('No photos were uploaded. Please check file format and try again.');
         }
+      } catch (err: any) {
+        setUploadError(err?.message || 'Failed to upload photos. Please try again.');
       } finally {
         setUploading(false);
       }
@@ -995,6 +1016,76 @@ export default function ModuleForms({
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (contentType === 'game') {
+    const gc: GameConfig = gameConfig || { gameType: 'memory', instructions: '', targetScore: 50 };
+    const setGc = (patch: Partial<GameConfig>) => onGameConfigChange?.({ ...gc, ...patch });
+    return (
+      <div className="md:col-span-4 space-y-3 p-4 rounded-xl bg-emerald-50/40 border border-emerald-200">
+        <div className="text-xs font-extrabold text-emerald-950">Interactive Game Configuration</div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="text-[11px] font-bold text-slate-600 block mb-1">Game Mode</label>
+            <select
+              value={gc.gameType}
+              onChange={(e) => setGc({ gameType: e.target.value as GameConfig['gameType'] })}
+              className="w-full px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 bg-white"
+            >
+              <option value="memory">Vedic Memory Match</option>
+              <option value="cravings">Healthy Craving Catch</option>
+              <option value="myths">Myth vs Fact Challenge</option>
+              <option value="kicks">Baby Kick &amp; Bond</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-bold text-slate-600 block mb-1">Target Score</label>
+            <input
+              type="number"
+              min={10}
+              value={gc.targetScore ?? 50}
+              onChange={(e) => setGc({ targetScore: Number(e.target.value) || 50 })}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-bold text-slate-600 block mb-1">Cover / Banner Image URL</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="https://.../game-cover.jpg"
+                value={thumbnailUrl}
+                onChange={(e) => onThumbnailChange(e.target.value)}
+                className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+              />
+              <label className="cursor-pointer px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploading ? '...' : 'Upload'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) uploadSingleFile(f, onThumbnailChange);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label className="text-[11px] font-bold text-slate-600 block mb-1">Game Instructions</label>
+          <input
+            type="text"
+            placeholder="Play a 5-minute round to boost focus & bonding..."
+            value={gc.instructions || ''}
+            onChange={(e) => setGc({ instructions: e.target.value })}
+            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
+          />
         </div>
       </div>
     );

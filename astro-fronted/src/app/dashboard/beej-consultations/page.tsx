@@ -35,6 +35,7 @@ export default function BeejConsultationsAdminPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Request edit drafts keyed by request id
   const [drafts, setDrafts] = useState<Record<string, any>>({});
@@ -65,6 +66,7 @@ export default function BeejConsultationsAdminPage() {
             status: r.status || 'pending',
             scheduledAt: r.scheduledAt || '',
             callLink: r.callLink || '',
+            expertPhone: r.expertPhone || '',
             prescriptionUrl: r.prescriptionUrl || '',
             dietChartUrl: r.dietChartUrl || '',
             dietChartNotes: r.dietChartNotes || '',
@@ -75,8 +77,9 @@ export default function BeejConsultationsAdminPage() {
         });
         setDrafts(rMap);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load Beej consultations:', err);
+      setErrorMsg(err?.message || 'Failed to load Beej consultations');
     } finally {
       setLoading(false);
     }
@@ -122,6 +125,7 @@ export default function BeejConsultationsAdminPage() {
     const d = planDrafts[category];
     if (!d) return;
     setSavingId(category);
+    setErrorMsg(null);
     try {
       const features = String(d.featuresText || '')
         .split('\n')
@@ -138,6 +142,8 @@ export default function BeejConsultationsAdminPage() {
         showToast(`Saved "${d.title}" pricing & details`);
         await loadAll();
       }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to save plan pricing');
     } finally {
       setSavingId(null);
     }
@@ -147,12 +153,15 @@ export default function BeejConsultationsAdminPage() {
     const d = drafts[id];
     if (!d) return;
     setSavingId(id);
+    setErrorMsg(null);
     try {
       const res = await api.updateBeejConsultationRequest(id, d);
       if (res.success) {
         showToast('Consultation request updated & synced to user app');
         await loadAll();
       }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update consultation request');
     } finally {
       setSavingId(null);
     }
@@ -162,6 +171,7 @@ export default function BeejConsultationsAdminPage() {
     e.preventDefault();
     if (!grantPhone.trim()) return;
     setSavingId('grant');
+    setErrorMsg(null);
     try {
       const res = await api.grantBeejConsultationAccess({
         phone: grantPhone.trim(),
@@ -174,6 +184,8 @@ export default function BeejConsultationsAdminPage() {
         setGrantName('');
         await loadAll();
       }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to grant consultation access');
     } finally {
       setSavingId(null);
     }
@@ -184,6 +196,12 @@ export default function BeejConsultationsAdminPage() {
       <Header title="Beej Sanskar Consultations & Add-Ons" />
 
       <div className="max-w-7xl mx-auto p-6 space-y-6">
+        {errorMsg && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-sm font-semibold flex items-center justify-between">
+            <span>{errorMsg}</span>
+            <button onClick={() => setErrorMsg(null)} className="text-xs underline">Dismiss</button>
+          </div>
+        )}
         {statusMsg && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-semibold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -535,11 +553,22 @@ export default function BeejConsultationsAdminPage() {
                       <div>
                         <label className="block text-xs font-bold text-slate-600 mb-1">Call / Video Call Link</label>
                         <input
-                          placeholder="https://meet.google.com/... or tel:..."
+                          placeholder="https://meet.google.com/..."
                           className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
                           value={d.callLink || ''}
                           onChange={(e) =>
                             setDrafts((prev) => ({ ...prev, [req.id]: { ...d, callLink: e.target.value } }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-600 mb-1">Practitioner Contact Phone (optional)</label>
+                        <input
+                          placeholder="e.g. +91 9876543210"
+                          className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900"
+                          value={d.expertPhone || ''}
+                          onChange={(e) =>
+                            setDrafts((prev) => ({ ...prev, [req.id]: { ...d, expertPhone: e.target.value } }))
                           }
                         />
                       </div>
@@ -680,6 +709,31 @@ export default function BeejConsultationsAdminPage() {
                         <Save className="w-4 h-4" />
                         <span>{savingId === req.id ? 'Saving...' : 'Update & Sync'}</span>
                       </button>
+                      {req.status !== 'completed' && (
+                        <button
+                          onClick={async () => {
+                            setSavingId(req.id);
+                            setErrorMsg(null);
+                            try {
+                              await api.updateBeejConsultationRequest(req.id, {
+                                ...(drafts[req.id] || {}),
+                                status: 'completed',
+                                endedAt: new Date().toISOString(),
+                              });
+                              showToast('Session ended & marked completed!');
+                              await loadAll();
+                            } catch (err: any) {
+                              setErrorMsg(err?.message || 'Failed to end consultation session');
+                            } finally {
+                              setSavingId(null);
+                            }
+                          }}
+                          disabled={savingId === req.id}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
+                        >
+                          End Session
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

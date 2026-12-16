@@ -52,6 +52,7 @@ export default function CoursesListPage() {
   });
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [saveErrorMsg, setSaveErrorMsg] = useState<string | null>(null);
 
   const loadCourses = async () => {
     try {
@@ -77,6 +78,7 @@ export default function CoursesListPage() {
     const reelItems = exp.reelItems || [];
     setEditingCourse(course);
     setSaveSuccessMsg(null);
+    setSaveErrorMsg(null);
     setEditFormData({
       title: course.title || '',
       subtitle: course.subtitle || '',
@@ -189,6 +191,7 @@ export default function CoursesListPage() {
     try {
       setIsSaving(true);
       setSaveSuccessMsg(null);
+      setSaveErrorMsg(null);
 
       const cardHighlights = [editFormData.bullet1, editFormData.bullet2, editFormData.bullet3]
         .map((s) => String(s || '').trim())
@@ -258,7 +261,7 @@ export default function CoursesListPage() {
         setSaveSuccessMsg(null);
       }, 700);
     } catch (err: any) {
-      alert(err.message || 'Failed to update course');
+      setSaveErrorMsg(err.message || 'Failed to update course');
     } finally {
       setIsSaving(false);
     }
@@ -290,6 +293,20 @@ export default function CoursesListPage() {
             </p>
           </div>
         </div>
+
+        {/* Error Banner */}
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
+            <span className="font-semibold">{error}</span>
+            <button
+              type="button"
+              onClick={loadCourses}
+              className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Courses Table / Cards */}
         {loading ? (
@@ -432,7 +449,7 @@ export default function CoursesListPage() {
                     </div>
 
                     <Link
-                      href={`/dashboard/activities?courseId=${course.id}`}
+                      href={`/dashboard/activities?courseId=${course.id || course._id}`}
                       className="inline-flex items-center text-xs font-bold text-saffron-700 hover:text-saffron-800"
                     >
                       <span>Curriculum</span>
@@ -465,6 +482,12 @@ export default function CoursesListPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {saveErrorMsg && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl">
+                {saveErrorMsg}
+              </div>
+            )}
 
             {saveSuccessMsg && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center">

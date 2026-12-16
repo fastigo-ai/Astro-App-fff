@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { Video, Phone, Send, Sparkles } from 'lucide-react-native';
+import { Video, Phone, Send } from 'lucide-react-native';
 import { api } from '~/shared/api';
+import { useAuthStore } from '~/store/useAuthStore';
 import { BeejConsultationShell, PreferredDateField } from '../components/BeejConsultationShell';
 
 const FALLBACK_PLAN = {
@@ -21,16 +21,31 @@ const FALLBACK_PLAN = {
 const SLOTS = ['Morning (10–1)', 'Afternoon (2–5)', 'Evening (6–9)'];
 
 export const BeejAstrologyConsultScreen: React.FC = () => {
-  const navigation = useNavigation<any>();
-  const [p1Name, setP1Name] = useState('');
-  const [p1Dob, setP1Dob] = useState('');
-  const [p1Pob, setP1Pob] = useState('');
-  const [p1Tob, setP1Tob] = useState('');
+  const user = useAuthStore((s) => s.user);
+  const motherDetails = useAuthStore((s) => s.motherDetails) as any;
+  const fatherDetails = useAuthStore((s) => s.fatherDetails) as any;
+  const [p1Name, setP1Name] = useState(user?.name || motherDetails?.name || '');
+  const [p1Dob, setP1Dob] = useState(user?.dob || motherDetails?.dob || '');
+  const [p1Pob, setP1Pob] = useState(motherDetails?.birthPlace || '');
+  const [p1Tob, setP1Tob] = useState(motherDetails?.birthTime || '');
 
-  const [p2Name, setP2Name] = useState('');
-  const [p2Dob, setP2Dob] = useState('');
-  const [p2Pob, setP2Pob] = useState('');
-  const [p2Tob, setP2Tob] = useState('');
+  const [p2Name, setP2Name] = useState(fatherDetails?.name || user?.partnerName || '');
+  const [p2Dob, setP2Dob] = useState(fatherDetails?.dob || '');
+  const [p2Pob, setP2Pob] = useState(fatherDetails?.birthPlace || '');
+  const [p2Tob, setP2Tob] = useState(fatherDetails?.birthTime || '');
+
+  useEffect(() => {
+    if ((user?.name || motherDetails?.name) && !p1Name) setP1Name(user?.name || motherDetails?.name || '');
+    if ((user?.dob || motherDetails?.dob) && !p1Dob) setP1Dob(user?.dob || motherDetails?.dob || '');
+    if (motherDetails?.birthPlace && !p1Pob) setP1Pob(motherDetails.birthPlace);
+    if (motherDetails?.birthTime && !p1Tob) setP1Tob(motherDetails.birthTime);
+    if ((fatherDetails?.name || user?.partnerName) && !p2Name) {
+      setP2Name(fatherDetails?.name || user?.partnerName || '');
+    }
+    if (fatherDetails?.dob && !p2Dob) setP2Dob(fatherDetails.dob);
+    if (fatherDetails?.birthPlace && !p2Pob) setP2Pob(fatherDetails.birthPlace);
+    if (fatherDetails?.birthTime && !p2Tob) setP2Tob(fatherDetails.birthTime);
+  }, [user, motherDetails, fatherDetails]);
 
   const [callMode, setCallMode] = useState<'video' | 'call'>('video');
   const [preferredDate, setPreferredDate] = useState('');
@@ -88,15 +103,6 @@ export const BeejAstrologyConsultScreen: React.FC = () => {
 
         return (
           <View style={styles.card}>
-            <TouchableOpacity
-              style={styles.portalBtn}
-              onPress={() => navigation.navigate('Astrology')}
-              activeOpacity={0.85}
-            >
-              <Sparkles size={16} color="#7C3AED" />
-              <Text style={styles.portalBtnTxt}>Open Full Kundali &amp; Astrologer Chat Portal →</Text>
-            </TouchableOpacity>
-
             <Text style={styles.cardTitle}>Couple Birth Details (Jyotish)</Text>
             <Text style={styles.cardSub}>
               Enter Name, Date of Birth (DOB), Place of Birth (POB) and Time of Birth (TOB) for both partners.

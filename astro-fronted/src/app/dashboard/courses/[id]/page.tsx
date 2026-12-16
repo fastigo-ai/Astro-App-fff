@@ -85,6 +85,8 @@ export default function CourseDetailWorkspacePage() {
   const [course, setCourse] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'tools' | 'consultations' | 'activities'>('tools');
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Tools state
   const [tools, setTools] = useState<any[]>([]);
@@ -207,113 +209,172 @@ export default function CourseDetailWorkspacePage() {
 
   const handleCreateIndependentTool = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newToolForm.title.trim()) return;
-    await api.createCourseTool(newToolForm);
-    setShowCreateToolModal(false);
-    setNewToolForm({
-      title: '',
-      emoji: '🛠️',
-      description: '',
-      toolType: 'custom',
-      linkedCourses: [courseId],
-    });
-    await loadWorkspace();
+    if (!newToolForm.title.trim() || saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await api.createCourseTool(newToolForm);
+      setShowCreateToolModal(false);
+      setNewToolForm({
+        title: '',
+        emoji: '🛠️',
+        description: '',
+        toolType: 'custom',
+        linkedCourses: [courseId],
+      });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to create tool');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleUpdateToolLinks = async (tool: any, targetCourseId: string) => {
-    const nextLinks = toggleCourseSelection(tool.linkedCourses || [courseId], targetCourseId);
-    await api.updateCourseTool(tool.id, { linkedCourses: nextLinks });
-    await loadWorkspace();
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const nextLinks = toggleCourseSelection(tool.linkedCourses || [courseId], targetCourseId);
+      await api.updateCourseTool(tool.id, { linkedCourses: nextLinks });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update tool links');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddToolEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTool || !customEntryForm.title.trim()) return;
-    const nextEntries = [
-      {
-        id: `ent_${Date.now()}`,
-        ...customEntryForm,
-        linkedCourses: selectedTool.linkedCourses || [courseId],
-        createdAt: new Date().toISOString(),
-      },
-      ...(selectedTool.entries || []),
-    ];
-    await api.updateCourseTool(selectedTool.id, { entries: nextEntries });
-    setCustomEntryForm({ title: '', subtitle: '', details: '', isFeatured: false });
-    await loadWorkspace();
+    if (!selectedTool || !customEntryForm.title.trim() || saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const nextEntries = [
+        {
+          id: `ent_${Date.now()}`,
+          ...customEntryForm,
+          linkedCourses: selectedTool.linkedCourses || [courseId],
+          createdAt: new Date().toISOString(),
+        },
+        ...(selectedTool.entries || []),
+      ];
+      await api.updateCourseTool(selectedTool.id, { entries: nextEntries });
+      setCustomEntryForm({ title: '', subtitle: '', details: '', isFeatured: false });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to add tool entry');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCreateRecipeInTool = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRecipeForm.titleEn.trim()) return;
-    await api.createContentItem('recipes', {
-      ...newRecipeForm,
-      courseId: newRecipeForm.linkedCourses[0] || courseId,
-      linkedCourses: newRecipeForm.linkedCourses,
-      category: 'hormonal',
-    });
-    setNewRecipeForm({
-      titleEn: '',
-      categoryLabelEn: 'Hormonal Balance',
-      prepTime: '10 mins',
-      benefitEn: '',
-      ingredientsEn: '',
-      stepsEn: '',
-      isFeatured: false,
-      linkedCourses: [courseId],
-    });
-    await loadWorkspace();
+    if (!newRecipeForm.titleEn.trim() || saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await api.createContentItem('recipes', {
+        ...newRecipeForm,
+        courseId: newRecipeForm.linkedCourses[0] || courseId,
+        linkedCourses: newRecipeForm.linkedCourses,
+        category: 'hormonal',
+      });
+      setNewRecipeForm({
+        titleEn: '',
+        categoryLabelEn: 'Hormonal Balance',
+        prepTime: '10 mins',
+        benefitEn: '',
+        ingredientsEn: '',
+        stepsEn: '',
+        isFeatured: false,
+        linkedCourses: [courseId],
+      });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to create recipe');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleRecipeFeatured = async (recipe: any) => {
-    await api.updateContentItem('recipes', recipe.id, { isFeatured: !recipe.isFeatured });
-    await loadWorkspace();
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await api.updateContentItem('recipes', recipe.id, { isFeatured: !recipe.isFeatured });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update recipe');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleRecipeCourseLink = async (recipe: any, targetCourseId: string) => {
-    const current = Array.isArray(recipe.linkedCourses) && recipe.linkedCourses.length > 0
-      ? recipe.linkedCourses
-      : [recipe.courseId || courseId];
-    const nextLinks = toggleCourseSelection(current, targetCourseId);
-    await api.updateContentItem('recipes', recipe.id, {
-      courseId: nextLinks[0],
-      linkedCourses: nextLinks,
-    });
-    await loadWorkspace();
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const current = Array.isArray(recipe.linkedCourses) && recipe.linkedCourses.length > 0
+        ? recipe.linkedCourses
+        : [recipe.courseId || courseId];
+      const nextLinks = toggleCourseSelection(current, targetCourseId);
+      await api.updateContentItem('recipes', recipe.id, {
+        courseId: nextLinks[0],
+        linkedCourses: nextLinks,
+      });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update recipe course link');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddLinkedActivity = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activityForm.title.trim()) return;
-    const targets = activityForm.linkedCourses.includes('all')
-      ? ALL_COURSES_META.map((c) => c.id)
-      : activityForm.linkedCourses;
+    if (!activityForm.title.trim() || saving) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const targets = activityForm.linkedCourses.includes('all')
+        ? ALL_COURSES_META.map((c) => c.id)
+        : activityForm.linkedCourses;
 
-    const newAct = {
-      id: `act_${Date.now()}`,
-      title: activityForm.title.trim(),
-      moduleName: activityForm.moduleName,
-      duration: activityForm.duration || '15m',
-      time: '09:00 AM',
-      icon: '✨',
-      description: activityForm.description.trim(),
-      linkedCourses: activityForm.linkedCourses,
-    };
+      const newAct = {
+        id: `act_${Date.now()}`,
+        title: activityForm.title.trim(),
+        moduleName: activityForm.moduleName,
+        duration: activityForm.duration || '15m',
+        time: '09:00 AM',
+        icon: '✨',
+        description: activityForm.description.trim(),
+        linkedCourses: activityForm.linkedCourses,
+      };
 
-    for (const targetCid of targets) {
-      const existingRes = await api.getCourseActivities(targetCid).catch(() => ({ data: { activities: [] } }));
-      const existingList = existingRes.data?.activities || [];
-      await api.saveCourseActivities(targetCid, [...existingList, { ...newAct, programId: targetCid }]);
+      for (const targetCid of targets) {
+        const existingRes = await api.getCourseActivities(targetCid).catch(() => ({ data: { activities: [] } }));
+        const existingList = existingRes.data?.activities || [];
+        await api.saveCourseActivities(targetCid, [...existingList, { ...newAct, programId: targetCid }]);
+      }
+
+      setActivityForm({
+        title: '',
+        moduleName: BEEJ_DAILY_PROGRAMME[0].category,
+        duration: '15m',
+        description: '',
+        linkedCourses: [courseId],
+      });
+      await loadWorkspace();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to save activity');
+    } finally {
+      setSaving(false);
     }
-
-    setActivityForm({
-      title: '',
-      moduleName: BEEJ_DAILY_PROGRAMME[0].category,
-      duration: '15m',
-      description: '',
-      linkedCourses: [courseId],
-    });
-    await loadWorkspace();
   };
 
   const isBeej = courseId === 'beej_sanskar';
@@ -356,6 +417,12 @@ export default function CourseDetailWorkspacePage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {errorMsg && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between">
+            <span>{errorMsg}</span>
+            <button onClick={() => setErrorMsg(null)} className="underline">Dismiss</button>
+          </div>
+        )}
         {/* Program Summary Strip */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1 max-w-2xl">

@@ -130,7 +130,8 @@ export const HomeProfileCard: React.FC = () => {
         <TouchableOpacity
           style={styles.completionBar}
           activeOpacity={0.8}
-          onPress={() => {
+          onPress={(e) => {
+            e.stopPropagation?.();
             const firstRoute = completion.missingSections[0]?.route;
             navigation.navigate(
               !firstRoute || firstRoute === 'PICK_AVATAR' ? 'ProfileSettings' : firstRoute

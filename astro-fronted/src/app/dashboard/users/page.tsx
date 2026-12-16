@@ -59,6 +59,7 @@ export default function UsersManagementPage() {
   const [grantProgramId, setGrantProgramId] = useState<string>('garbh_sanskar');
   const [grantTierName, setGrantTierName] = useState<string>('Full Access (Admin Grant)');
   const [coursesList, setCoursesList] = useState<any[]>([]);
+  const [submitting, setSubmitting] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const isSuperAdmin = currentUser?.role === 'super_admin';
@@ -176,22 +177,28 @@ export default function UsersManagementPage() {
 
   const handleAssignRole = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roleModalUser) return;
+    if (!roleModalUser || submitting) return;
 
     try {
+      setSubmitting(true);
+      setError(null);
       await api.assignRole(roleModalUser.phone, newRole);
       setRoleModalUser(null);
       loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to update role');
+      setError(err.message || 'Failed to update role');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleGrantSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!grantModalUser) return;
+    if (!grantModalUser || submitting) return;
 
     try {
+      setSubmitting(true);
+      setError(null);
       await api.grantUser({
         phone: grantModalUser.phone,
         programId: grantProgramId,
@@ -201,17 +208,23 @@ export default function UsersManagementPage() {
       setGrantModalUser(null);
       await loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to grant subscription');
+      setError(err.message || 'Failed to grant subscription');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleRevoke = async (phone: string) => {
-    if (!confirm(`Are you sure you want to revoke active subscription for ${phone}?`)) return;
+    if (submitting || !confirm(`Are you sure you want to revoke active subscription for ${phone}?`)) return;
     try {
+      setSubmitting(true);
+      setError(null);
       await api.revokeUser(phone);
       loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to revoke subscription');
+      setError(err.message || 'Failed to revoke subscription');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -853,16 +866,44 @@ export default function UsersManagementPage() {
                     <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
                       <span className="text-slate-500">Husband / Partner:</span>
                       <span className="font-bold text-slate-900">
-                        {selectedUserDetails.partnerName ||
-                          selectedUserDetails.father_details?.name ||
-                          'Not registered'}
+                        {selectedUserDetails.father_details?.name ||
+                          selectedUserDetails.partnerName ||
+                          'Not provided'}
                       </span>
                     </div>
+
+                    {selectedUserDetails.father_details && (
+                      <>
+                        {selectedUserDetails.father_details.phone && (
+                          <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
+                            <span className="text-slate-500">Partner Phone:</span>
+                            <span className="font-semibold text-slate-800">{selectedUserDetails.father_details.phone}</span>
+                          </div>
+                        )}
+                        {(selectedUserDetails.father_details.age || selectedUserDetails.father_details.occupation) && (
+                          <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
+                            <span className="text-slate-500">Partner Age / Occupation:</span>
+                            <span className="font-semibold text-slate-800">
+                              {[selectedUserDetails.father_details.age ? `${selectedUserDetails.father_details.age} yrs` : '', selectedUserDetails.father_details.occupation].filter(Boolean).join(' • ')}
+                            </span>
+                          </div>
+                        )}
+                        {(selectedUserDetails.father_details.dob || selectedUserDetails.father_details.birthTime || selectedUserDetails.father_details.birthPlace) && (
+                          <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
+                            <span className="text-slate-500">Partner Birth Details:</span>
+                            <span className="font-semibold text-slate-800 text-right">
+                              {[selectedUserDetails.father_details.dob, selectedUserDetails.father_details.birthTime, selectedUserDetails.father_details.birthPlace].filter(Boolean).join(' • ')}
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    )}
 
                     <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
                       <span className="text-slate-500">Consulting Doctor:</span>
                       <span className="font-bold text-slate-900">
-                        {selectedUserDetails.doctorName ||
+                        {selectedUserDetails.medical_profile?.doctorName ||
+                          selectedUserDetails.doctorName ||
                           selectedUserDetails.doctor_details?.name ||
                           'Not assigned'}
                       </span>
@@ -871,11 +912,41 @@ export default function UsersManagementPage() {
                     <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
                       <span className="text-slate-500">Hospital / Clinic:</span>
                       <span className="font-semibold text-slate-800">
-                        {selectedUserDetails.hospitalName ||
+                        {selectedUserDetails.medical_profile?.hospitalName ||
+                          selectedUserDetails.hospitalName ||
                           selectedUserDetails.doctor_details?.hospitalName ||
-                          'Not registered'}
+                          'Not provided'}
                       </span>
                     </div>
+
+                    {(selectedUserDetails.medical_profile?.doctorPhone || selectedUserDetails.medical_profile?.bloodGroup) && (
+                      <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
+                        <span className="text-slate-500">Blood Group / Clinic Phone:</span>
+                        <span className="font-semibold text-slate-800">
+                          {[selectedUserDetails.medical_profile?.bloodGroup, selectedUserDetails.medical_profile?.doctorPhone].filter(Boolean).join(' • ')}
+                        </span>
+                      </div>
+                    )}
+
+                    {Array.isArray(selectedUserDetails.medical_profile?.medicalConditions) &&
+                      selectedUserDetails.medical_profile.medicalConditions.filter(Boolean).length > 0 && (
+                        <div className="flex justify-between items-start py-1 border-b border-slate-200/60 gap-2">
+                          <span className="text-slate-500 shrink-0">Medical Conditions:</span>
+                          <span className="font-semibold text-rose-700 text-right">
+                            {selectedUserDetails.medical_profile.medicalConditions.filter(Boolean).join(', ')}
+                          </span>
+                        </div>
+                      )}
+
+                    {Array.isArray(selectedUserDetails.medical_profile?.allergies) &&
+                      selectedUserDetails.medical_profile.allergies.filter(Boolean).length > 0 && (
+                        <div className="flex justify-between items-start py-1 border-b border-slate-200/60 gap-2">
+                          <span className="text-slate-500 shrink-0">Allergies:</span>
+                          <span className="font-semibold text-amber-700 text-right">
+                            {selectedUserDetails.medical_profile.allergies.filter(Boolean).join(', ')}
+                          </span>
+                        </div>
+                      )}
 
                     <div className="flex justify-between items-center py-1">
                       <span className="text-slate-500">Preferred Language:</span>

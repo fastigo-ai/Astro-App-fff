@@ -322,7 +322,8 @@ export default function ModulePreviewCard({ act }: { act: any }) {
       );
     }
 
-    const activeList = qc.displayMode === 'one_by_one' ? [questions[qIdx]] : questions;
+    const safeQIdx = Math.min(qIdx, Math.max(0, questions.length - 1));
+    const activeList = qc.displayMode === 'one_by_one' ? [questions[safeQIdx]].filter(Boolean) : questions;
 
     return (
       <div className="mt-2 p-3 rounded-xl bg-purple-50/80 border border-purple-200 space-y-2.5">

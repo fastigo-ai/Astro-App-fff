@@ -36,6 +36,9 @@ export default function RecordedMasterclassesPage() {
   const [recordedList, setRecordedList] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterProgram, setFilterProgram] = useState('all');
@@ -55,6 +58,7 @@ export default function RecordedMasterclassesPage() {
   const loadRecorded = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [recRes, crsRes] = await Promise.all([
         api.listRecorded(),
         api.listCourses().catch(() => ({ success: false, data: [] })),
@@ -66,7 +70,7 @@ export default function RecordedMasterclassesPage() {
         setCourses(crsRes.data);
       }
     } catch (err: any) {
-      console.error(err);
+      setError(err.message || 'Failed to load recorded masterclasses');
     } finally {
       setLoading(false);
     }
@@ -78,22 +82,29 @@ export default function RecordedMasterclassesPage() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setModalError(null);
     try {
+      setSubmitting(true);
       await api.createRecorded(formData);
       setShowUploadModal(false);
+      setFormData((prev) => ({ ...prev, title: '', description: '', videoUrl: '' }));
       loadRecorded();
     } catch (err: any) {
-      alert(err.message || 'Failed to upload video lesson');
+      setModalError(err.message || 'Failed to upload video lesson');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this recorded class?')) return;
     try {
+      setError(null);
       await api.deleteRecorded(id);
       loadRecorded();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete class');
+      setError(err.message || 'Failed to delete class');
     }
   };
 
@@ -113,6 +124,14 @@ export default function RecordedMasterclassesPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-6">
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
+            <span className="font-semibold">{error}</span>
+            <button onClick={loadRecorded} className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+              Retry
+            </button>
+          </div>
+        )}
         {/* Search & Course Filter */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <div className="relative flex-1">
@@ -233,6 +252,12 @@ export default function RecordedMasterclassesPage() {
             <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
               <h3 className="text-lg font-bold text-slate-900">Upload Course Video Lesson</h3>
 
+              {modalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  {modalError}
+                </div>
+              )}
+
               <form onSubmit={handleUpload} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Course / Program *</label>
@@ -324,9 +349,10 @@ export default function RecordedMasterclassesPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-saffron-600 to-amber-500 text-white shadow-sm"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-saffron-600 to-amber-500 text-white shadow-sm disabled:opacity-50"
                   >
-                    Save & Publish
+                    {submitting ? 'Publishing...' : 'Save & Publish'}
                   </button>
                 </div>
               </form>

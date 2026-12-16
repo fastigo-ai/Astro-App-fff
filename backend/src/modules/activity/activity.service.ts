@@ -10,6 +10,27 @@ import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 import { activityRepository } from './activity.repository';
 import { adminRepository } from '../admin/admin.repository';
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // +05:30 (Asia/Kolkata)
+
+/**
+ * Returns YYYY-MM-DD in Indian Standard Time (Asia/Kolkata, UTC+05:30).
+ */
+function getIstDateKey(date: Date = new Date()): string {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Returns the UTC timestamp (ms) corresponding to 00:00:00.000 IST for the given date's IST calendar day.
+ */
+function getIstMidnightMs(date: Date = new Date()): number {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_OFFSET_MS;
+}
+
 const DEFAULT_COURSE_ACTIVITIES: Record<string, NonNullable<IDailyActivityRecord['customActivities']>> = {
   parenting: [
     {
@@ -414,7 +435,46 @@ export const activityService = {
 
     let realStreak = 0;
     let completedDates: string[] = [];
+    let completedCourseDays: number[] = [];
     let completedActivityIds: string[] = [];
+    let currentCourseDay = 1;
+    let totalCourseDays: number | undefined;
+    let courseStartDate: string | undefined;
+    if (phone) {
+      const norm = normalizePhoneNumber(phone) || phone;
+      const matchingSubs = SubscriptionsCollection.read()
+        .filter(
+          (s: any) =>
+            !s.is_deleted &&
+            s.status === 'active' &&
+            (s.programId === targetProg || (!s.programId && targetProg === 'garbh_sanskar')) &&
+            (s.phone === phone || (norm && normalizePhoneNumber(s.phone) === norm))
+        )
+        .sort(
+          (a: any, b: any) =>
+            new Date(b.activatedAt || b.startDate || b.createdAt || 0).getTime() -
+            new Date(a.activatedAt || a.startDate || a.createdAt || 0).getTime()
+        );
+      const activeSub = matchingSubs[0] as any;
+      if (activeSub) {
+        const startRaw = activeSub.startDate || activeSub.activatedAt || activeSub.createdAt;
+        if (startRaw) {
+          courseStartDate = String(startRaw);
+          const now = new Date();
+          const startD = new Date(startRaw);
+          if (!Number.isNaN(startD.getTime())) {
+            const todayMid = getIstMidnightMs(now);
+            const startMid = getIstMidnightMs(startD);
+            currentCourseDay = Math.max(1, Math.floor((todayMid - startMid) / 86400000) + 1);
+          }
+        }
+        totalCourseDays =
+          activeSub.durationDays ||
+          (activeSub.durationMonths ? Number(activeSub.durationMonths) * 30 : undefined);
+      }
+    }
+    const effectiveDay = day ? Number(day) : currentCourseDay;
+
     if (phone) {
       const norm = normalizePhoneNumber(phone) || phone;
       const journey = UserJourneysCollection.read().find(
@@ -422,55 +482,162 @@ export const activityService = {
       ) as any;
       const progProgress = journey?.dailyProgress?.[targetProg];
       if (progProgress) {
-        const todayKey = new Date().toISOString().slice(0, 10);
-        const yest = new Date();
-        yest.setDate(yest.getDate() - 1);
-        const yesterdayKey = yest.toISOString().slice(0, 10);
+        const todayKey = getIstDateKey();
+        const yesterdayKey = getIstDateKey(new Date(Date.now() - 86400000));
         if (progProgress.lastCompletedDate === todayKey || progProgress.lastCompletedDate === yesterdayKey) {
           realStreak = Number(progProgress.streak) || 0;
         }
         if (Array.isArray(progProgress.completedDates)) {
           completedDates = progProgress.completedDates;
         }
-        if (Array.isArray(progProgress.completedActivityIdsByDate?.[todayKey])) {
+        if (Array.isArray(progProgress.completedCourseDays)) {
+          completedCourseDays = progProgress.completedCourseDays.map((n: any) => Number(n)).filter((n: number) => !Number.isNaN(n));
+        }
+        const dayKey = `day_${effectiveDay}`;
+        if (Array.isArray(progProgress.completedActivityIdsByDay?.[dayKey])) {
+          completedActivityIds = progProgress.completedActivityIdsByDay[dayKey];
+        } else if (
+          effectiveDay === currentCourseDay &&
+          Array.isArray(progProgress.completedActivityIdsByDate?.[todayKey])
+        ) {
           completedActivityIds = progProgress.completedActivityIdsByDate[todayKey];
         }
       }
     }
+
     const courseCustomExtras: any[] = [];
     allSaved.forEach((record) => {
       if (Array.isArray(record.customActivities)) {
-        record.customActivities.forEach((act, idx) => {
+        record.customActivities.forEach((act: any, idx: number) => {
           const actProg = act.programId || record.programId || 'garbh_sanskar';
-          if (actProg === targetProg) {
-            courseCustomExtras.push({
-              id: act.id || `act_custom_${idx + 1}`,
-              programId: actProg,
-              moduleName: act.moduleName || '',
-              title: act.title,
-              type: act.type || act.moduleName || 'Wellness',
-              duration: act.duration || '15 mins',
-              time: act.time || '10:00 AM',
-              icon: act.icon || '✨',
-              completed: false,
-              color: '#0F766E',
-              bgColor: '#F0FDFA',
-              iconName: 'Sparkles',
-              description: act.description,
-              steps: act.steps,
-              bannerUrl:
-                act.bannerUrl ||
-                (Array.isArray(act.mediaUrls) ? act.mediaUrls[0] : undefined) ||
-                (act.mediaUrl && !/\.(mp4|mov|m4v|webm|m3u8|mp3|wav|m4a)/i.test(act.mediaUrl)
-                  ? act.mediaUrl
-                  : undefined),
-              mediaUrl: act.mediaUrl,
-              mediaUrls: act.mediaUrls,
-            });
+          if (actProg !== targetProg) return;
+          if (act.status === 'draft') return;
+          const isAdminScheduled =
+            String(act.id || '').startsWith('act_custom_') ||
+            Boolean(act.scheduleType) ||
+            Boolean(act.dayNumber) ||
+            Boolean(act.weekNumber) ||
+            Boolean(act.monthNumber);
+          if (!isAdminScheduled) return;
+          if (effectiveDay) {
+            const sched = String(act.scheduleType || '').toLowerCase();
+            if (sched === 'weekly') {
+              const targetWeek = Math.ceil(effectiveDay / 7);
+              if (act.weekNumber && Number(act.weekNumber) !== targetWeek) return;
+            } else if (sched === 'monthly') {
+              if (act.monthNumber && month && Number(act.monthNumber) !== Number(month)) return;
+            } else if (act.dayNumber && Number(act.dayNumber) !== effectiveDay) {
+              return;
+            }
           }
+          const resolvedBanner =
+            act.bannerUrl ||
+            act.thumbnailUrl ||
+            (Array.isArray(act.galleryPhotos) && act.galleryPhotos[0]?.url) ||
+            (Array.isArray(act.mediaUrls) ? act.mediaUrls[0] : undefined) ||
+            (act.mediaUrl && !/\.(mp4|mov|m4v|webm|m3u8|mp3|wav|m4a)/i.test(act.mediaUrl)
+              ? act.mediaUrl
+              : undefined);
+          courseCustomExtras.push({
+            id: act.id || `act_custom_${idx + 1}`,
+            programId: actProg,
+            moduleName: act.moduleName || '',
+            title: act.title,
+            type: act.type || act.moduleName || 'Wellness',
+            contentType: act.contentType,
+            scheduleType: act.scheduleType,
+            monthNumber: act.monthNumber,
+            weekNumber: act.weekNumber,
+            dayNumber: act.dayNumber,
+            scheduledDate: act.scheduledDate,
+            duration: act.duration || '15 mins',
+            time: act.time || '10:00 AM',
+            icon: act.icon || '✨',
+            completed: false,
+            color: '#0F766E',
+            bgColor: '#F0FDFA',
+            iconName: 'Sparkles',
+            description: act.description,
+            steps: act.steps,
+            bannerUrl: resolvedBanner,
+            thumbnailUrl: act.thumbnailUrl || resolvedBanner,
+            mediaUrl: act.mediaUrl,
+            mediaUrls: act.mediaUrls,
+            audioUrl: act.audioUrl,
+            quiz: act.quiz,
+            galleryPhotos: act.galleryPhotos,
+            readingPages: act.readingPages,
+            quizConfig: act.quizConfig,
+            gameConfig: act.gameConfig,
+            mediaItems: act.mediaItems,
+            tags: act.tags,
+          });
         });
       }
     });
+
+    // If admin uploaded custom (act_custom_ / dayNumber) items for a category on this day,
+    // replace the undated seeded placeholder for that same category so it doesn't duplicate.
+    const customCategoriesForDay = new Set(
+      courseCustomExtras
+        .filter((a) => String(a.id || '').startsWith('act_custom_') || Boolean(a.dayNumber))
+        .map((a) => String(a.moduleName || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const resolvedCustomExtras = (
+      customCategoriesForDay.size > 0
+        ? courseCustomExtras.filter((a) => {
+            const isSeededPlaceholder =
+              !String(a.id || '').startsWith('act_custom_') && !a.dayNumber;
+            const catKey = String(a.moduleName || '').trim().toLowerCase();
+            return !(isSeededPlaceholder && catKey && customCategoriesForDay.has(catKey));
+          })
+        : courseCustomExtras
+    ).slice().sort((a, b) => {
+      const parseMinutes = (t?: string) => {
+        const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+        if (!m) return 9999;
+        let h = Number(m[1]) % 12;
+        const min = Number(m[2]);
+        if (m[3]?.toUpperCase() === 'PM') h += 12;
+        return h * 60 + min;
+      };
+      return parseMinutes(a.time) - parseMinutes(b.time);
+    });
+
+    const hasSavedCourseRecord = allSaved.some(
+      (r) =>
+        (r.id === `course_${targetProg}` || r.programId === targetProg) &&
+        Array.isArray(r.customActivities) &&
+        r.customActivities.length > 0
+    );
+
+    const seededProgramDefaults =
+      !hasSavedCourseRecord &&
+      courseCustomExtras.length === 0 &&
+      Array.isArray(DEFAULT_COURSE_ACTIVITIES[targetProg])
+        ? DEFAULT_COURSE_ACTIVITIES[targetProg].map((act: any, idx: number) => ({
+            id: act.id || `${targetProg}_${idx + 1}`,
+            programId: targetProg,
+            moduleName: act.moduleName || '',
+            title: act.title,
+            type: act.type || act.moduleName || 'Wellness',
+            duration: act.duration || '15 mins',
+            time: act.time || '10:00 AM',
+            icon: act.icon || '✨',
+            completed: false,
+            color: '#0F766E',
+            bgColor: '#F0FDFA',
+            iconName: 'Sparkles',
+            description: act.description,
+            steps: act.steps,
+            bannerUrl: act.bannerUrl,
+            mediaUrl: act.mediaUrl,
+            mediaUrls: act.mediaUrls,
+            audioUrl: act.audioUrl,
+            quiz: act.quiz,
+          }))
+        : [];
 
     const custom =
       (month && day
@@ -481,96 +648,47 @@ export const activityService = {
               (!item.programId || item.programId === targetProg)
           )
         : null) ||
-      allSaved.find((item) => item.programId === targetProg) ||
-      allSaved[allSaved.length - 1];
+      allSaved.find(
+        (item) =>
+          item.id === `course_${targetProg}` ||
+          item.programId === targetProg ||
+          (!item.programId && targetProg === 'garbh_sanskar')
+      );
 
     if (!custom) {
       return {
         ...base,
+        selectedDay: effectiveDay,
+        currentCourseDay,
+        totalCourseDays,
+        courseStartDate,
         streak: realStreak,
         completedDates,
+        completedCourseDays,
         completedActivityIds,
-        activities: [...base.activities, ...courseCustomExtras],
+        activities: resolvedCustomExtras,
       };
     }
 
-    const customExtras =
-      courseCustomExtras.length > 0
-        ? courseCustomExtras
-        : Array.isArray(custom.customActivities)
-        ? custom.customActivities.map((act, idx) => ({
-            id: act.id || `custom_${idx + 1}`,
-            programId: act.programId || targetProg,
-            moduleName: act.moduleName || '',
-            title: act.title,
-            type: act.type || 'Wellness',
-            duration: act.duration || '15 mins',
-            time: act.time || '10:00 AM',
-            icon: act.icon || '✨',
-            completed: false,
-            color: '#10B981',
-            iconName: 'Sparkles',
-            description: act.description,
-            steps: act.steps,
-            mediaUrl: act.mediaUrl,
-          }))
-        : [];
-
     return {
       ...base,
+      selectedDay: effectiveDay,
+      currentCourseDay,
+      totalCourseDays,
+      courseStartDate,
       streak: realStreak,
       completedDates,
+      completedCourseDays,
       completedActivityIds,
-      activities: [
-        {
-          id: '1',
-          title: custom.yogaPose || base.activities[0].title,
-          type: 'Yoga',
-          duration: '15 mins',
-          completed: true,
-          color: '#EC4899',
-          iconName: 'PlayCircle',
-        },
-        {
-          id: '2',
-          title: custom.gameTitle || base.activities[1].title,
-          type: custom.gameType || 'Learning',
-          duration: '20 mins',
-          completed: true,
-          color: '#3B82F6',
-          iconName: 'BookOpen',
-        },
-        {
-          id: '3',
-          title: custom.samvadTopic || base.activities[2].title,
-          type: 'Bonding',
-          duration: '10 mins',
-          completed: false,
-          color: '#F59E0B',
-          iconName: 'CheckCircle2',
-        },
-        {
-          id: '4',
-          title: custom.mantraTitle || custom.bedtimeRaaga || base.activities[3].title,
-          type: 'Music',
-          duration: '30 mins',
-          completed: false,
-          color: '#8B5CF6',
-          iconName: 'Music',
-        },
-        ...customExtras,
-      ],
-      customSchedule: custom,
+      activities: resolvedCustomExtras,
     };
   },
 
   async markDayComplete(day: number | string, phone?: string, programId?: string) {
     const targetProg = programId || 'garbh_sanskar';
-    const today = new Date();
-    const todayKey = today.toISOString().slice(0, 10);
-    const yest = new Date(today);
-    yest.setDate(today.getDate() - 1);
-    const yesterdayKey = yest.toISOString().slice(0, 10);
+    const now = new Date();
+    const todayKey = getIstDateKey(now);
+    const yesterdayKey = getIstDateKey(new Date(now.getTime() - 86400000));
 
     let newStreak = 1;
     if (phone) {
@@ -592,15 +710,22 @@ export const activityService = {
       }
 
       const nextDates = Array.from(new Set([...prevDates, todayKey]));
+      const prevCourseDays: number[] = Array.isArray(prev.completedCourseDays) ? prev.completedCourseDays : [];
+      const dayNum = Number(day);
+      const nextCourseDays = !Number.isNaN(dayNum) && dayNum > 0
+        ? Array.from(new Set([...prevCourseDays, dayNum]))
+        : prevCourseDays;
       await UserJourneysCollection.upsert(
         { phone: norm },
         {
           dailyProgress: {
             ...dailyProgress,
             [targetProg]: {
+              ...prev,
               streak: newStreak,
               lastCompletedDate: todayKey,
               completedDates: nextDates,
+              completedCourseDays: nextCourseDays,
               lastDay: day,
               updatedAt: new Date().toISOString(),
             },
@@ -616,9 +741,9 @@ export const activityService = {
     };
   },
 
-  async toggleActivityComplete(activityId: string, phone: string, programId: string, completed: boolean) {
+  async toggleActivityComplete(activityId: string, phone: string, programId: string, completed: boolean, day?: number) {
     const targetProg = programId || 'garbh_sanskar';
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getIstDateKey();
     const norm = normalizePhoneNumber(phone) || phone;
     const journey = UserJourneysCollection.read().find(
       (j) => j.phone === phone || (norm && normalizePhoneNumber(j.phone) === norm)
@@ -626,7 +751,14 @@ export const activityService = {
     const dailyProgress = journey?.dailyProgress || {};
     const prev = dailyProgress[targetProg] || {};
     const byDate = prev.completedActivityIdsByDate || {};
-    const currentList: string[] = Array.isArray(byDate[todayKey]) ? byDate[todayKey] : [];
+    const byDay = prev.completedActivityIdsByDay || {};
+    const dayKey = day ? `day_${Number(day)}` : undefined;
+    const currentList: string[] =
+      dayKey && Array.isArray(byDay[dayKey])
+        ? byDay[dayKey]
+        : Array.isArray(byDate[todayKey])
+        ? byDate[todayKey]
+        : [];
     const nextList = completed
       ? Array.from(new Set([...currentList, activityId]))
       : currentList.filter((id) => id !== activityId);
@@ -642,6 +774,14 @@ export const activityService = {
               ...byDate,
               [todayKey]: nextList,
             },
+            ...(dayKey
+              ? {
+                  completedActivityIdsByDay: {
+                    ...byDay,
+                    [dayKey]: nextList,
+                  },
+                }
+              : {}),
             updatedAt: new Date().toISOString(),
           },
         },
@@ -671,10 +811,19 @@ export const activityService = {
       return { kind: 'image', url };
     };
 
-    const buildMediaBlocks = (match: { mediaUrl?: string; mediaUrls?: string[] }) => {
+    const buildMediaBlocks = (match: {
+      mediaUrl?: string;
+      mediaUrls?: string[];
+      galleryPhotos?: Array<{ url?: string }>;
+      mediaItems?: Array<{ url?: string }>;
+      readingPages?: Array<{ imageUrl?: string }>;
+    }) => {
       const urls = Array.from(
         new Set([
           ...(Array.isArray(match.mediaUrls) ? match.mediaUrls : []),
+          ...(Array.isArray(match.galleryPhotos) ? match.galleryPhotos.map((p) => p?.url || '') : []),
+          ...(Array.isArray(match.mediaItems) ? match.mediaItems.map((m) => m?.url || '') : []),
+          ...(Array.isArray(match.readingPages) ? match.readingPages.map((rp) => rp?.imageUrl || '') : []),
           ...(match.mediaUrl ? [match.mediaUrl] : []),
         ].filter(Boolean))
       );
@@ -698,22 +847,60 @@ export const activityService = {
       if (Array.isArray(record.customActivities)) {
         const match = record.customActivities.find((a) => a.id === id);
         if (match) {
-          const { blocks: mediaBlocks, firstAudioUrl } = buildMediaBlocks(match);
-          const resolvedAudio = firstAudioUrl || match.audioUrl;
+          const mAny = match as any;
+          const { blocks: mediaBlocks, firstAudioUrl } = buildMediaBlocks(mAny);
+          const resolvedAudio = firstAudioUrl || mAny.audioUrl;
+          const firstQuizQ = Array.isArray(mAny.quizConfig?.questions) ? mAny.quizConfig.questions[0] : null;
+          const resolvedQuiz =
+            mAny.quiz ||
+            (firstQuizQ && firstQuizQ.questionText
+              ? {
+                  question: firstQuizQ.questionText,
+                  options: Array.isArray(firstQuizQ.options)
+                    ? firstQuizQ.options.map((o: any) => o.text || o.label || '').filter(Boolean)
+                    : [],
+                  correctIndex: Math.max(
+                    0,
+                    Array.isArray(firstQuizQ.options)
+                      ? firstQuizQ.options.findIndex((o: any) => Boolean(o.isCorrect))
+                      : 0
+                  ),
+                }
+              : undefined);
+          const readingBlocks = Array.isArray(mAny.readingPages)
+            ? mAny.readingPages
+                .filter((rp: any) => rp?.body || rp?.heading)
+                .map((rp: any) => ({
+                  type: 'text',
+                  text: [rp.heading, rp.body].filter(Boolean).join('\n\n'),
+                }))
+            : [];
           return {
             id: match.id,
             title: match.title,
             type: match.moduleName ? `${match.moduleName} • ${match.type}` : match.type || 'Module Activity',
+            contentType: mAny.contentType,
             duration: match.duration || '15 mins',
             color: '#0F766E',
             iconName: resolvedAudio ? 'Music' : 'Sparkles',
+            ...(mAny.bannerUrl || mAny.thumbnailUrl ? { bannerUrl: mAny.bannerUrl || mAny.thumbnailUrl, thumbnailUrl: mAny.thumbnailUrl || mAny.bannerUrl } : {}),
+            ...(Array.isArray(mAny.galleryPhotos) ? { galleryPhotos: mAny.galleryPhotos } : {}),
+            ...(Array.isArray(mAny.readingPages) ? { readingPages: mAny.readingPages } : {}),
+            ...(mAny.quizConfig ? { quizConfig: mAny.quizConfig } : {}),
+            ...(mAny.gameConfig ? { gameConfig: mAny.gameConfig } : {}),
+            ...(Array.isArray(mAny.mediaItems) ? { mediaItems: mAny.mediaItems } : {}),
+            ...(Array.isArray(mAny.tags) ? { tags: mAny.tags } : {}),
             ...(resolvedAudio ? { audioUrl: resolvedAudio } : {}),
-            ...(match.quiz ? { quiz: match.quiz } : {}),
+            ...(resolvedQuiz ? { quiz: resolvedQuiz } : {}),
             contentBlocks: [
-              {
-                type: 'text',
-                text: match.description || `Guided practice for ${match.title}.`,
-              },
+              ...(readingBlocks.length > 0
+                ? readingBlocks
+                : [
+                    {
+                      type: 'text',
+                      text: match.description || `Guided practice for ${match.title}.`,
+                    },
+                  ]),
               ...mediaBlocks,
               {
                 type: 'steps',
@@ -783,13 +970,24 @@ export const activityService = {
 
   getCourseActivities(programId = 'parenting') {
     const prog = programId || 'parenting';
-    const all = DailyActivitiesCollection.read();
-    const record = all.find((item) => item.id === `course_${prog}` || item.programId === prog);
-    const saved = record?.customActivities || [];
-    if (saved.length > 0) {
+    const all = DailyActivitiesCollection.read().filter((item: any) => !item.is_deleted);
+    const courseRecord = all.find((item) => item.id === `course_${prog}`);
+    if (courseRecord && Array.isArray(courseRecord.customActivities)) {
       return {
         programId: prog,
-        activities: saved,
+        activities: courseRecord.customActivities,
+      };
+    }
+    const legacyRecord = all.find(
+      (item) =>
+        item.programId === prog &&
+        Array.isArray(item.customActivities) &&
+        item.customActivities.length > 0
+    );
+    if (legacyRecord?.customActivities) {
+      return {
+        programId: prog,
+        activities: legacyRecord.customActivities,
       };
     }
     const seeded = DEFAULT_COURSE_ACTIVITIES[prog] || DEFAULT_COURSE_ACTIVITIES.parenting || [];
@@ -800,6 +998,9 @@ export const activityService = {
   },
 
   async saveCourseActivities(programId: string, activities: NonNullable<IDailyActivityRecord['customActivities']>) {
+    if (!Array.isArray(activities)) {
+      throw new Error('activities must be an array');
+    }
     const prog = programId || 'parenting';
     const id = `course_${prog}`;
     const record: IDailyActivityRecord = {
@@ -821,7 +1022,7 @@ export const activityService = {
       })),
       updatedAt: new Date().toISOString(),
     };
-    return DailyActivitiesCollection.upsert({ id } as any, record);
+    return DailyActivitiesCollection.upsert({ id } as any, { ...record, is_deleted: false } as any);
   },
 
   getParentingTrackers(phone: string) {

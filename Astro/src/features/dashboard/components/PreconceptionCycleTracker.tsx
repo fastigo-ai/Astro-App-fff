@@ -15,6 +15,15 @@ import { useAuthStore } from '~/store/useAuthStore';
 import { api } from '~/shared/api';
 import { getCourseActivitiesForProgram } from '../data/courseActivities';
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const getIstDateKey = (date: Date = new Date()): string => {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export const PreconceptionCycleTracker: React.FC = () => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language?.startsWith('hi');
@@ -39,7 +48,7 @@ export const PreconceptionCycleTracker: React.FC = () => {
   const [activityPercent, setActivityPercent] = useState<number>(0);
   const [completedCount, setCompletedCount] = useState<number>(0);
   const [totalTasks, setTotalTasks] = useState<number>(
-    getCourseActivitiesForProgram('beej_sanskar').length
+    getCourseActivitiesForProgram(effectiveProgId).length
   );
   const [dailyTip, setDailyTip] = useState<string>('');
   const [careNote, setCareNote] = useState<{
@@ -51,8 +60,8 @@ export const PreconceptionCycleTracker: React.FC = () => {
 
   const syncLiveTracker = useCallback(async () => {
     const phone = user?.phone;
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const cacheKey = `@astro_daily_progress_beej_sanskar_${todayKey}`;
+    const todayKey = getIstDateKey();
+    const cacheKey = `@astro_daily_progress_${effectiveProgId}_${todayKey}`;
 
     let cachedIds: string[] = [];
     try {
@@ -63,7 +72,7 @@ export const PreconceptionCycleTracker: React.FC = () => {
       }
     } catch {}
 
-    const baseList = getCourseActivitiesForProgram('beej_sanskar');
+    const baseList = getCourseActivitiesForProgram(effectiveProgId);
     const baseDone = baseList.filter((a) => cachedIds.includes(a.id)).length;
     setTotalTasks(baseList.length);
     setCompletedCount(baseDone);
@@ -99,39 +108,38 @@ export const PreconceptionCycleTracker: React.FC = () => {
           const completedDates: string[] = Array.isArray(data.completedDates)
             ? data.completedDates
             : [];
-          const dayDone = completedDates.includes(todayKey);
-
-          const customExtras = Array.isArray(data.activities)
-            ? data.activities.filter(
-                (a: any) =>
-                  String(a.id).startsWith('act_custom_') ||
-                  String(a.id).startsWith('custom_')
-              )
+          const completedCourseDays: number[] = Array.isArray(data.completedCourseDays)
+            ? data.completedCourseDays
             : [];
-          const existingIds = new Set(baseList.map((a) => a.id));
-          const mergedIds = [
-            ...baseList.map((a) => a.id),
-            ...customExtras
-              .filter((c: any) => !existingIds.has(c.id))
-              .map((c: any) => c.id),
-          ];
-          const doneCount = dayDone
-            ? mergedIds.length
-            : mergedIds.filter(
-                (id) => serverDoneIds.includes(id) || cachedIds.includes(id)
-              ).length;
+          const resolvedDay =
+            typeof data.currentCourseDay === 'number' && data.currentCourseDay >= 1
+              ? data.currentCourseDay
+              : 1;
+          const dayDone =
+            completedDates.includes(todayKey) || completedCourseDays.includes(resolvedDay);
 
-          setTotalTasks(mergedIds.length);
-          setCompletedCount(doneCount);
-          setActivityPercent(
-            mergedIds.length > 0
-              ? Math.round((doneCount / mergedIds.length) * 100)
-              : 0
-          );
+          if (Array.isArray(data.activities)) {
+            const serverIds: string[] = data.activities
+              .map((a: any) => a.id)
+              .filter(Boolean);
+            const doneCount = dayDone
+              ? serverIds.length
+              : serverIds.filter(
+                  (id) => serverDoneIds.includes(id) || cachedIds.includes(id)
+                ).length;
+
+            setTotalTasks(serverIds.length);
+            setCompletedCount(doneCount);
+            setActivityPercent(
+              serverIds.length > 0
+                ? Math.round((doneCount / serverIds.length) * 100)
+                : 0
+            );
+          }
         })
         .catch(() => {});
     }
-  }, [user?.phone]);
+  }, [user?.phone, effectiveProgId]);
 
   useEffect(() => {
     syncLiveTracker();

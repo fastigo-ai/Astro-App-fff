@@ -49,8 +49,20 @@ export const MedicalProfileScreen: React.FC<Props> = ({ navigation }) => {
         if (d.hospitalName) setHospitalName(d.hospitalName);
         if (d.doctorPhone) setDoctorPhone(d.doctorPhone);
         if (d.bloodGroup) setBloodGroup(d.bloodGroup);
-        if (d.medicalConditions) setMedicalConditions(d.medicalConditions);
-        if (d.allergies) setAllergies(d.allergies);
+        if (d.medicalConditions) {
+          setMedicalConditions(
+            Array.isArray(d.medicalConditions)
+              ? d.medicalConditions.filter(Boolean).join(', ')
+              : String(d.medicalConditions)
+          );
+        }
+        if (d.allergies) {
+          setAllergies(
+            Array.isArray(d.allergies)
+              ? d.allergies.filter(Boolean).join(', ')
+              : String(d.allergies)
+          );
+        }
       }
     } catch (e) {
       // fallback
@@ -60,22 +72,35 @@ export const MedicalProfileScreen: React.FC<Props> = ({ navigation }) => {
   const handleSave = async () => {
     try {
       setIsSaving(true);
+      const conditionsList = medicalConditions
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const allergiesList = allergies
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       await api.put('/api/v1/krishna/profile/medical', {
         doctorName,
         hospitalName,
         doctorPhone,
         bloodGroup,
-        medicalConditions: [medicalConditions],
-        allergies: [allergies],
+        medicalConditions: conditionsList,
+        allergies: allergiesList,
       });
       await useAuthStore.getState().updateDoctorDetails({
         doctorName,
         hospitalName,
         doctorPhone,
       });
+      if (bloodGroup.trim()) {
+        useAuthStore.setState((s) => ({
+          user: s.user ? { ...s.user, bloodGroup: bloodGroup.trim() } : s.user,
+        }));
+      }
       Alert.alert('Saved 👨‍⚕️', 'Your doctor and medical records have been updated successfully.');
     } catch (e) {
-      Alert.alert('Saved 👨‍⚕️', 'Your doctor and medical records have been updated.');
+      Alert.alert('Save Error', 'Could not sync medical records to server. Please check your connection and try again.');
     } finally {
       setIsSaving(false);
     }

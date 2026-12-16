@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,14 @@ interface QuizData {
   correctIndex: number;
 }
 
+export interface ReadingPageItem {
+  id?: string;
+  pageNumber?: number;
+  heading?: string;
+  body: string;
+  imageUrl?: string;
+}
+
 interface ParchmentStoryReaderProps {
   overline?: string;
   title: string;
@@ -36,6 +44,7 @@ interface ParchmentStoryReaderProps {
   imageUrl?: string;
   storyHeading?: string;
   storyBody: string;
+  readingPages?: ReadingPageItem[];
   moralText?: string;
   audioUrl?: string;
   quiz?: QuizData;
@@ -59,6 +68,7 @@ export const ParchmentStoryReader: React.FC<ParchmentStoryReaderProps> = ({
   imageUrl,
   storyHeading,
   storyBody,
+  readingPages,
   moralText,
   audioUrl,
   quiz,
@@ -78,9 +88,32 @@ export const ParchmentStoryReader: React.FC<ParchmentStoryReaderProps> = ({
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [selectedQuizIdx, setSelectedQuizIdx] = useState<number | null>(null);
 
-  const pages = useMemo(() => {
+  useEffect(() => {
+    setPageIdx(0);
+  }, [title, readingPages]);
+
+  const pages = useMemo<Array<{ heading?: string; body: string; imageUrl?: string }>>(() => {
+    if (Array.isArray(readingPages) && readingPages.length > 0) {
+      const sorted = [...readingPages].sort(
+        (a, b) => (a.pageNumber ?? 0) - (b.pageNumber ?? 0)
+      );
+      return sorted.map((rp) => ({
+        heading: rp.heading || storyHeading,
+        body: String(rp.body || '').trim() || ' ',
+        imageUrl: rp.imageUrl || imageUrl,
+      }));
+    }
+
     const clean = String(storyBody || '').trim();
-    if (!clean) return ['Begin your mindful reading session in a calm, comfortable space.'];
+    if (!clean) {
+      return [
+        {
+          heading: storyHeading,
+          body: 'Begin your mindful reading session in a calm, comfortable space.',
+          imageUrl,
+        },
+      ];
+    }
     const rawParas = clean
       .split(/\n+/)
       .map((p) => p.trim())
@@ -103,11 +136,19 @@ export const ParchmentStoryReader: React.FC<ParchmentStoryReaderProps> = ({
         if (buf.trim()) result.push(buf.trim());
       }
     }
-    return result.length > 0 ? result : [clean];
-  }, [storyBody]);
+    const textPages = result.length > 0 ? result : [clean];
+    return textPages.map((body) => ({
+      heading: storyHeading,
+      body,
+      imageUrl,
+    }));
+  }, [readingPages, storyBody, storyHeading, imageUrl]);
 
   const safePageIdx = Math.min(pageIdx, Math.max(0, pages.length - 1));
-  const currentText = pages[safePageIdx] || '';
+  const currentPage = pages[safePageIdx];
+  const currentText = currentPage?.body || '';
+  const currentHeading = currentPage?.heading || storyHeading;
+  const currentImageUrl = currentPage?.imageUrl || imageUrl || DEFAULT_STORY_IMAGE;
   const firstChar = currentText.charAt(0);
   const restText = currentText.slice(1);
   const readPct = Math.round(((safePageIdx + 1) / Math.max(1, pages.length)) * 100);
@@ -223,13 +264,13 @@ export const ParchmentStoryReader: React.FC<ParchmentStoryReaderProps> = ({
         {/* Main Parchment Story Card */}
         <View style={styles.storyCard}>
           <Image
-            source={{ uri: imageUrl || DEFAULT_STORY_IMAGE }}
+            source={{ uri: currentImageUrl }}
             style={styles.storyImg}
             resizeMode="cover"
           />
 
           <View style={styles.storyBodyWrap}>
-            {!!storyHeading && <Text style={styles.storyHeading}>{storyHeading}</Text>}
+            {!!currentHeading && <Text style={styles.storyHeading}>{currentHeading}</Text>}
             <Text style={[styles.storyText, { fontSize, lineHeight: fontSize * 1.55 }]}>
               <Text style={styles.dropCap}>{firstChar}</Text>
               {restText}

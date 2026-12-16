@@ -60,6 +60,7 @@ export const BabyBumpScreen = () => {
   const getCurrentBiweekFrame = (): BumpFrame => {
     if (!user?.lmp_date) return BIWEEKLY_FRAMES[0];
     const lmp = new Date(user.lmp_date);
+    if (isNaN(lmp.getTime())) return BIWEEKLY_FRAMES[0];
     const days = Math.max(0, Math.floor((Date.now() - lmp.getTime()) / (1000 * 60 * 60 * 24)));
     const weeks = Math.max(4, Math.min(40, Math.floor(days / 7)));
     const roundedBiweek = Math.max(4, Math.min(40, Math.round(weeks / 2) * 2));
@@ -127,9 +128,10 @@ export const BabyBumpScreen = () => {
   const calculateMonth = () => {
     if (!user?.lmp_date) return 1;
     const lmp = new Date(user.lmp_date);
-    const diffTime = new Date().getTime() - lmp.getTime();
-    const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    const month = Math.ceil(days / 30.44);
+    if (isNaN(lmp.getTime())) return 1;
+    const diffTime = Date.now() - lmp.getTime();
+    const days = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+    const month = Math.max(1, Math.ceil(days / 30.44));
     return month > 9 ? 9 : month;
   };
 
@@ -282,7 +284,7 @@ export const BabyBumpScreen = () => {
         ) : (
           <View style={styles.timeline}>
             {journey.map((item, index) => (
-              <View key={item._id} style={styles.timelineItem}>
+              <View key={item._id || item.id || String(index)} style={styles.timelineItem}>
                 {/* Vertical Line */}
                 {index !== journey.length - 1 && <View style={styles.timelineLine} />}
                 
@@ -360,6 +362,7 @@ export const BabyBumpScreen = () => {
         visible={showPermissionModal}
         transparent={true}
         animationType="fade"
+        onRequestClose={() => setShowPermissionModal(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>

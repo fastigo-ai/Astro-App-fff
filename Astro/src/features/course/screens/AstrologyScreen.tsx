@@ -37,7 +37,7 @@ import {
 type Props = NativeStackScreenProps<AppStackParamList, 'Astrology'>;
 
 export const AstrologyScreen: React.FC<Props> = ({ navigation }) => {
-  const isSubscribed = useAuthStore.getState().isProgramSubscribed('astrology');
+  const isSubscribed = useAuthStore((s) => s.isProgramSubscribed('astrology'));
   const [withKundaliPdf, setWithKundaliPdf] = useState(true);
   const [partner1Name, setPartner1Name] = useState('');
   const [partner1Dob, setPartner1Dob] = useState('');

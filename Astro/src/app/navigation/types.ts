@@ -28,7 +28,7 @@ export type AppStackParamList = {
   IntroVideo: undefined;
   LanguageSelect: undefined;
   ProfileSetup: undefined;
-  Pricing: { selectedMonth?: number; remainingMonths?: number } | undefined;
+  Pricing: { selectedMonth?: number; remainingMonths?: number; couponCode?: string } | undefined;
   Course: { courseId?: string; initialTab?: 'overview' | 'syllabus' | 'pricing' | 'faqs' } | undefined;
   Garbhadhaan: undefined;
   ProfileSettings: undefined;
@@ -67,9 +67,9 @@ export type AppStackParamList = {
   FertilityRecipes: undefined;
   BeejDailyProgress: undefined;
   ConceptionPoses: undefined;
-  PregnancyGames: { initialGame?: 'cravings' | 'kick' | 'myths' | 'memory' | 'riddle' } | undefined;
+  PregnancyGames: { initialGame?: 'cravings' | 'kick' | 'kicks' | 'myths' | 'memory' | 'riddle'; activityId?: string; day?: number; title?: string; instructions?: string } | undefined;
   GarbhSanskarLibrary: undefined;
-  GarbhSanskarAudio: undefined;
+  GarbhSanskarAudio: { initialTrack?: any; activityId?: string; day?: number } | undefined;
   PregnancyDetails: undefined;
   WaterIntake: undefined;
   FertilityTracker: undefined;

@@ -215,7 +215,10 @@ export const CourseSwitcherModal: React.FC<CourseSwitcherModalProps> = ({ visibl
                       ) : (
                         <TouchableOpacity
                           style={styles.explorePill}
-                          onPress={() => handleExploreCourse(course.id)}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            handleExploreCourse(course.id);
+                          }}
                         >
                           <Text style={styles.explorePillText}>
                             {isHindi ? 'विवरण देखें ↗' : 'View Course ↗'}

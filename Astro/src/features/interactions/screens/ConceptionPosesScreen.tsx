@@ -67,7 +67,10 @@ export const ConceptionPosesScreen: React.FC = () => {
   useEffect(() => {
     AsyncStorage.getItem(practiceStorageKey)
       .then((raw) => {
-        if (raw) setPracticedTodayIds(JSON.parse(raw));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setPracticedTodayIds(parsed);
+        }
       })
       .catch(() => {});
   }, [practiceStorageKey]);
@@ -177,7 +180,7 @@ export const ConceptionPosesScreen: React.FC = () => {
         ) : (
           filtered.map((pose) => {
             const isExpanded = expandedId === pose.id;
-            const steps = (useHindi ? pose.stepsHi : pose.stepsEn)
+            const steps = String((useHindi ? pose.stepsHi || pose.stepsEn : pose.stepsEn) || '')
               .split('\n')
               .map((s) => s.trim())
               .filter(Boolean);
@@ -193,7 +196,7 @@ export const ConceptionPosesScreen: React.FC = () => {
                   <View style={styles.cardTopRow}>
                     <View style={styles.badge}>
                       <Text style={styles.badgeText}>
-                        {useHindi ? pose.categoryLabelHi : pose.categoryLabelEn}
+                        {useHindi ? (pose.categoryLabelHi || pose.categoryLabelEn) : pose.categoryLabelEn}
                       </Text>
                     </View>
                     <View style={styles.timeRow}>
@@ -207,13 +210,13 @@ export const ConceptionPosesScreen: React.FC = () => {
                     <Image source={{ uri: pose.photoUrl }} style={styles.poseImg} />
                   )}
 
-                  <Text style={styles.cardTitle}>{useHindi ? pose.titleHi : pose.titleEn}</Text>
+                  <Text style={styles.cardTitle}>{useHindi ? (pose.titleHi || pose.titleEn) : pose.titleEn}</Text>
                   <Text style={styles.phaseLine}>
                     {useHindi ? 'उपयुक्त समय: ' : 'Best: '}
-                    {useHindi ? pose.bestPhaseHi : pose.bestPhaseEn}
+                    {useHindi ? (pose.bestPhaseHi || pose.bestPhaseEn) : pose.bestPhaseEn}
                   </Text>
                   <Text style={styles.cardBenefit} numberOfLines={isExpanded ? undefined : 2}>
-                    {useHindi ? pose.benefitHi : pose.benefitEn}
+                    {useHindi ? (pose.benefitHi || pose.benefitEn) : pose.benefitEn}
                   </Text>
                 </TouchableOpacity>
 

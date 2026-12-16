@@ -184,7 +184,7 @@ export const PricingScreen: React.FC<Props> = ({ navigation, route }) => {
 
   // Krishna Coming Business & Urgency Additions
   const [countdownSeconds, setCountdownSeconds] = useState(894);
-  const [couponInput, setCouponInput] = useState('');
+  const [couponInput, setCouponInput] = useState((route?.params as any)?.couponCode || '');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number; message: string } | null>(null);
   const [isVerifyingCoupon, setIsVerifyingCoupon] = useState(false);
   const [showAllFeatures, setShowAllFeatures] = useState(false);
