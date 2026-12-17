@@ -71,9 +71,11 @@ export const authService = {
       id: user.userId || user._id || `usr_${Date.now()}`,
       phone: user.phone || cleaned,
       role: currentRole,
+      assignedCourses: Array.isArray((user as any).assignedCourses) ? (user as any).assignedCourses : [],
     };
 
-    const expiresIn = currentRole === 'admin' || currentRole === 'super_admin' ? '7d' : '24h';
+    const staffRoles: UserRole[] = ['doctor', 'astrologer', 'course_master', 'admin', 'super_admin'];
+    const expiresIn = staffRoles.includes(currentRole) ? '7d' : '24h';
     const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn });
     const refreshToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '30d' });
 
@@ -85,6 +87,8 @@ export const authService = {
         id: user.userId || user._id,
         phone: user.phone || cleaned,
         role: currentRole,
+        assignedCourses: Array.isArray((user as any).assignedCourses) ? (user as any).assignedCourses : [],
+        specialty: (user as any).specialty || '',
         name: user.name || '',
         dob: user.dob || '',
         birth_month: user.birth_month,

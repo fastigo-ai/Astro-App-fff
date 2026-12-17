@@ -104,6 +104,18 @@ export const ProdigyScreen: React.FC<Props> = ({ navigation }) => {
       .catch(() => {});
 
     api
+      .get('/api/v1/subscription/prodigy-profile', {
+        params: userPhone ? { phone: userPhone } : undefined,
+      })
+      .then((res) => {
+        const d = res.data?.data;
+        if (!d) return;
+        if (d.selectedSlab && AGE_SLABS.includes(d.selectedSlab)) setSelectedSlab(d.selectedSlab);
+        if (d.kitOption === 'with_kit' || d.kitOption === 'without_kit') setKitOption(d.kitOption);
+      })
+      .catch(() => {});
+
+    api
       .get('/api/v1/activities/prodigy/progress', {
         params: userPhone ? { phone: userPhone } : undefined,
       })

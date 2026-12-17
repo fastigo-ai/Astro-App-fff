@@ -8,6 +8,22 @@ import {
   PaymentsCollection,
 } from '../../shared/db/dbStore';
 import { paymentService } from '../payment/payment.service';
+import { emitToInbox, emitToRoom } from '../../shared/services/realtimeWs.service';
+
+function mapBeejCategoryToDoctorCategory(cat: string): string {
+  switch (cat) {
+    case 'ayurvedic':
+      return 'ayurveda';
+    case 'lifestyle_diet':
+      return 'dietician';
+    case 'live_yoga':
+      return 'yoga';
+    case 'astrological':
+      return 'astrologer';
+    default:
+      return 'general';
+  }
+}
 
 const DEFAULT_BEEJ_PLANS: IBeejConsultationPlan[] = [
   {
@@ -282,6 +298,7 @@ export const beejConsultationsController = {
         phone,
         userName: userName || 'Beej Sanskar Member',
         category,
+        doctorCategory: mapBeejCategoryToDoctorCategory(category),
         callMode: callMode === 'call' ? 'call' : 'video',
         preferredDate: preferredDate || '',
         preferredSlot: preferredSlot || '',
@@ -290,7 +307,11 @@ export const beejConsultationsController = {
         selectedFocus: Array.isArray(selectedFocus) ? selectedFocus : [],
         coupleDetails: coupleDetails || undefined,
         status: 'pending',
-      });
+      } as any);
+
+      const docCat = mapBeejCategoryToDoctorCategory(category);
+      emitToInbox(`inbox:doctor:${docCat}`, 'NEW_CONSULTATION', created);
+      emitToInbox('inbox:doctor:all', 'NEW_CONSULTATION', created);
 
       return res.status(201).json({
         success: true,
@@ -303,15 +324,28 @@ export const beejConsultationsController = {
   },
 
   // Admin handlers
-  adminGetAll: async (_req: Request, res: Response, next: NextFunction) => {
+  adminGetAll: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const plans = ensureBeejPlansSeeded();
       const purchases = BeejConsultationPurchasesCollection.read().sort((a, b) =>
         String(b.purchasedAt || '').localeCompare(String(a.purchasedAt || ''))
       );
-      const requests = BeejConsultationRequestsCollection.read().sort((a, b) =>
+      let requests = BeejConsultationRequestsCollection.read().sort((a, b) =>
         String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
       );
+
+      if (req.user?.role === 'doctor') {
+        const docSpec = (req.user.specialty || 'general').trim().toLowerCase();
+        requests = requests.filter((r: any) => {
+          if (r.assignedDoctorPhone && r.assignedDoctorPhone === req.user?.phone) return true;
+          if (!r.assignedDoctorPhone) {
+            const reqDocCat = (r.doctorCategory || mapBeejCategoryToDoctorCategory(r.category)).toLowerCase();
+            return docSpec === 'general' || reqDocCat === docSpec;
+          }
+          return false;
+        });
+      }
+
       return res.status(200).json({
         success: true,
         data: { plans, purchases, requests },
@@ -432,14 +466,43 @@ export const beejConsultationsController = {
           ...(remediesNotes !== undefined ? { remediesNotes } : {}),
           ...(astrologyReportUrl !== undefined ? { astrologyReportUrl } : {}),
           ...(adminNotes !== undefined ? { adminNotes } : {}),
-        }
+          ...(req.user?.role === 'doctor'
+            ? {
+                assignedDoctorPhone: req.user.phone,
+                assignedDoctorName: req.user.name || req.user.phone,
+              }
+            : {}),
+        } as any
       );
+
+      emitToRoom(`consultation:${id}`, 'CONSULTATION_UPDATED', updated);
+      emitToInbox('inbox:doctor:all', 'CONSULTATION_UPDATED', updated);
 
       return res.status(200).json({
         success: true,
         message: 'Consultation request updated',
         data: updated,
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  adminClaimRequest: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id);
+      const staffPhone = String(req.body?.staffPhone || req.user?.phone || '');
+      const staffName = String(req.body?.staffName || req.user?.name || staffPhone || 'Doctor');
+      const updated = await BeejConsultationRequestsCollection.upsert(
+        { id },
+        {
+          assignedDoctorPhone: staffPhone,
+          assignedDoctorName: staffName,
+        } as any
+      );
+      emitToRoom(`consultation:${id}`, 'THREAD_CLAIMED', updated);
+      emitToInbox('inbox:doctor:all', 'CONSULTATION_UPDATED', updated);
+      return res.status(200).json({ success: true, data: updated });
     } catch (error) {
       next(error);
     }

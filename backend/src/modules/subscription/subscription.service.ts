@@ -1,4 +1,10 @@
-import { executeAcidTransaction } from '../../shared/db/dbStore';
+import {
+  executeAcidTransaction,
+  PaymentsCollection,
+  SubscriptionsCollection,
+  UserJourneysCollection,
+} from '../../shared/db/dbStore';
+import { normalizePhoneNumber } from '../../shared/utils/dateUtils';
 import { paymentRepository } from '../payment/payment.repository';
 import { razorpayService } from '../payment/payment.service';
 import {
@@ -282,15 +288,67 @@ export const subscriptionService = {
     return { status: 'trial', trialDays: 3 };
   },
 
+  async getPostNatalProfile(phone: string) {
+    const journey = (await subscriptionRepository.findJourneyByPhone(phone)) as any;
+    const pn = journey?.postNatalTrackers || {};
+    return {
+      motherName: journey?.post_natal_mother_name || pn.motherName || journey?.name || '',
+      deliveryDate: journey?.delivery_date || pn.deliveryDate || '',
+      deliveryType: (journey?.delivery_type || pn.deliveryType || 'normal') as 'normal' | 'c_section',
+    };
+  },
+
   async savePostNatalProfile(
     phone: string,
     payload: { motherName: string; deliveryDate: string; deliveryType: 'normal' | 'c_section' }
   ) {
+    const existing = (await subscriptionRepository.findJourneyByPhone(phone)) as any;
+    const prevPn = existing?.postNatalTrackers || {};
     return subscriptionRepository.upsertJourney(phone, {
       post_natal_mother_name: payload.motherName,
       delivery_date: payload.deliveryDate,
       delivery_type: payload.deliveryType,
-    });
+      postNatalTrackers: {
+        ...prevPn,
+        motherName: payload.motherName,
+        deliveryDate: payload.deliveryDate,
+        deliveryType: payload.deliveryType,
+        updatedAt: new Date().toISOString(),
+      },
+    } as any);
+  },
+
+  async getProdigyProfile(phone: string) {
+    const journey = (await subscriptionRepository.findJourneyByPhone(phone)) as any;
+    const pr = journey?.prodigyProgress || {};
+    return {
+      childName: journey?.prodigy_child_name || pr.childName || '',
+      childDob: journey?.prodigy_child_dob || pr.childDob || '',
+      selectedSlab: journey?.prodigy_age_slab || pr.selectedSlab || '0–6 months',
+      kitOption: (journey?.prodigy_kit_option || pr.kitOption || 'with_kit') as 'with_kit' | 'without_kit',
+    };
+  },
+
+  async saveProdigyProfile(
+    phone: string,
+    payload: { childName: string; childDob?: string; selectedSlab: string; kitOption: 'with_kit' | 'without_kit' }
+  ) {
+    const existing = (await subscriptionRepository.findJourneyByPhone(phone)) as any;
+    const prevPr = existing?.prodigyProgress || {};
+    return subscriptionRepository.upsertJourney(phone, {
+      prodigy_child_name: payload.childName,
+      prodigy_child_dob: payload.childDob || '',
+      prodigy_age_slab: payload.selectedSlab,
+      prodigy_kit_option: payload.kitOption,
+      prodigyProgress: {
+        ...prevPr,
+        childName: payload.childName,
+        childDob: payload.childDob || prevPr.childDob || '',
+        selectedSlab: payload.selectedSlab,
+        kitOption: payload.kitOption,
+        updatedAt: new Date().toISOString(),
+      },
+    } as any);
   },
 
   async subscribe(params: {
@@ -469,6 +527,116 @@ export const subscriptionService = {
     if (filtered.length === existing.length) return false;
     programSchemeRepository.replaceAll(filtered);
     return true;
+  },
+
+  async getInvoices(phone: string) {
+    const normPhone = normalizePhoneNumber(phone) || phone;
+    const journey = UserJourneysCollection.read().find(
+      (u) => !u.is_deleted && (normalizePhoneNumber(u.phone) || u.phone) === normPhone
+    );
+    const allPrograms = programSchemeRepository.findAll();
+    const programTitleMap = new Map<string, string>(
+      allPrograms.map((p: any) => [String(p.id), String(p.title || p.id)])
+    );
+
+    const userSubs = SubscriptionsCollection.read().filter(
+      (s: any) => !s.is_deleted && (normalizePhoneNumber(s.phone) || s.phone) === normPhone
+    );
+    const userPayments = PaymentsCollection.read().filter(
+      (p: any) => !p.is_deleted && (normalizePhoneNumber(p.phone) || p.phone) === normPhone
+    );
+
+    const paymentById = new Map<string, any>();
+    for (const p of userPayments) {
+      if (p.paymentId) paymentById.set(String(p.paymentId), p);
+    }
+
+    const usedPaymentIds = new Set<string>();
+    const invoices: any[] = [];
+
+    const buildGstBreakdown = (totalAmount: number) => {
+      const total = Math.max(0, Number(totalAmount) || 0);
+      const taxableAmount = Number((total / 1.18).toFixed(2));
+      const gstTotal = Number((total - taxableAmount).toFixed(2));
+      const cgst = Number((gstTotal / 2).toFixed(2));
+      const sgst = Number((gstTotal - cgst).toFixed(2));
+      return { totalAmount: total, taxableAmount, cgst, sgst, gstRate: 18 };
+    };
+
+    for (const sub of userSubs as any[]) {
+      const linkedPayment = sub.paymentId ? paymentById.get(String(sub.paymentId)) : undefined;
+      if (linkedPayment?.paymentId) usedPaymentIds.add(String(linkedPayment.paymentId));
+
+      const rawAmount = Number(linkedPayment?.amount ?? sub.amount ?? 0);
+      const paidAt = linkedPayment?.createdAt || sub.startDate || sub.createdAt || new Date().toISOString();
+      const dateToken = String(paidAt).slice(0, 10).replace(/-/g, '') || '20260101';
+      const suffix = String(sub.paymentId || sub.orderId || sub.id || '000001')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .slice(-6)
+        .toUpperCase();
+      const programId = String(sub.programId || 'garbh_sanskar');
+      const programTitle =
+        programTitleMap.get(programId) ||
+        programId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+      invoices.push({
+        id: `inv_${sub.id || suffix}`,
+        invoiceNumber: `INV-AB-${dateToken}-${suffix}`,
+        programId,
+        programTitle,
+        planId: sub.planId || linkedPayment?.planId || `${programId}_plan`,
+        planName: sub.planName || 'Full Program',
+        tier: sub.tier || 'full',
+        durationMonths: sub.durationMonths || 3,
+        durationDays: sub.durationDays || (sub.durationMonths || 3) * 30,
+        paymentId: sub.paymentId || linkedPayment?.paymentId || 'ADMIN_GRANTED',
+        orderId: sub.orderId || linkedPayment?.orderId || 'DIRECT',
+        method: linkedPayment?.method || (sub.paymentId?.startsWith('ADMIN_') ? 'Admin Grant' : 'Razorpay'),
+        status: rawAmount > 0 ? 'PAID' : 'GRANTED',
+        currency: sub.currency || linkedPayment?.currency || 'INR',
+        ...buildGstBreakdown(rawAmount),
+        paidAt,
+        startDate: sub.startDate || paidAt,
+        expiresAt: sub.expiresAt,
+        customerName: journey?.name || 'Valued Parent',
+        customerPhone: journey?.phone || phone,
+      });
+    }
+
+    for (const p of userPayments as any[]) {
+      if (p.paymentId && usedPaymentIds.has(String(p.paymentId))) continue;
+      const paidAt = p.createdAt || new Date().toISOString();
+      const dateToken = String(paidAt).slice(0, 10).replace(/-/g, '') || '20260101';
+      const suffix = String(p.paymentId || p.orderId || p.id || '000001')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .slice(-6)
+        .toUpperCase();
+      invoices.push({
+        id: `inv_${p.id || suffix}`,
+        invoiceNumber: `INV-AB-${dateToken}-${suffix}`,
+        programId: p.planId || 'course',
+        programTitle: p.planId ? String(p.planId).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'AstroBaby Course / Add-on',
+        planId: p.planId || 'standard',
+        planName: p.planId || 'Course Payment',
+        tier: 'full',
+        durationMonths: 3,
+        durationDays: 90,
+        paymentId: p.paymentId || 'VERIFIED',
+        orderId: p.orderId || 'ORDER',
+        method: p.method || 'Razorpay',
+        status: 'PAID',
+        currency: p.currency || 'INR',
+        ...buildGstBreakdown(Number(p.amount || 0)),
+        paidAt,
+        startDate: paidAt,
+        expiresAt: null,
+        customerName: journey?.name || 'Valued Parent',
+        customerPhone: journey?.phone || phone,
+      });
+    }
+
+    invoices.sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
+    return invoices;
   },
 };
 

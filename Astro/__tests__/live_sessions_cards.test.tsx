@@ -15,6 +15,7 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       canGoBack: () => true,
     }),
+    useFocusEffect: jest.fn(),
   };
 });
 

@@ -146,7 +146,8 @@ export const supportController = {
       const { status, category } = req.query;
       const filtered = supportService.adminListTickets(
         status as string | undefined,
-        category as string | undefined
+        category as string | undefined,
+        req.user
       );
 
       return res.status(200).json({
@@ -176,7 +177,8 @@ export const supportController = {
       const updated = await supportService.adminReplyTicket(
         ticketId,
         replyText,
-        adminName || senderName || assignedAdmin
+        adminName || senderName || assignedAdmin || req.user?.name,
+        req.user?.phone
       );
 
       if (!updated) {
@@ -193,6 +195,21 @@ export const supportController = {
       });
     } catch (error: any) {
       console.error('[SupportController] adminReplyTicket error:', error);
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  claimTicket: async (req: Request, res: Response) => {
+    try {
+      const ticketId = String(req.params.id);
+      const staffName = String(req.body?.staffName || req.user?.name || req.user?.phone || 'Doctor');
+      const staffPhone = String(req.body?.staffPhone || req.user?.phone || '');
+      const updated = await supportService.claimTicket(ticketId, staffName, staffPhone);
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Ticket not found' });
+      }
+      return res.status(200).json({ success: true, data: updated });
+    } catch (error: any) {
       return res.status(500).json({ success: false, error: error.message });
     }
   },

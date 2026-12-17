@@ -21,7 +21,6 @@ const { width } = Dimensions.get('window');
 
 const MENU_ITEMS = [
   { id: 'doctor', icon: '👨‍⚕️', title: 'Details of your Doctor', color: '#84FAB0' },
-  { id: 'refer', icon: '🎁', title: 'Refer & Earn Rewards', color: '#FF7B89' },
   { id: 'kundli', icon: '✨', title: 'My Garbh Kundli & Horoscope', color: '#A18CD1' },
   { id: 'live', icon: '📹', title: 'Live Doctor Masterclasses', color: '#EF4444' },
   { id: 'mother', icon: '👩', title: 'Details of Pregnant Woman', color: '#FF9A9E' },
@@ -194,8 +193,6 @@ export const ProfileSettingsScreen: React.FC<any> = ({ navigation: propNavigatio
                   navigation.navigate('FatherProfile');
                 } else if (item.id === 'doctor') {
                   navigation.navigate('MedicalProfile');
-                } else if (item.id === 'refer') {
-                  navigation.navigate('ReferEarn');
                 } else if (item.id === 'kundli') {
                   navigation.navigate('Kundli');
                 } else if (item.id === 'live') {

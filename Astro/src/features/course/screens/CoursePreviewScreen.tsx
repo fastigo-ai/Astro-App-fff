@@ -1639,7 +1639,9 @@ export const CoursePreviewScreen = () => {
                 <Sparkles size={13} color="#92400E" style={{ marginRight: 5 }} />
                 <Text style={styles.thoughtHeaderPillText}>Thought of the day</Text>
               </View>
-              <Text style={styles.thoughtDateText}>11th Nov &apos;26</Text>
+              <Text style={styles.thoughtDateText}>
+                {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
+              </Text>
             </View>
             <Text style={styles.thoughtBodyText}>
               भाई-बहन का रिश्ता बचपन की यादों, निस्वार्थ स्नेह और जीवनभर साथ निभाने वाले विश्वास से संवरता है।

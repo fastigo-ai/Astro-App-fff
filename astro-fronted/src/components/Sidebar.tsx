@@ -19,79 +19,107 @@ import {
   Megaphone,
   Stethoscope,
   Wrench,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
-const NAV_ITEMS = [
+type NavItem = {
+  label: string;
+  href: string;
+  icon: any;
+  roles?: string[];
+};
+
+const NAV_ITEMS: NavItem[] = [
   {
     label: 'Overview',
     href: '/dashboard',
     icon: LayoutDashboard,
+    roles: ['doctor', 'astrologer', 'course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Courses & Duration',
     href: '/dashboard/courses',
     icon: BookOpen,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Tools & Course Linking',
     href: '/dashboard/tools',
     icon: Wrench,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Monthly & Daily Activities',
     href: '/dashboard/activities',
     icon: CalendarDays,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Daily Care Notes',
     href: '/dashboard/care-notes',
     icon: FileHeart,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Live Zoom Meetings',
     href: '/dashboard/live-zoom',
     icon: Video,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Astrology Consults',
     href: '/dashboard/astrology',
     icon: Sparkles,
+    roles: ['astrologer', 'admin', 'super_admin'],
   },
   {
     label: 'Beej Consultations',
     href: '/dashboard/beej-consultations',
     icon: Stethoscope,
+    roles: ['doctor', 'admin', 'super_admin'],
   },
   {
     label: 'Recorded Videos & LMS',
     href: '/dashboard/recorded',
     icon: PlayCircle,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Users & Subscriptions',
     href: '/dashboard/users',
     icon: Users,
+    roles: ['doctor', 'admin', 'super_admin'],
+  },
+  {
+    label: 'Roles & Staff',
+    href: '/dashboard/roles',
+    icon: ShieldCheck,
+    roles: ['admin', 'super_admin'],
   },
   {
     label: 'Support Tickets',
     href: '/dashboard/support',
     icon: LifeBuoy,
+    roles: ['doctor', 'admin', 'super_admin'],
   },
   {
     label: 'Delivered Babies',
     href: '/dashboard/delivered-babies',
     icon: Baby,
+    roles: ['admin', 'super_admin'],
   },
   {
     label: 'Content CMS',
     href: '/dashboard/content',
     icon: Library,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Community & Alerts',
     href: '/dashboard/community',
     icon: Megaphone,
+    roles: ['admin', 'super_admin'],
   },
 ];
 
@@ -120,7 +148,7 @@ export default function Sidebar() {
 
       {/* Navigation Links */}
       <nav className="flex-1 p-3 space-y-1">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user?.role || 'admin')).map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
           return (
@@ -145,16 +173,30 @@ export default function Sidebar() {
         <div className="flex items-center justify-between mb-3">
           <div className="truncate">
             <p className="text-xs text-slate-400">Signed in as</p>
-            <p className="text-sm font-semibold text-slate-200 truncate">{user?.phone || 'Administrator'}</p>
+            <p className="text-sm font-semibold text-slate-200 truncate">{user?.name || user?.phone || 'Administrator'}</p>
           </div>
           <span
             className={`px-2 py-0.5 text-xs rounded-full font-semibold uppercase ${
               user?.role === 'super_admin'
                 ? 'bg-purple-900/80 text-purple-200 border border-purple-500/40'
-                : 'bg-amber-900/80 text-amber-200 border border-amber-500/40'
+                : user?.role === 'doctor'
+                  ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/40'
+                  : user?.role === 'astrologer'
+                    ? 'bg-indigo-900/80 text-indigo-200 border border-indigo-500/40'
+                    : user?.role === 'course_master'
+                      ? 'bg-sky-900/80 text-sky-200 border border-sky-500/40'
+                      : 'bg-amber-900/80 text-amber-200 border border-amber-500/40'
             }`}
           >
-            {user?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
+            {user?.role === 'super_admin'
+              ? 'Super Admin'
+              : user?.role === 'doctor'
+                ? 'Doctor'
+                : user?.role === 'astrologer'
+                  ? 'Astrologer'
+                  : user?.role === 'course_master'
+                    ? 'Course Master'
+                    : 'Admin'}
           </span>
         </div>
 

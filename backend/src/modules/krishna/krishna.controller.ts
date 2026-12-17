@@ -156,7 +156,11 @@ export const krishnaController = {
 
   getMedicalProfile: async (req: Request, res: Response) => {
     try {
-      const userId = (req as any).user?.userId || 'usr_guest';
+      const userId =
+        (req as any).user?.userId ||
+        (req as any).user?.phone ||
+        (req as any).user?.id ||
+        'usr_guest';
       const data = await krishnaService.getMedicalProfile(userId);
       return res.status(200).json({ success: true, data });
     } catch (err: any) {
@@ -166,7 +170,11 @@ export const krishnaController = {
 
   updateMedicalProfile: async (req: Request, res: Response) => {
     try {
-      const userId = (req as any).user?.userId || 'usr_guest';
+      const userId =
+        (req as any).user?.userId ||
+        (req as any).user?.phone ||
+        (req as any).user?.id ||
+        'usr_guest';
       const updated = await krishnaService.updateMedicalProfile(userId, req.body);
       return res.status(200).json({
         success: true,

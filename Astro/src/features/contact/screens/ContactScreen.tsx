@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
+import { DashboardFaqSection } from '~/features/dashboard/components/DashboardFaqSection';
 
 export const ContactScreen = () => {
   const navigation = useNavigation();
@@ -122,6 +123,10 @@ export const ContactScreen = () => {
           >
             <Text style={styles.actionButtonText}>{submitting ? 'Sending...' : 'Request Callback'}</Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={{ marginHorizontal: -16, marginTop: 8 }}>
+          <DashboardFaqSection screen="all" />
         </View>
       </ScrollView>
     </View>

@@ -36,7 +36,7 @@ import {
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Astrology'>;
 
-export const AstrologyScreen: React.FC<Props> = ({ navigation }) => {
+export const AstrologyScreen: React.FC<Props> = ({ navigation, route }) => {
   const isSubscribed = useAuthStore((s) => s.isProgramSubscribed('astrology'));
   const [withKundaliPdf, setWithKundaliPdf] = useState(true);
   const [partner1Name, setPartner1Name] = useState('');
@@ -100,7 +100,14 @@ export const AstrologyScreen: React.FC<Props> = ({ navigation }) => {
             if (rec.partner2Pob) setPartner2Pob(rec.partner2Pob);
             if (rec.questions) setQuestions(rec.questions);
             if (typeof rec.withKundaliPdf === 'boolean') setWithKundaliPdf(rec.withKundaliPdf);
+            if (isSubscribed && !(route as any)?.params?.editForm) {
+              navigation.replace('AstrologyChat');
+            }
+          } else if (isSubscribed && !(route as any)?.params?.editForm) {
+            navigation.replace('AstrologyChat');
           }
+        } else if (isSubscribed && !(route as any)?.params?.editForm) {
+          navigation.replace('AstrologyChat');
         }
       })
       .catch(() => {});

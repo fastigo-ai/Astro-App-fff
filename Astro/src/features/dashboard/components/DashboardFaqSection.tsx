@@ -13,17 +13,20 @@ import {
   Plus,
   Minus,
   Send,
+  Search,
+  X,
 } from 'lucide-react-native';
 import { api } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
 import { useDynamicFaqs, DynamicFaqItem } from '~/shared/hooks/useDynamicFaqs';
 
-export const DashboardFaqSection: React.FC = () => {
+export const DashboardFaqSection: React.FC<{ screen?: string }> = ({ screen = 'dashboard' }) => {
   const { i18n } = useTranslation();
   const isHindi = i18n.language === 'hi';
   const user = useAuthStore((s) => s.user);
 
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+  const [searchQuery, setSearchQuery] = useState('');
   const [questionInput, setQuestionInput] = useState('');
   const [submittingQuestion, setSubmittingQuestion] = useState(false);
   const [uiHeader, setUiHeader] = useState({
@@ -83,10 +86,25 @@ export const DashboardFaqSection: React.FC = () => {
   ];
 
   const { faqs, trackFaqAsk, submitUserQuestion } = useDynamicFaqs(
-    'dashboard',
+    screen,
     fallbackFaqs,
     isHindi
   );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredFaqs = normalizedQuery
+    ? faqs.filter(
+        (faq) =>
+          faq.q.toLowerCase().includes(normalizedQuery) ||
+          faq.a.toLowerCase().includes(normalizedQuery)
+      )
+    : faqs;
+
+  useEffect(() => {
+    if (normalizedQuery) {
+      setExpandedIndex(0);
+    }
+  }, [normalizedQuery]);
 
   useEffect(() => {
     api
@@ -147,39 +165,77 @@ export const DashboardFaqSection: React.FC = () => {
         </View>
       </View>
 
+      {/* Search FAQs */}
+      <View style={styles.searchBox}>
+        <Search size={16} color="#64748B" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder={isHindi ? 'कोई भी प्रश्न खोजें...' : 'Search FAQ questions or topics...'}
+          placeholderTextColor="#94A3B8"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <X size={16} color="#64748B" />
+          </TouchableOpacity>
+        )}
+      </View>
+
       {/* Accordion FAQ List */}
       <View style={styles.accordionContainer}>
-        {faqs.map((faq, index) => {
-          const isExpanded = expandedIndex === index;
-          return (
-            <View key={faq.id || index} style={styles.faqCard}>
-              <TouchableOpacity
-                style={styles.questionRow}
-                onPress={() => {
-                  const nextExpanded = isExpanded ? null : index;
-                  setExpandedIndex(nextExpanded);
-                  if (!isExpanded && faq.id) trackFaqAsk(faq.id);
-                }}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.questionText}>{faq.q}</Text>
-                <View style={styles.plusBox}>
-                  {isExpanded ? (
-                    <Minus size={16} color="#0F172A" strokeWidth={2.4} />
-                  ) : (
-                    <Plus size={16} color="#0F172A" strokeWidth={2.4} />
-                  )}
-                </View>
-              </TouchableOpacity>
+        {filteredFaqs.length === 0 ? (
+          <View style={styles.emptySearchCard}>
+            <Text style={styles.emptySearchText}>
+              {isHindi
+                ? `"${searchQuery}" से जुड़ा कोई प्रश्न नहीं मिला।`
+                : `No FAQ matched "${searchQuery}".`}
+            </Text>
+            <TouchableOpacity
+              style={styles.askSearchedBtn}
+              onPress={() => {
+                setQuestionInput(searchQuery);
+                setSearchQuery('');
+              }}
+            >
+              <Text style={styles.askSearchedBtnText}>
+                {isHindi ? 'यह प्रश्न हमारी टीम से पूछें' : 'Ask this question to our team →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          filteredFaqs.map((faq, index) => {
+            const isExpanded = expandedIndex === index;
+            return (
+              <View key={faq.id || index} style={styles.faqCard}>
+                <TouchableOpacity
+                  style={styles.questionRow}
+                  onPress={() => {
+                    const nextExpanded = isExpanded ? null : index;
+                    setExpandedIndex(nextExpanded);
+                    if (!isExpanded && faq.id) trackFaqAsk(faq.id);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.questionText}>{faq.q}</Text>
+                  <View style={styles.plusBox}>
+                    {isExpanded ? (
+                      <Minus size={16} color="#0F172A" strokeWidth={2.4} />
+                    ) : (
+                      <Plus size={16} color="#0F172A" strokeWidth={2.4} />
+                    )}
+                  </View>
+                </TouchableOpacity>
 
-              {isExpanded && (
-                <View style={styles.answerBox}>
-                  <Text style={styles.answerText}>{faq.a}</Text>
-                </View>
-              )}
-            </View>
-          );
-        })}
+                {isExpanded && (
+                  <View style={styles.answerBox}>
+                    <Text style={styles.answerText}>{faq.a}</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })
+        )}
       </View>
 
       {/* Ask a Question Box */}
@@ -364,5 +420,50 @@ const styles = StyleSheet.create({
     backgroundColor: '#BE123C',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#0F172A',
+    paddingVertical: 2,
+  },
+  emptySearchCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+  },
+  emptySearchText: {
+    fontSize: 13,
+    color: '#475569',
+    textAlign: 'center',
+  },
+  askSearchedBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#FFF1F2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  askSearchedBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#BE123C',
   },
 });

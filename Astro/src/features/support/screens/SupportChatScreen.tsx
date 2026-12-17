@@ -17,6 +17,7 @@ import { ArrowLeft, Send, Headphones, ShieldCheck, MessageCircle, Clock, CheckCi
 import { useAuthStore } from '~/store/useAuthStore';
 import { api } from '~/shared/api';
 import { useTranslation } from 'react-i18next';
+import { useRealtimeChat } from '~/shared/hooks/useRealtimeChat';
 
 interface ChatMessage {
   id: string;
@@ -33,6 +34,14 @@ const CATEGORIES = [
   { id: 'general', label: '🌸 General Support' },
 ];
 
+const DOCTOR_CATEGORIES = [
+  { id: 'gynecologist', label: 'Gynaecologist' },
+  { id: 'ayurveda', label: 'Ayurveda' },
+  { id: 'dietician', label: 'Dietician' },
+  { id: 'yoga', label: 'Prenatal Yoga' },
+  { id: 'pediatrician', label: 'Pediatrician' },
+];
+
 export const SupportChatScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
@@ -43,6 +52,7 @@ export const SupportChatScreen: React.FC = () => {
   const scrollViewRef = useRef<ScrollView>(null);
 
   const [selectedCategory, setSelectedCategory] = useState('payment');
+  const [selectedDoctorCategory, setSelectedDoctorCategory] = useState('gynecologist');
   const [inputText, setInputText] = useState('');
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -90,6 +100,21 @@ export const SupportChatScreen: React.FC = () => {
     fetchTickets();
   }, []);
 
+  useRealtimeChat(activeTicketId ? [`support:${activeTicketId}`] : [], (evt) => {
+    if (evt.type === 'NEW_MESSAGE' && evt.data?.message) {
+      const incoming = evt.data.message as ChatMessage;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === incoming.id)) return prev;
+        return [...prev, incoming];
+      });
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    } else if (evt.type === 'THREAD_CLAIMED' && evt.data?.messages) {
+      setMessages(evt.data.messages);
+    }
+  });
+
   const handleSendMessage = async () => {
     if (!inputText.trim()) return;
 
@@ -124,7 +149,8 @@ export const SupportChatScreen: React.FC = () => {
           userPhone: user?.phone || '',
           userName: user?.name || 'User',
           category: selectedCategory,
-          subject: `Issue regarding ${selectedCategory}`,
+          doctorCategory: selectedCategory === 'medical' ? selectedDoctorCategory : undefined,
+          subject: `Issue regarding ${selectedCategory === 'medical' ? selectedDoctorCategory : selectedCategory}`,
           initialMessage: userMsg.text,
         });
 
@@ -207,6 +233,36 @@ export const SupportChatScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {selectedCategory === 'medical' && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.categoryScroll, { paddingTop: 6 }]}
+          >
+            {DOCTOR_CATEGORIES.map((doc) => (
+              <TouchableOpacity
+                key={doc.id}
+                style={[
+                  styles.categoryChip,
+                  { paddingVertical: 5, paddingHorizontal: 10 },
+                  selectedDoctorCategory === doc.id && { backgroundColor: '#059669', borderColor: '#059669' },
+                ]}
+                onPress={() => setSelectedDoctorCategory(doc.id)}
+              >
+                <Text
+                  style={[
+                    styles.categoryChipText,
+                    { fontSize: 11.5 },
+                    selectedDoctorCategory === doc.id && styles.categoryChipTextActive,
+                  ]}
+                >
+                  {doc.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       {/* Messages Scroll Area */}

@@ -394,7 +394,16 @@ function inferActivityContentType(act: any): ActivityContentType {
 }
 
 export default function DailyActivitiesPage() {
-  const [selectedCourse, setSelectedCourse] = useState<string>('parenting');
+  const currentUser = api.getStoredUser();
+  const assignedCourses: string[] =
+    currentUser?.role === 'course_master' && Array.isArray(currentUser?.assignedCourses)
+      ? currentUser.assignedCourses
+      : [];
+  const availableCourses =
+    assignedCourses.length > 0
+      ? COURSE_LIST.filter((c) => assignedCourses.includes(c.id))
+      : COURSE_LIST;
+  const [selectedCourse, setSelectedCourse] = useState<string>(availableCourses[0]?.id || 'parenting');
   const [courseActivities, setCourseActivities] = useState<any[]>([]);
   const [courseActivitiesLoaded, setCourseActivitiesLoaded] = useState(false);
   const [courseActivitiesLoading, setCourseActivitiesLoading] = useState(true);
@@ -567,7 +576,7 @@ export default function DailyActivitiesPage() {
       const dayParam = Number(params.get('day'));
       const tabParam = params.get('tab');
 
-      if (cid && COURSE_LIST.some((c) => c.id === cid)) {
+      if (cid && availableCourses.some((c) => c.id === cid)) {
         setSelectedCourse(cid);
         const firstCat = (COURSE_CATEGORIES_MAP[cid] || [])[0]?.category;
         if (cat) {
@@ -1425,7 +1434,7 @@ export default function DailyActivitiesPage() {
                 }}
                 className="px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50/60 text-xs font-extrabold text-teal-900 focus:ring-2 focus:ring-teal-500 outline-none"
               >
-                {COURSE_LIST.map((c) => (
+                {availableCourses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>

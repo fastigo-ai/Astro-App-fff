@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
+import { useRealtimeSocket } from '@/lib/useRealtimeSocket';
 import {
   Stethoscope,
   Utensils,
@@ -88,6 +89,12 @@ export default function BeejConsultationsAdminPage() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  useRealtimeSocket(['inbox:doctor:all'], (evt) => {
+    if (evt.type === 'NEW_CONSULTATION' || evt.type === 'CONSULTATION_UPDATED' || evt.type === 'THREAD_CLAIMED') {
+      loadAll();
+    }
+  });
 
   const showToast = (msg: string) => {
     setStatusMsg(msg);
@@ -459,17 +466,38 @@ export default function BeejConsultationsAdminPage() {
                           </p>
                         </div>
                       </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                          req.status === 'completed'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : req.status === 'scheduled'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {req.status || 'pending'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {req.assignedDoctorName ? (
+                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            Assigned: {req.assignedDoctorName}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={async () => {
+                              try {
+                                await api.claimBeejConsultationRequest(req.id);
+                                await loadAll();
+                              } catch (err: any) {
+                                setErrorMsg(err?.message || 'Failed to claim consultation');
+                              }
+                            }}
+                            className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+                          >
+                            Claim Request
+                          </button>
+                        )}
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                            req.status === 'completed'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : req.status === 'scheduled'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {req.status || 'pending'}
+                        </span>
+                      </div>
                     </div>
 
                     {req.notes && (

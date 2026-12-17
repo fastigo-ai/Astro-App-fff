@@ -261,3 +261,18 @@ jest.mock('react-native-razorpay', () => ({
   }),
 }));
 
+// Mock react-native-google-cast native SDK
+jest.mock('react-native-google-cast', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: { showCastDialog: jest.fn(), getCastState: jest.fn() },
+    CastButton: View,
+    useRemoteMediaClient: () => null,
+    useCastSession: () => null,
+    useDevices: () => [],
+    CastContext: { showCastDialog: jest.fn(), getCastState: jest.fn() },
+  };
+});
+

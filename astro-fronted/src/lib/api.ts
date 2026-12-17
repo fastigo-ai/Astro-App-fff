@@ -4,7 +4,9 @@ export interface AdminUser {
   id?: string;
   phone: string;
   name?: string;
-  role: 'user' | 'admin' | 'super_admin';
+  role: 'user' | 'doctor' | 'astrologer' | 'course_master' | 'admin' | 'super_admin';
+  assignedCourses?: string[];
+  specialty?: string;
 }
 
 class ApiClient {
@@ -176,10 +178,31 @@ class ApiClient {
     return this.request<{ success: boolean; count: number; data: any[] }>('/admin/users');
   }
 
-  async assignRole(phone: string, role: 'user' | 'admin' | 'super_admin') {
+  async assignRole(
+    phone: string,
+    role: 'user' | 'doctor' | 'astrologer' | 'course_master' | 'admin' | 'super_admin',
+    assignedCourses?: string[]
+  ) {
     return this.request('/admin/roles/assign', {
       method: 'POST',
-      body: JSON.stringify({ phone, role }),
+      body: JSON.stringify({ phone, role, assignedCourses }),
+    });
+  }
+
+  async listStaff() {
+    return this.request<{ success: boolean; count: number; data: any[] }>('/admin/staff');
+  }
+
+  async createStaff(data: {
+    phone: string;
+    name?: string;
+    role: 'doctor' | 'astrologer' | 'course_master' | 'admin';
+    assignedCourses?: string[];
+    specialty?: string;
+  }) {
+    return this.request<{ success: boolean; data: any }>('/admin/staff/create', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   }
 
@@ -382,6 +405,12 @@ class ApiClient {
     });
   }
 
+  async claimTicket(ticketId: string) {
+    return this.request<{ success: boolean; data: any }>(`/admin/support/tickets/${ticketId}/claim`, {
+      method: 'POST',
+    });
+  }
+
   // ==========================
   // 7. Delivered Babies Showcase
   // ==========================
@@ -572,6 +601,12 @@ class ApiClient {
     return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/requests/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
+    });
+  }
+
+  async claimBeejConsultationRequest(id: string) {
+    return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/requests/${id}/claim`, {
+      method: 'POST',
     });
   }
 

@@ -18,6 +18,7 @@ import {
   NativeModules,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import {
@@ -229,6 +230,49 @@ export const CourseScreen: React.FC = () => {
 
   // Modern Blinkit-Grade Razorpay Payment Checkout State
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [postNatalMotherName, setPostNatalMotherName] = useState(user?.name || '');
+  const [postNatalDeliveryDate, setPostNatalDeliveryDate] = useState('');
+  const [postNatalDeliveryType, setPostNatalDeliveryType] = useState<'normal' | 'c_section'>('normal');
+  const [showPostNatalDatePicker, setShowPostNatalDatePicker] = useState(false);
+  const [postNatalPickerDate, setPostNatalPickerDate] = useState(new Date());
+  const [savingPostNatal, setSavingPostNatal] = useState(false);
+  const [prodigyChildName, setProdigyChildName] = useState('');
+  const [prodigyAgeSlab, setProdigyAgeSlab] = useState('0–6 months');
+  const [prodigyKitOption, setProdigyKitOption] = useState<'with_kit' | 'without_kit'>('with_kit');
+
+  useEffect(() => {
+    if (program.id === 'post_natal') {
+      api
+        .get('/api/v1/subscription/post-natal-profile', {
+          params: user?.phone ? { phone: user.phone } : undefined,
+        })
+        .then((res) => {
+          const d = res.data?.data;
+          if (!d) return;
+          if (d.motherName) setPostNatalMotherName(d.motherName);
+          if (d.deliveryDate) setPostNatalDeliveryDate(d.deliveryDate);
+          if (d.deliveryType === 'normal' || d.deliveryType === 'c_section') {
+            setPostNatalDeliveryType(d.deliveryType);
+          }
+        })
+        .catch(() => {});
+    } else if (program.id === 'prodigy') {
+      api
+        .get('/api/v1/subscription/prodigy-profile', {
+          params: user?.phone ? { phone: user.phone } : undefined,
+        })
+        .then((res) => {
+          const d = res.data?.data;
+          if (!d) return;
+          if (d.childName) setProdigyChildName(d.childName);
+          if (d.selectedSlab) setProdigyAgeSlab(d.selectedSlab);
+          if (d.kitOption === 'with_kit' || d.kitOption === 'without_kit') {
+            setProdigyKitOption(d.kitOption);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [program.id, user?.phone]);
   const [paymentStep, setPaymentStep] = useState<'options' | 'authorizing' | 'success'>('options');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
   const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm' | 'cred' | 'vpa'>('gpay');
@@ -300,6 +344,54 @@ export const CourseScreen: React.FC = () => {
         (navigation as any).navigate('MainTabs', { screen: 'Subscribed' });
       }
       return;
+    }
+    if (program.id === 'post_natal') {
+      if (!postNatalMotherName.trim() || !postNatalDeliveryDate.trim()) {
+        Alert.alert(
+          'Post-Natal Details Required',
+          "Please fill in the mother's name and delivery date before enrolling in Post-Natal Care."
+        );
+        return;
+      }
+      try {
+        setSavingPostNatal(true);
+        await api.post('/api/v1/subscription/post-natal-profile', {
+          phone: user?.phone,
+          motherName: postNatalMotherName.trim(),
+          deliveryDate: postNatalDeliveryDate.trim(),
+          deliveryType: postNatalDeliveryType,
+        });
+      } catch (err: any) {
+        Alert.alert('Save Error', err?.response?.data?.message || 'Could not save post-natal details.');
+        setSavingPostNatal(false);
+        return;
+      } finally {
+        setSavingPostNatal(false);
+      }
+    }
+    if (program.id === 'prodigy') {
+      if (!prodigyChildName.trim()) {
+        Alert.alert(
+          'Child Details Required',
+          "Please enter your child's name and select their age slab before enrolling in Prodigy."
+        );
+        return;
+      }
+      try {
+        setSavingPostNatal(true);
+        await api.post('/api/v1/subscription/prodigy-profile', {
+          phone: user?.phone,
+          childName: prodigyChildName.trim(),
+          selectedSlab: prodigyAgeSlab,
+          kitOption: prodigyKitOption,
+        });
+      } catch (err: any) {
+        Alert.alert('Save Error', err?.response?.data?.message || 'Could not save child details.');
+        setSavingPostNatal(false);
+        return;
+      } finally {
+        setSavingPostNatal(false);
+      }
     }
     setShowPaymentModal(true);
     processPayment();
@@ -496,6 +588,10 @@ export const CourseScreen: React.FC = () => {
   const handleSuccessDone = () => {
     setShowPaymentModal(false);
     setPaymentStep('options');
+    if (program?.id === 'astrology') {
+      navigation.navigate('AstrologyChat');
+      return;
+    }
     setActiveTab('syllabus');
   };
 
@@ -1107,6 +1203,212 @@ export const CourseScreen: React.FC = () => {
             </View>
           )}
 
+          {program.id === 'post_natal' && !isSubscribed && (
+            <View
+              style={{
+                backgroundColor: '#FFFBEB',
+                borderRadius: 18,
+                padding: 16,
+                marginTop: 14,
+                borderWidth: 1,
+                borderColor: '#FDE68A',
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#78350F', marginBottom: 4 }}>
+                Post-Natal Details (Before Enrollment)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+                Share mother&apos;s delivery details so we can personalise recovery, Loi massage &amp; lactation guidance.
+              </Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#FCD34D',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  color: '#111827',
+                  marginBottom: 10,
+                }}
+                placeholder="Mother's Name"
+                placeholderTextColor="#9CA3AF"
+                value={postNatalMotherName}
+                onChangeText={setPostNatalMotherName}
+              />
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#FCD34D',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 12,
+                  marginBottom: 10,
+                }}
+                onPress={() => setShowPostNatalDatePicker(true)}
+              >
+                <Text style={{ fontSize: 14, color: postNatalDeliveryDate ? '#111827' : '#9CA3AF' }}>
+                  {postNatalDeliveryDate || 'Select Delivery Date'}
+                </Text>
+              </TouchableOpacity>
+              {showPostNatalDatePicker && (
+                <View>
+                  <DateTimePicker
+                    value={postNatalPickerDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    maximumDate={new Date()}
+                    onChange={(_e, selected) => {
+                      if (Platform.OS === 'android') setShowPostNatalDatePicker(false);
+                      if (selected) {
+                        setPostNatalPickerDate(selected);
+                        const dd = String(selected.getDate()).padStart(2, '0');
+                        const mm = String(selected.getMonth() + 1).padStart(2, '0');
+                        setPostNatalDeliveryDate(`${dd}/${mm}/${selected.getFullYear()}`);
+                      }
+                    }}
+                  />
+                  {Platform.OS === 'ios' && (
+                    <TouchableOpacity
+                      onPress={() => setShowPostNatalDatePicker(false)}
+                      style={{
+                        alignSelf: 'flex-end',
+                        backgroundColor: '#B45309',
+                        paddingHorizontal: 14,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Done</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setPostNatalDeliveryType('normal')}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: postNatalDeliveryType === 'normal' ? '#B45309' : '#FDE68A',
+                    backgroundColor: postNatalDeliveryType === 'normal' ? '#FEF3C7' : '#FFFFFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#78350F' }}>
+                    Normal Delivery
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setPostNatalDeliveryType('c_section')}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: postNatalDeliveryType === 'c_section' ? '#B45309' : '#FDE68A',
+                    backgroundColor: postNatalDeliveryType === 'c_section' ? '#FEF3C7' : '#FFFFFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#78350F' }}>
+                    C-Section Delivery
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {program.id === 'prodigy' && !isSubscribed && (
+            <View
+              style={{
+                backgroundColor: '#F0F9FF',
+                borderRadius: 18,
+                padding: 16,
+                marginTop: 14,
+                borderWidth: 1,
+                borderColor: '#BAE6FD',
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0C4A6E', marginBottom: 4 }}>
+                Prodigy Child Details (Before Enrollment)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#0369A1', marginBottom: 12 }}>
+                Share your child&apos;s name, age slab &amp; kit preference for personalised 0–36m activities.
+              </Text>
+              <TextInput
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#7DD3FC',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  color: '#111827',
+                  marginBottom: 10,
+                }}
+                placeholder="Child's Name"
+                placeholderTextColor="#9CA3AF"
+                value={prodigyChildName}
+                onChangeText={setProdigyChildName}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                {['0–6 months', '6–12 months', '12–18 months', '18–24 months', '24–36 months'].map((slab) => (
+                  <TouchableOpacity
+                    key={slab}
+                    onPress={() => setProdigyAgeSlab(slab)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      borderWidth: 1.5,
+                      borderColor: prodigyAgeSlab === slab ? '#0284C7' : '#BAE6FD',
+                      backgroundColor: prodigyAgeSlab === slab ? '#E0F2FE' : '#FFFFFF',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#0C4A6E' }}>{slab}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setProdigyKitOption('with_kit')}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: prodigyKitOption === 'with_kit' ? '#0284C7' : '#BAE6FD',
+                    backgroundColor: prodigyKitOption === 'with_kit' ? '#E0F2FE' : '#FFFFFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0C4A6E' }}>With Activity Kit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setProdigyKitOption('without_kit')}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: prodigyKitOption === 'without_kit' ? '#0284C7' : '#BAE6FD',
+                    backgroundColor: prodigyKitOption === 'without_kit' ? '#E0F2FE' : '#FFFFFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0C4A6E' }}>Without Kit</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           <View style={{ height: 120 }} />
         </View>
       </ScrollView>
@@ -1130,8 +1432,9 @@ export const CourseScreen: React.FC = () => {
         <TouchableOpacity
           style={[
             styles.enrollButton,
-            { backgroundColor: isSubscribed ? '#16A34A' : program.color },
+            { backgroundColor: isSubscribed ? '#16A34A' : program.color, opacity: savingPostNatal ? 0.7 : 1 },
           ]}
+          disabled={savingPostNatal}
           onPress={handleEnrollPress}
         >
           <Text style={styles.enrollButtonText}>

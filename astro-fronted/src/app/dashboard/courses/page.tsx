@@ -59,7 +59,13 @@ export default function CoursesListPage() {
       setLoading(true);
       const res = await api.listCourses();
       if (res.success && res.data) {
-        setCourses(res.data);
+        const currentUser = api.getStoredUser();
+        const assigned = Array.isArray(currentUser?.assignedCourses) ? currentUser.assignedCourses : [];
+        const visibleCourses =
+          currentUser?.role === 'course_master' && assigned.length > 0
+            ? res.data.filter((c: any) => assigned.includes(String(c.id || c._id)))
+            : res.data;
+        setCourses(visibleCourses);
       }
     } catch (err: any) {
       setError(err.message || 'Failed to fetch courses list');

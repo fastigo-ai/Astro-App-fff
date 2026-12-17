@@ -10,6 +10,8 @@ import {
   Search,
   ExternalLink,
   X,
+  Upload,
+  Image as ImageIcon,
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
@@ -45,8 +47,10 @@ export default function ToolsDirectoryPage() {
     emoji: '🛠️',
     description: '',
     toolType: 'custom',
+    bannerUrl: '',
     linkedCourses: ['beej_sanskar'] as string[],
   });
+  const [uploadingBannerId, setUploadingBannerId] = useState<string | null>(null);
 
   const loadTools = async () => {
     setLoading(true);
@@ -110,6 +114,7 @@ export default function ToolsDirectoryPage() {
         emoji: '🛠️',
         description: '',
         toolType: 'custom',
+        bannerUrl: '',
         linkedCourses: ['beej_sanskar'],
       });
       await loadTools();
@@ -307,6 +312,52 @@ export default function ToolsDirectoryPage() {
                       </button>
                     </div>
 
+                    {/* Tool Banner Preview & Upload */}
+                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-amber-50/50 border border-amber-200/70">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {tool.bannerUrl ? (
+                          <img
+                            src={tool.bannerUrl}
+                            alt={tool.title}
+                            className="w-14 h-9 rounded-lg object-cover border border-amber-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-14 h-9 rounded-lg bg-white border border-dashed border-amber-300 flex items-center justify-center text-amber-400 shrink-0">
+                            <ImageIcon className="w-4 h-4" />
+                          </div>
+                        )}
+                        <div className="text-[11px] text-slate-600 truncate">
+                          {tool.bannerUrl ? 'Tool Banner Active' : 'No tool banner uploaded yet'}
+                        </div>
+                      </div>
+                      <label className="cursor-pointer px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadingBannerId === tool.id ? 'Uploading...' : tool.bannerUrl ? 'Change Banner' : 'Upload Banner'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            setUploadingBannerId(tool.id);
+                            setApiError(null);
+                            try {
+                              const up = await api.uploadMedia(f);
+                              if (up?.url) {
+                                await api.updateCourseTool(tool.id, { bannerUrl: up.url });
+                                await loadTools();
+                              }
+                            } catch (err: any) {
+                              setApiError(err?.message || 'Failed to upload tool banner');
+                            } finally {
+                              setUploadingBannerId(null);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+
                     {/* Linked Courses Checkboxes */}
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
@@ -403,6 +454,34 @@ export default function ToolsDirectoryPage() {
                 onChange={(e) => setNewTool({ ...newTool, description: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  placeholder="Tool Banner Image URL (optional)"
+                  value={newTool.bannerUrl}
+                  onChange={(e) => setNewTool({ ...newTool, bannerUrl: e.target.value })}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+                <label className="cursor-pointer px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold shrink-0">
+                  {uploadingBannerId === 'new_tool' ? '...' : 'Upload Banner'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setUploadingBannerId('new_tool');
+                      try {
+                        const up = await api.uploadMedia(f);
+                        if (up?.url) setNewTool((p) => ({ ...p, bannerUrl: up.url }));
+                      } finally {
+                        setUploadingBannerId(null);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
               <div className="space-y-1.5">
                 <div className="text-xs font-bold text-slate-700">Link to Courses:</div>
                 <div className="flex flex-wrap gap-1.5">

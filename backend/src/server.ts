@@ -5,6 +5,7 @@ import { cacheService } from './shared/services/redis.service';
 import { connectMongo, closeMongo } from './shared/db/mongo.service';
 import { hydrateAllCollectionsFromMongo, flushMongoWrites, seedDefaultPrograms } from './shared/db/dbStore';
 import { initAstrologyWebSocket } from './shared/services/astrologyWs.service';
+import { initRealtimeWebSocket } from './shared/services/realtimeWs.service';
 
 const PORT = process.env.PORT || 8000;
 
@@ -21,6 +22,7 @@ const startServer = async () => {
     // 3. Start HTTP + WebSocket listener
     const server = http.createServer(app);
     initAstrologyWebSocket(server);
+    initRealtimeWebSocket(server);
     server.listen(Number(PORT), '0.0.0.0', () => {
       console.log(`🚀 API Server running on port ${PORT} (Accessible via LAN)`);
       console.log(`📚 Swagger Docs available at http://localhost:${PORT}/api-docs`);

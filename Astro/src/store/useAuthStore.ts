@@ -898,9 +898,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   isProgramSubscribed: (programId: string) => {
-    const { subscriptionStatus, subscribedPrograms, isDemoActive } = get();
+    const { subscriptionStatus, subscribedPrograms, activeSubscriptions, isDemoActive } = get();
     const canon = (id: string) => (id === 'garbhadhaan' ? 'garbhdhaan_sanskar' : id);
     const target = canon(programId);
+
+    const subRecord = activeSubscriptions?.[target] || activeSubscriptions?.[programId];
+    if (subRecord?.expiresAt) {
+      const expMs = new Date(subRecord.expiresAt).getTime();
+      if (!isNaN(expMs) && expMs < Date.now()) {
+        return false;
+      }
+    }
 
     const hasExplicit = subscribedPrograms.some((p) => canon(p) === target);
     if (hasExplicit) return true;

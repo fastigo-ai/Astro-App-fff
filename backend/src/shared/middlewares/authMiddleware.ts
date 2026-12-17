@@ -35,9 +35,12 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
           is_deleted: true,
         });
       }
-      // Populate latest role from DB
-      if (user && user.role) {
-        req.user.role = user.role;
+      // Populate latest role & assignedCourses from DB
+      if (user) {
+        if (user.role) req.user.role = user.role;
+        req.user.assignedCourses = Array.isArray((user as any).assignedCourses)
+          ? (user as any).assignedCourses
+          : [];
       }
     }
 
@@ -77,7 +80,34 @@ export const requireRole = (allowedRoles: UserRole | UserRole[]) => {
 
 export const requireAdmin = requireRole(['admin', 'super_admin']);
 export const requireAstrologerOrAdmin = requireRole(['astrologer', 'admin', 'super_admin']);
+export const requireDoctorOrAdmin = requireRole(['doctor', 'admin', 'super_admin']);
+export const requireCourseManager = requireRole(['course_master', 'admin', 'super_admin']);
+export const requireStaff = requireRole(['doctor', 'astrologer', 'course_master', 'admin', 'super_admin']);
 export const requireSuperAdmin = requireRole('super_admin');
+
+/**
+ * Enforces that a `course_master` can only modify courses explicitly listed in their `assignedCourses`.
+ * Admins and Super Admins bypass this check.
+ */
+export const requireAssignedCourseAccess = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, error: 'Unauthorized, user identity missing' });
+  }
+  if (req.user.role !== 'course_master') {
+    return next();
+  }
+  const assigned: string[] = Array.isArray(req.user.assignedCourses) ? req.user.assignedCourses : [];
+  const targetCourseId = String(
+    req.params?.id || req.body?.programId || req.body?.courseId || req.query?.programId || req.query?.courseId || ''
+  ).trim();
+  if (targetCourseId && !assigned.includes(targetCourseId)) {
+    return res.status(403).json({
+      success: false,
+      error: `Access denied: Course '${targetCourseId}' is not assigned to your Course Master account.`,
+    });
+  }
+  return next();
+};
 
 export const optionalAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;

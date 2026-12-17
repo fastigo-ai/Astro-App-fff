@@ -30,8 +30,40 @@ export class AdminRepository {
     return UserJourneysCollection.read().find((u) => u.phone === phone);
   }
 
-  async updateUserRole(phone: string, role: UserRole) {
-    return UserJourneysCollection.upsert({ phone }, { role });
+  async updateUserRole(phone: string, role: UserRole, assignedCourses?: string[]) {
+    const patch: any = { role };
+    if (Array.isArray(assignedCourses)) {
+      patch.assignedCourses = assignedCourses;
+    } else if (role !== 'course_master') {
+      patch.assignedCourses = [];
+    }
+    return UserJourneysCollection.upsert({ phone }, patch);
+  }
+
+  async upsertStaffMember(
+    phone: string,
+    payload: {
+      name?: string;
+      role: UserRole;
+      assignedCourses?: string[];
+      specialty?: string;
+    }
+  ) {
+    const patch: any = {
+      phone,
+      role: payload.role,
+      assignedCourses:
+        payload.role === 'course_master' && Array.isArray(payload.assignedCourses)
+          ? payload.assignedCourses
+          : [],
+    };
+    if (payload.name !== undefined) {
+      patch.name = payload.name;
+    }
+    if (payload.specialty !== undefined) {
+      patch.specialty = payload.specialty;
+    }
+    return UserJourneysCollection.upsert({ phone }, patch);
   }
 
   getAllSubscriptions() {

@@ -1,7 +1,7 @@
 export const JWT_SECRET = process.env.JWT_SECRET || 'astrobaby-super-secret-key-2026';
 
-// 4-Tier Role-Based Access Control (RBAC)
-export type UserRole = 'user' | 'astrologer' | 'admin' | 'super_admin';
+// Role-Based Access Control (RBAC)
+export type UserRole = 'user' | 'doctor' | 'astrologer' | 'course_master' | 'admin' | 'super_admin';
 export const SUPER_ADMIN_PHONE = process.env.SUPER_ADMIN_PHONE || '9366128220';
 
 // Loaded dynamically from .env so developers can easily change or disable bypass credentials

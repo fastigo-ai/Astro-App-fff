@@ -1,4 +1,5 @@
 import { ISupportTicket, ISupportTicketMessage } from '../../shared/db/dbStore';
+import { emitToInbox, emitToRoom } from '../../shared/services/realtimeWs.service';
 import { supportRepository } from './support.repository';
 
 export const supportService = {
@@ -7,6 +8,7 @@ export const supportService = {
     phone: string;
     userName?: string;
     category?: string;
+    doctorCategory?: string;
     subject: string;
     priority?: string;
     messageText: string;
@@ -42,23 +44,40 @@ export const supportService = {
       createdAt: now,
     };
 
+    const docCategory = (
+      params.doctorCategory ||
+      (validCategory === 'medical'
+        ? 'gynecologist'
+        : validCategory === 'parenting'
+          ? 'pediatrician'
+          : 'general')
+    )
+      .trim()
+      .toLowerCase();
+
     const ticketId = `ticket_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const newTicket: ISupportTicket = {
+    const newTicket: ISupportTicket & { doctorCategory?: string; assignedDoctorPhone?: string | null } = {
       _id: ticketId,
       userId: (params.userId || `usr_${params.phone}`).trim(),
       userPhone: params.phone,
       userName: senderDisplayName,
       category: validCategory,
+      doctorCategory: docCategory,
       subject: params.subject,
       status: 'open',
       priority: validPriority,
       messages: [firstMsg],
       assignedAdmin: null,
+      assignedDoctorPhone: null,
       createdAt: now,
       updatedAt: now,
     };
 
-    return supportRepository.create(newTicket);
+    const saved = await supportRepository.create(newTicket);
+    emitToInbox('inbox:support', 'NEW_TICKET', saved);
+    emitToInbox(`inbox:doctor:${docCategory}`, 'NEW_TICKET', saved);
+    emitToInbox('inbox:doctor:all', 'NEW_TICKET', saved);
+    return saved;
   },
 
   getUserTickets(targetPhone: string, targetUserId: string) {
@@ -98,17 +117,39 @@ export const supportService = {
     const updatedMessages = [...(ticket.messages || []), userReply];
     const nextStatus = ticket.status === 'resolved' ? 'open' : ticket.status;
 
-    return supportRepository.updateById(ticket._id, {
+    const updated = await supportRepository.updateById(ticket._id, {
       messages: updatedMessages,
       status: nextStatus,
       updatedAt: now,
     });
+    if (updated) {
+      emitToRoom(`support:${ticket._id}`, 'NEW_MESSAGE', { ticketId: ticket._id, message: userReply, ticket: updated });
+      emitToInbox('inbox:support', 'TICKET_UPDATED', updated);
+      emitToInbox('inbox:doctor:all', 'TICKET_UPDATED', updated);
+    }
+    return updated;
   },
 
-  adminListTickets(status?: string, category?: string) {
+  adminListTickets(
+    status?: string,
+    category?: string,
+    staffUser?: { role?: string; phone?: string; specialty?: string }
+  ) {
     let filtered = supportRepository.findAll();
     if (status) filtered = filtered.filter((t) => t.status === status);
     if (category) filtered = filtered.filter((t) => t.category === category);
+
+    if (staffUser?.role === 'doctor') {
+      const docSpec = (staffUser.specialty || 'general').trim().toLowerCase();
+      filtered = filtered.filter((t: any) => {
+        if (t.assignedDoctorPhone && t.assignedDoctorPhone === staffUser.phone) return true;
+        if (!t.assignedDoctorPhone) {
+          const tCat = (t.doctorCategory || 'general').toLowerCase();
+          return docSpec === 'general' || tCat === docSpec || tCat === 'general' || t.category === 'medical';
+        }
+        return false;
+      });
+    }
 
     return [...filtered].sort(
       (a, b) =>
@@ -120,9 +161,10 @@ export const supportService = {
   async adminReplyTicket(
     ticketId: string,
     replyText: string,
-    effectiveAdminNameInput?: string
+    effectiveAdminNameInput?: string,
+    staffPhone?: string
   ) {
-    const ticket = supportRepository.findTicketById(ticketId);
+    const ticket: any = supportRepository.findTicketById(ticketId);
     if (!ticket) return null;
 
     const now = new Date().toISOString();
@@ -140,12 +182,37 @@ export const supportService = {
       createdAt: now,
     };
 
-    return supportRepository.updateById(ticket._id, {
+    const updated = await supportRepository.updateById(ticket._id, {
       messages: [...(ticket.messages || []), adminMessage],
       status: 'in_progress',
       assignedAdmin: effectiveAdminName,
+      ...(staffPhone && !ticket.assignedDoctorPhone ? { assignedDoctorPhone: staffPhone } : {}),
       updatedAt: now,
-    });
+    } as any);
+
+    if (updated) {
+      emitToRoom(`support:${ticket._id}`, 'NEW_MESSAGE', { ticketId: ticket._id, message: adminMessage, ticket: updated });
+      emitToInbox('inbox:support', 'TICKET_UPDATED', updated);
+      emitToInbox('inbox:doctor:all', 'TICKET_UPDATED', updated);
+    }
+    return updated;
+  },
+
+  async claimTicket(ticketId: string, staffName: string, staffPhone: string) {
+    const ticket: any = supportRepository.findTicketById(ticketId);
+    if (!ticket) return null;
+    const updated = await supportRepository.updateById(ticket._id, {
+      assignedAdmin: staffName,
+      assignedDoctorPhone: staffPhone,
+      status: ticket.status === 'open' ? 'in_progress' : ticket.status,
+      updatedAt: new Date().toISOString(),
+    } as any);
+    if (updated) {
+      emitToRoom(`support:${ticket._id}`, 'THREAD_CLAIMED', updated);
+      emitToInbox('inbox:support', 'TICKET_UPDATED', updated);
+      emitToInbox('inbox:doctor:all', 'TICKET_UPDATED', updated);
+    }
+    return updated;
   },
 
   async adminUpdateStatus(

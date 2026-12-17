@@ -336,8 +336,8 @@ export const adminService = {
     });
   },
 
-  async assignRole(targetPhone: string, newRole: UserRole) {
-    const validRoles: UserRole[] = ['user', 'admin', 'super_admin'];
+  async assignRole(targetPhone: string, newRole: UserRole, assignedCourses?: string[]) {
+    const validRoles: UserRole[] = ['user', 'doctor', 'astrologer', 'course_master', 'admin', 'super_admin'];
     if (!validRoles.includes(newRole)) {
       return {
         status: 400 as const,
@@ -363,7 +363,7 @@ export const adminService = {
       };
     }
 
-    const updated = await adminRepository.updateUserRole(cleanPhone, newRole);
+    const updated = await adminRepository.updateUserRole(cleanPhone, newRole, assignedCourses);
 
     return {
       status: 200 as const,
@@ -372,9 +372,60 @@ export const adminService = {
         userId: updated.userId,
         name: updated.name,
         role: updated.role,
+        assignedCourses: (updated as any).assignedCourses || [],
         message: `Role successfully updated to '${newRole}' for user ${cleanPhone}`,
       },
     };
+  },
+
+  async createOrUpdateStaff(params: {
+    phone: string;
+    name: string;
+    role: UserRole;
+    assignedCourses?: string[];
+    specialty?: string;
+  }) {
+    const staffRoles: UserRole[] = ['doctor', 'astrologer', 'course_master'];
+    if (!staffRoles.includes(params.role)) {
+      return {
+        status: 400 as const,
+        error: `Staff role must be one of: ${staffRoles.join(', ')}`,
+      };
+    }
+    const cleanPhone = normalizePhoneNumber(params.phone) || params.phone.trim();
+    if (!cleanPhone || cleanPhone.length < 10) {
+      return { status: 400 as const, error: 'Valid 10-digit phone number is required' };
+    }
+    if (cleanPhone === SUPER_ADMIN_PHONE) {
+      return { status: 403 as const, error: 'Cannot overwrite root super administrator role' };
+    }
+    const courses =
+      params.role === 'course_master' && Array.isArray(params.assignedCourses)
+        ? params.assignedCourses
+        : [];
+    const saved = await adminRepository.upsertStaffMember(cleanPhone, {
+      name: params.name?.trim(),
+      role: params.role,
+      assignedCourses: courses,
+      specialty: params.specialty?.trim() || '',
+    });
+    return { status: 200 as const, data: saved };
+  },
+
+  listStaffMembers() {
+    const staffRoles = new Set(['doctor', 'astrologer', 'course_master', 'admin', 'super_admin']);
+    return adminRepository
+      .getAllUsers()
+      .filter((u: any) => !u.is_deleted && staffRoles.has(u.role))
+      .map((u: any) => ({
+        id: u.userId || u._id || u.phone,
+        phone: u.phone,
+        name: u.name || 'Staff Member',
+        role: u.role,
+        specialty: u.specialty || '',
+        assignedCourses: Array.isArray(u.assignedCourses) ? u.assignedCourses : [],
+        updatedAt: u.updatedAt || u.createdAt,
+      }));
   },
 
   listPatientKicks(filter?: { phone?: string }) {

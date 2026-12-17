@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { LifeBuoy, Send, CheckCircle, MessageSquare, PhoneCall, UserCheck } from 'lucide-react';
 import Header from '@/components/Header';
 import { api } from '@/lib/api';
+import { useRealtimeSocket } from '@/lib/useRealtimeSocket';
 
 const getTicketId = (t: any) => t?._id || t?.id;
 
@@ -41,6 +42,31 @@ export default function SupportTicketsPage() {
   useEffect(() => {
     loadTickets();
   }, []);
+
+  const selectedId = selectedTicket ? getTicketId(selectedTicket) : '';
+  useRealtimeSocket(
+    ['inbox:support', 'inbox:doctor:all', selectedId ? `support:${selectedId}` : ''],
+    (evt) => {
+      if (evt.type === 'NEW_TICKET' && evt.data) {
+        setTickets((prev) => {
+          const tid = getTicketId(evt.data);
+          if (prev.some((t) => getTicketId(t) === tid)) return prev;
+          return [evt.data, ...prev];
+        });
+      } else if (evt.type === 'TICKET_UPDATED' || evt.type === 'THREAD_CLAIMED') {
+        if (evt.data) {
+          const tid = getTicketId(evt.data);
+          setTickets((prev) => prev.map((t) => (getTicketId(t) === tid ? evt.data : t)));
+          if (selectedId && tid === selectedId) setSelectedTicket(evt.data);
+        }
+      } else if (evt.type === 'NEW_MESSAGE' && evt.data?.ticket) {
+        const updated = evt.data.ticket;
+        const tid = getTicketId(updated);
+        setTickets((prev) => prev.map((t) => (getTicketId(t) === tid ? updated : t)));
+        if (selectedId && tid === selectedId) setSelectedTicket(updated);
+      }
+    }
+  );
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,6 +199,8 @@ export default function SupportTicketsPage() {
                   <h4 className="font-bold text-slate-900 text-sm">{selectedTicket.subject}</h4>
                   <p className="text-xs text-slate-500 font-mono">
                     User: {selectedTicket.userName ? `${selectedTicket.userName} • ` : ''}{selectedTicket.userPhone || selectedTicket.phone} • Category: {selectedTicket.category || 'General'}
+                    {selectedTicket.doctorCategory ? ` (${selectedTicket.doctorCategory})` : ''}
+                    {selectedTicket.assignedAdmin ? ` • Assigned: ${selectedTicket.assignedAdmin}` : ''}
                   </p>
                   {selectedTicket.expertPhone && (
                     <p className="text-xs text-teal-700 font-semibold mt-0.5 flex items-center gap-1">
@@ -181,15 +209,32 @@ export default function SupportTicketsPage() {
                   )}
                 </div>
 
-                {selectedTicket.status !== 'resolved' && (
-                  <button
-                    onClick={() => handleResolve(getTicketId(selectedTicket))}
-                    disabled={resolving}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 flex items-center disabled:opacity-50"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> {resolving ? 'Resolving...' : 'Mark Resolved'}
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {!selectedTicket.assignedDoctorPhone && selectedTicket.status !== 'resolved' && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await api.claimTicket(getTicketId(selectedTicket));
+                          loadTickets();
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to claim ticket');
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-800 hover:bg-indigo-200 flex items-center"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 mr-1" /> Claim Ticket
+                    </button>
+                  )}
+                  {selectedTicket.status !== 'resolved' && (
+                    <button
+                      onClick={() => handleResolve(getTicketId(selectedTicket))}
+                      disabled={resolving}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 flex items-center disabled:opacity-50"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5 mr-1" /> {resolving ? 'Resolving...' : 'Mark Resolved'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Accept Ticket & Share AstroBaby Expert Number Bar */}

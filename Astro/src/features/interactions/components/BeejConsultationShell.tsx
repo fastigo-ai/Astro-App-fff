@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { api, baseURL } from '~/shared/api';
 import { useAuthStore } from '~/store/useAuthStore';
+import { useRealtimeChat } from '~/shared/hooks/useRealtimeChat';
 
 export type BeejConsultCategory = 'ayurvedic' | 'lifestyle_diet' | 'live_yoga' | 'astrological';
 
@@ -146,6 +147,15 @@ export const BeejConsultationShell: React.FC<ShellProps> = ({
   const [plan, setPlan] = useState<BeejConsultPlan>(fallbackPlan);
   const [unlocked, setUnlocked] = useState(false);
   const [requests, setRequests] = useState<BeejConsultRequest[]>([]);
+
+  useRealtimeChat(
+    requests.map((r) => `consultation:${r.id}`),
+    (evt) => {
+      if (evt.type === 'CONSULTATION_UPDATED' || evt.type === 'THREAD_CLAIMED') {
+        loadCatalog();
+      }
+    }
+  );
 
   const loadCatalog = useCallback(async () => {
     try {

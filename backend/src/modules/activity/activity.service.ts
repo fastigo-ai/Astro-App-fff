@@ -442,11 +442,13 @@ export const activityService = {
     let courseStartDate: string | undefined;
     if (phone) {
       const norm = normalizePhoneNumber(phone) || phone;
+      const nowMs = Date.now();
       const matchingSubs = SubscriptionsCollection.read()
         .filter(
           (s: any) =>
             !s.is_deleted &&
             s.status === 'active' &&
+            (!s.expiresAt || new Date(s.expiresAt).getTime() >= nowMs) &&
             (s.programId === targetProg || (!s.programId && targetProg === 'garbh_sanskar')) &&
             (s.phone === phone || (norm && normalizePhoneNumber(s.phone) === norm))
         )

@@ -96,6 +96,21 @@ export const PostNatalScreen: React.FC<Props> = ({ navigation }) => {
       .catch(() => {});
 
     api
+      .get('/api/v1/subscription/post-natal-profile', {
+        params: user?.phone ? { phone: user.phone } : undefined,
+      })
+      .then((res) => {
+        const d = res.data?.data;
+        if (!d) return;
+        if (d.motherName) setMotherName(d.motherName);
+        if (d.deliveryDate) setDeliveryDate(d.deliveryDate);
+        if (d.deliveryType === 'normal' || d.deliveryType === 'c_section') {
+          setDeliveryType(d.deliveryType);
+        }
+      })
+      .catch(() => {});
+
+    api
       .get('/api/v1/activities/post-natal/trackers', {
         params: user?.phone ? { phone: user.phone } : undefined,
       })

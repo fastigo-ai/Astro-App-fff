@@ -455,12 +455,12 @@ export const krishnaService = {
     return (
       records[0] || {
         userId,
-        doctorName: 'Dr. Radhika Sen',
-        hospitalName: 'Apollo Cradle Maternity Hospital',
-        doctorPhone: '+91 98765 43210',
-        bloodGroup: 'B+',
-        medicalConditions: ['Mild Morning Sickness', 'Normal Blood Pressure'],
-        allergies: ['Penicillin'],
+        doctorName: '',
+        hospitalName: '',
+        doctorPhone: '',
+        bloodGroup: '',
+        medicalConditions: [],
+        allergies: [],
       }
     );
   },

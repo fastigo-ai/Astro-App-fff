@@ -54,11 +54,12 @@ export default function LoginPage() {
       setLoading(true);
       const res = await api.verifyOtp(phone.trim(), cleanedOtp);
       const role = res?.data?.user?.role;
+      const allowedStaffRoles = ['doctor', 'astrologer', 'course_master', 'admin', 'super_admin'];
 
-      if (role !== 'admin' && role !== 'super_admin') {
+      if (!allowedStaffRoles.includes(role)) {
         api.clearAuth();
         setError(
-          `Access Denied: This portal requires administrator privileges. Your current role is '${role || 'user'}'.`
+          `Access Denied: This portal is for staff (Admin, Doctor, Astrologer, or Course Master). Your current role is '${role || 'user'}'.`
         );
         return;
       }

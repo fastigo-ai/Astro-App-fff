@@ -191,7 +191,7 @@ export const adminController = {
 
   assignRole: async (req: Request, res: Response) => {
     try {
-      const { phone, role } = req.body;
+      const { phone, role, assignedCourses } = req.body;
       if (!phone || !role) {
         return res.status(400).json({
           success: false,
@@ -199,7 +199,11 @@ export const adminController = {
         });
       }
 
-      const result = await adminService.assignRole(phone, role);
+      const result = await adminService.assignRole(
+        phone,
+        role,
+        Array.isArray(assignedCourses) ? assignedCourses : undefined
+      );
       if (result.status !== 200) {
         return res.status(result.status).json({
           success: false,
@@ -211,6 +215,40 @@ export const adminController = {
         success: true,
         data: result.data,
       });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  createStaff: async (req: Request, res: Response) => {
+    try {
+      const { phone, name, role, assignedCourses, specialty } = req.body;
+      if (!phone || !name || !role) {
+        return res.status(400).json({
+          success: false,
+          error: 'name, phone, and role are required',
+        });
+      }
+      const result = await adminService.createOrUpdateStaff({
+        phone,
+        name,
+        role,
+        assignedCourses: Array.isArray(assignedCourses) ? assignedCourses : [],
+        specialty,
+      });
+      if (result.status !== 200) {
+        return res.status(result.status).json({ success: false, error: result.error });
+      }
+      return res.status(200).json({ success: true, data: result.data });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
+  },
+
+  listStaff: async (_req: Request, res: Response) => {
+    try {
+      const data = adminService.listStaffMembers();
+      return res.status(200).json({ success: true, count: data.length, data });
     } catch (error: any) {
       return res.status(500).json({ success: false, error: error.message });
     }
@@ -301,12 +339,22 @@ export const adminController = {
     }
   },
 
-  listAstrologyConsultations: async (_req: Request, res: Response) => {
+  listAstrologyConsultations: async (req: Request, res: Response) => {
     try {
       const { KundliCollection } = await import('../../shared/db/dbStore');
-      const items = [...KundliCollection.read()].sort(
+      let items = [...KundliCollection.read()].sort(
         (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
       );
+      if (req.user?.role === 'astrologer') {
+        const myPhone = req.user.phone;
+        const myName = req.user.name;
+        items = items.filter((i: any) => {
+          if (i.status === 'pending' && !i.assignedAstrologerPhone) return true;
+          if (i.assignedAstrologerPhone && i.assignedAstrologerPhone === myPhone) return true;
+          if (!i.assignedAstrologerPhone && myName && i.assignedAstrologer === myName) return true;
+          return false;
+        });
+      }
       const pendingCount = items.filter((i) => i.status === 'pending').length;
       return res.status(200).json({ success: true, count: items.length, pendingCount, data: items });
     } catch (error: any) {
@@ -324,11 +372,24 @@ export const adminController = {
       if (idx === -1) return res.status(404).json({ success: false, message: 'Consultation not found' });
 
       const now = new Date().toISOString();
-      const rec = all[idx];
+      const rec: any = all[idx];
+      if (
+        req.user?.role === 'astrologer' &&
+        rec.assignedAstrologerPhone &&
+        rec.assignedAstrologerPhone !== req.user.phone
+      ) {
+        return res.status(409).json({
+          success: false,
+          message: `Already claimed by ${rec.assignedAstrologer || 'another astrologer'}`,
+        });
+      }
       rec.status = 'accepted';
       rec.acceptedAt = now;
       rec.assignedAstrologer =
-        astrologerName || (req as any).user?.name || rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt';
+        astrologerName || req.user?.name || rec.assignedAstrologer || 'Acharya Vidyadhar Bhatt';
+      if (req.user?.phone) {
+        rec.assignedAstrologerPhone = req.user.phone;
+      }
       if (zoomLink) rec.zoomLink = zoomLink;
       if (astrologerNotes) rec.astrologerNotes = astrologerNotes;
       rec.messages = [
@@ -345,7 +406,10 @@ export const adminController = {
       rec.updatedAt = now;
       KundliCollection.write(all);
       const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      const { emitToRoom, emitToInbox } = await import('../../shared/services/realtimeWs.service');
       broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      emitToRoom(`astrology:${id}`, 'CONSULTATION_UPDATED', rec);
+      emitToInbox('inbox:astrologer', 'CONSULTATION_UPDATED', rec);
       return res.status(200).json({ success: true, data: rec });
     } catch (error: any) {
       return res.status(500).json({ success: false, error: error.message });
@@ -528,7 +592,14 @@ export const adminController = {
       rec.updatedAt = now;
       KundliCollection.write(all);
       const { broadcastAstrologyEvent } = await import('../../shared/services/astrologyWs.service');
+      const { emitToRoom, emitToInbox } = await import('../../shared/services/realtimeWs.service');
       broadcastAstrologyEvent('CONSULTATION_UPDATED', rec);
+      emitToRoom(`astrology:${id}`, 'NEW_MESSAGE', {
+        consultationId: id,
+        message: rec.messages[rec.messages.length - 1],
+        consultation: rec,
+      });
+      emitToInbox('inbox:astrologer', 'CONSULTATION_UPDATED', rec);
       return res.status(200).json({ success: true, data: rec });
     } catch (error: any) {
       return res.status(500).json({ success: false, error: error.message });

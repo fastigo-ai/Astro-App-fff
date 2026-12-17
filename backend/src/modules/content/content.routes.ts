@@ -17,7 +17,7 @@ import {
   IBumpFrameRecord,
   IFaqRecord,
 } from '../../shared/db/dbStore';
-import { authMiddleware, requireAdmin } from '../../shared/middlewares/authMiddleware';
+import { authMiddleware, requireAdmin, requireCourseManager } from '../../shared/middlewares/authMiddleware';
 import { cloudinaryMediaStorage } from '../../shared/services/cloudinary.service';
 
 interface IDignitaryRecord {
@@ -1148,7 +1148,7 @@ router.get('/stories', async (req: Request, res: Response, next: NextFunction) =
   }
 });
 
-router.post('/stories', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/stories', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
     const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
@@ -1170,7 +1170,7 @@ router.post('/stories', authMiddleware, requireAdmin, async (req: Request, res: 
   }
 });
 
-router.put('/stories/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/stories/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
       ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
@@ -1189,7 +1189,7 @@ router.put('/stories/:id', authMiddleware, requireAdmin, async (req: Request, re
   }
 });
 
-router.patch('/stories/:id/feature', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/stories/:id/feature', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
     const existing = StoriesCollection.read().find((s: any) => !s.is_deleted && (s.id === id || s._id === id));
@@ -1202,7 +1202,7 @@ router.patch('/stories/:id/feature', authMiddleware, requireAdmin, async (req: R
   }
 });
 
-router.delete('/stories/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/stories/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await StoriesCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Story not found' });
@@ -1278,7 +1278,7 @@ router.get('/audios', async (req: Request, res: Response, next: NextFunction) =>
   }
 });
 
-router.post('/audios', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/audios', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return res.status(400).json({ success: false, error: 'Title is required' });
     const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
@@ -1300,7 +1300,7 @@ router.post('/audios', authMiddleware, requireAdmin, async (req: Request, res: R
   }
 });
 
-router.put('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/audios/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const linked = Array.isArray(req.body.linkedCourses) && req.body.linkedCourses.length > 0
       ? req.body.linkedCourses.map((c: any) => String(c).trim()).filter(Boolean)
@@ -1319,7 +1319,7 @@ router.put('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res
   }
 });
 
-router.patch('/audios/:id/feature', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/audios/:id/feature', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
     const existing = AudioTracksCollection.read().find((a: any) => !a.is_deleted && (a.id === id || a._id === id));
@@ -1332,7 +1332,7 @@ router.patch('/audios/:id/feature', authMiddleware, requireAdmin, async (req: Re
   }
 });
 
-router.delete('/audios/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/audios/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await AudioTracksCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Audio track not found' });
@@ -1675,12 +1675,29 @@ router.get('/faqs', async (req: Request, res: Response, next: NextFunction) => {
     await ensureSeedFaqs();
     const screen = req.query.screen ? String(req.query.screen) : '';
     const includePending = req.query.includePending === 'true';
+    const searchQuery = String(req.query.q || req.query.search || '').trim().toLowerCase();
     let items = FaqsCollection.read().filter((f) => !f.is_deleted);
     if (!includePending) {
       items = items.filter((f) => f.status !== 'pending');
     }
     if (screen && screen !== 'all') {
       items = items.filter((f) => (f.screen || f.category || 'dashboard') === screen);
+    }
+    if (searchQuery) {
+      items = items.filter((f) => {
+        const haystack = [
+          f.question,
+          f.questionHi,
+          f.answer,
+          f.answerHi,
+          f.category,
+          f.screen,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(searchQuery);
+      });
     }
     const sorted = [...items].sort((a, b) => {
       const countDiff = (b.askCount || 0) - (a.askCount || 0);
@@ -1693,7 +1710,7 @@ router.get('/faqs', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-router.post('/faqs', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/faqs', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const question = req.body.question || req.body.q;
     const answer = req.body.answer || req.body.a;
@@ -1718,7 +1735,7 @@ router.post('/faqs', authMiddleware, requireAdmin, async (req: Request, res: Res
   }
 });
 
-router.put('/faqs/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/faqs/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const patch: Partial<IFaqRecord> = {
       ...(req.body.screen !== undefined ? { screen: String(req.body.screen) } : {}),
@@ -1739,7 +1756,7 @@ router.put('/faqs/:id', authMiddleware, requireAdmin, async (req: Request, res: 
   }
 });
 
-router.delete('/faqs/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/faqs/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await FaqsCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'FAQ not found' });
@@ -2434,7 +2451,7 @@ router.delete('/conception-poses/:id', authMiddleware, requireAdmin, async (req:
 });
 
 // ==================== UNIFIED CLOUDINARY MEDIA UPLOAD (PHOTO, AUDIO, VIDEO) ====================
-router.post('/upload-media', authMiddleware, requireAdmin, uploadMedia.single('file'), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/upload-media', authMiddleware, requireCourseManager, uploadMedia.single('file'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'No media file provided' });
@@ -2506,6 +2523,7 @@ interface ICourseToolRecord {
   emoji: string;
   description: string;
   toolType: string;
+  bannerUrl?: string;
   linkedCourses: string[];
   entries?: ICourseToolEntry[];
   is_deleted?: boolean;
@@ -2984,9 +3002,9 @@ router.get('/course-tools', async (req: Request, res: Response, next: NextFuncti
   }
 });
 
-router.post('/course-tools', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/course-tools', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { title, emoji, description, toolType, linkedCourses, entries } = req.body;
+    const { title, emoji, description, toolType, bannerUrl, linkedCourses, entries } = req.body;
     if (!title) return res.status(400).json({ success: false, error: 'Tool title is required' });
     const created = await CourseToolsCollection.insert({
       id: `tool_${Date.now()}`,
@@ -2994,6 +3012,7 @@ router.post('/course-tools', authMiddleware, requireAdmin, async (req: Request, 
       emoji: String(emoji || '🛠️').trim(),
       description: String(description || '').trim(),
       toolType: String(toolType || 'custom').trim(),
+      ...(bannerUrl ? { bannerUrl: String(bannerUrl).trim() } : {}),
       linkedCourses: Array.isArray(linkedCourses) && linkedCourses.length > 0 ? linkedCourses : ['all'],
       entries: Array.isArray(entries) ? entries : [],
     });
@@ -3003,13 +3022,14 @@ router.post('/course-tools', authMiddleware, requireAdmin, async (req: Request, 
   }
 });
 
-router.put('/course-tools/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/course-tools/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const updated = await CourseToolsCollection.update(String(req.params.id), {
       ...(req.body.title !== undefined ? { title: String(req.body.title).trim() } : {}),
       ...(req.body.emoji !== undefined ? { emoji: String(req.body.emoji).trim() } : {}),
       ...(req.body.description !== undefined ? { description: String(req.body.description).trim() } : {}),
       ...(req.body.toolType !== undefined ? { toolType: String(req.body.toolType).trim() } : {}),
+      ...(req.body.bannerUrl !== undefined ? { bannerUrl: String(req.body.bannerUrl).trim() } : {}),
       ...(Array.isArray(req.body.linkedCourses) ? { linkedCourses: req.body.linkedCourses } : {}),
       ...(Array.isArray(req.body.entries) ? { entries: req.body.entries } : {}),
     });
@@ -3020,7 +3040,7 @@ router.put('/course-tools/:id', authMiddleware, requireAdmin, async (req: Reques
   }
 });
 
-router.delete('/course-tools/:id', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/course-tools/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await CourseToolsCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Course tool not found' });

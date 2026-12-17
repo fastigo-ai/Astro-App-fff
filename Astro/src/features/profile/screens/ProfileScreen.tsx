@@ -88,12 +88,47 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
     (activeSubscriptions && Object.keys(activeSubscriptions).length > 0);
 
   const activeKeys = Object.keys(activeSubscriptions || {});
+  const subscribedPrograms = useAuthStore((state) => state.subscribedPrograms);
   const primarySub = activeKeys.length > 0 ? activeSubscriptions[activeKeys[0]!] : null;
   const primaryProg = activeKeys.length > 0 && PROGRAMS_DATA[activeKeys[0]!]
     ? PROGRAMS_DATA[activeKeys[0]!]
     : PROGRAMS_DATA['garbh_sanskar'];
 
   const isHindi = i18n.language?.startsWith('hi');
+
+  const computeIstCourseDay = (startIso?: string | null) => {
+    if (!startIso) return 1;
+    const startMs = new Date(startIso).getTime();
+    if (isNaN(startMs)) return 1;
+    const IST_MS = 5.5 * 60 * 60 * 1000;
+    const startIst = new Date(startMs + IST_MS);
+    const nowIst = new Date(Date.now() + IST_MS);
+    const startDayUtc = Date.UTC(startIst.getUTCFullYear(), startIst.getUTCMonth(), startIst.getUTCDate());
+    const nowDayUtc = Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate());
+    return Math.max(1, Math.floor((nowDayUtc - startDayUtc) / 86400000) + 1);
+  };
+
+  const purchasedCoursesList = React.useMemo(() => {
+    const ids = Array.from(new Set([...(activeKeys || []), ...(subscribedPrograms || [])])).filter(Boolean);
+    return ids.map((id) => {
+      const sub = activeSubscriptions?.[id] || {};
+      const prog = PROGRAMS_DATA[id];
+      const purchaseDateIso = sub.startDate || sub.activatedAt || sub.createdAt || null;
+      const expiresAtIso = sub.expiresAt || null;
+      const isExpired = expiresAtIso ? new Date(expiresAtIso).getTime() < Date.now() : false;
+      return {
+        id,
+        title: prog?.title || id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        planName: sub.planName || (isHindi ? 'सक्रिय योजना' : 'Active Plan'),
+        purchaseDateIso,
+        expiresAtIso,
+        isExpired,
+        courseDay: sub.currentDay ? Number(sub.currentDay) : computeIstCourseDay(purchaseDateIso),
+        color: prog?.color || '#EC4899',
+      };
+    });
+  }, [activeKeys, subscribedPrograms, activeSubscriptions, isHindi]);
+
   const planName = primarySub?.planName || primaryProg?.title || (isHindi ? 'वैदिक गर्भ संस्कार योजना' : 'Vedic Garbh Sanskar Plan');
   const expiryDate = (() => {
     if (!primarySub?.expiresAt) return null;
@@ -529,6 +564,73 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
               </View>
             </TouchableOpacity>
 
+            {/* Purchased Courses, Purchase Date & Current Day */}
+            <View style={styles.purchasedCoursesCard}>
+              <View style={styles.purchasedHeaderRow}>
+                <Text style={styles.purchasedHeaderTitle}>
+                  {isHindi ? 'खरीदे गए कोर्स और वर्तमान दिन' : 'Purchased Courses & Current Day'}
+                </Text>
+                <TouchableOpacity onPress={() => navigateToScreen('SubscriptionDetails')}>
+                  <Text style={styles.purchasedManageLink}>
+                    {isHindi ? 'इनवॉइस / विवरण →' : 'Invoices & Details →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {purchasedCoursesList.length === 0 ? (
+                <TouchableOpacity
+                  style={styles.emptyPurchasedBox}
+                  onPress={() => navigateToScreen('AllPrograms')}
+                >
+                  <Text style={styles.emptyPurchasedText}>
+                    {isHindi
+                      ? 'अभी तक कोई कोर्स नहीं खरीदा गया है। कोर्स देखने के लिए टैप करें →'
+                      : 'No courses purchased yet. Tap to explore courses →'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                purchasedCoursesList.map((course) => (
+                  <TouchableOpacity
+                    key={course.id}
+                    style={styles.purchasedRow}
+                    onPress={() => (navigation as any).navigate('Course', { courseId: course.id })}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.purchasedDot, { backgroundColor: course.color }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.purchasedTitle}>{course.title}</Text>
+                      <Text style={styles.purchasedMeta}>
+                        {course.planName}
+                        {course.purchaseDateIso
+                          ? ` • ${isHindi ? 'खरीदा गया' : 'Purchased'}: ${formatDisplayDate(course.purchaseDateIso)}`
+                          : ''}
+                        {course.expiresAtIso
+                          ? ` • ${course.isExpired ? (isHindi ? 'समाप्त' : 'Expired') : (isHindi ? 'समाप्ति' : 'Expires')}: ${formatDisplayDate(course.expiresAtIso)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.courseDayBadge,
+                        course.isExpired && { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.courseDayBadgeText,
+                          course.isExpired && { color: '#DC2626' },
+                        ]}
+                      >
+                        {course.isExpired
+                          ? isHindi ? 'समाप्त' : 'Expired'
+                          : isHindi ? `दिन ${course.courseDay}` : `Day ${course.courseDay}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+
             <View style={styles.cardGroup}>
               <SettingItem 
                 icon={<Calendar size={22} color="#EC4899" />} 
@@ -555,6 +657,73 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
           {/* Section: Preferences */}
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionHeader}>{t('profile.preferences')}</Text>
+            {/* Purchased Courses, Purchase Date & Current Day */}
+            <View style={styles.purchasedCoursesCard}>
+              <View style={styles.purchasedHeaderRow}>
+                <Text style={styles.purchasedHeaderTitle}>
+                  {isHindi ? 'खरीदे गए कोर्स और वर्तमान दिन' : 'Purchased Courses & Current Day'}
+                </Text>
+                <TouchableOpacity onPress={() => navigateToScreen('SubscriptionDetails')}>
+                  <Text style={styles.purchasedManageLink}>
+                    {isHindi ? 'इनवॉइस / विवरण →' : 'Invoices & Details →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {purchasedCoursesList.length === 0 ? (
+                <TouchableOpacity
+                  style={styles.emptyPurchasedBox}
+                  onPress={() => navigateToScreen('AllPrograms')}
+                >
+                  <Text style={styles.emptyPurchasedText}>
+                    {isHindi
+                      ? 'अभी तक कोई कोर्स नहीं खरीदा गया है। कोर्स देखने के लिए टैप करें →'
+                      : 'No courses purchased yet. Tap to explore courses →'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                purchasedCoursesList.map((course) => (
+                  <TouchableOpacity
+                    key={course.id}
+                    style={styles.purchasedRow}
+                    onPress={() => (navigation as any).navigate('Course', { courseId: course.id })}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.purchasedDot, { backgroundColor: course.color }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.purchasedTitle}>{course.title}</Text>
+                      <Text style={styles.purchasedMeta}>
+                        {course.planName}
+                        {course.purchaseDateIso
+                          ? ` • ${isHindi ? 'खरीदा गया' : 'Purchased'}: ${formatDisplayDate(course.purchaseDateIso)}`
+                          : ''}
+                        {course.expiresAtIso
+                          ? ` • ${course.isExpired ? (isHindi ? 'समाप्त' : 'Expired') : (isHindi ? 'समाप्ति' : 'Expires')}: ${formatDisplayDate(course.expiresAtIso)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.courseDayBadge,
+                        course.isExpired && { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.courseDayBadgeText,
+                          course.isExpired && { color: '#DC2626' },
+                        ]}
+                      >
+                        {course.isExpired
+                          ? isHindi ? 'समाप्त' : 'Expired'
+                          : isHindi ? `दिन ${course.courseDay}` : `Day ${course.courseDay}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+
             <View style={styles.cardGroup}>
               <SettingItem 
                 icon={<Settings size={22} color="#6366F1" />} 
@@ -594,6 +763,73 @@ export const ProfileScreen: React.FC<any> = ({ navigation: propNavigation }) => 
           {/* Section: Support & Legal */}
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionHeader}>{isHindi ? 'सहायता, गोपनीयता एवं नीतियां' : 'Support, Privacy & Legal'}</Text>
+            {/* Purchased Courses, Purchase Date & Current Day */}
+            <View style={styles.purchasedCoursesCard}>
+              <View style={styles.purchasedHeaderRow}>
+                <Text style={styles.purchasedHeaderTitle}>
+                  {isHindi ? 'खरीदे गए कोर्स और वर्तमान दिन' : 'Purchased Courses & Current Day'}
+                </Text>
+                <TouchableOpacity onPress={() => navigateToScreen('SubscriptionDetails')}>
+                  <Text style={styles.purchasedManageLink}>
+                    {isHindi ? 'इनवॉइस / विवरण →' : 'Invoices & Details →'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {purchasedCoursesList.length === 0 ? (
+                <TouchableOpacity
+                  style={styles.emptyPurchasedBox}
+                  onPress={() => navigateToScreen('AllPrograms')}
+                >
+                  <Text style={styles.emptyPurchasedText}>
+                    {isHindi
+                      ? 'अभी तक कोई कोर्स नहीं खरीदा गया है। कोर्स देखने के लिए टैप करें →'
+                      : 'No courses purchased yet. Tap to explore courses →'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                purchasedCoursesList.map((course) => (
+                  <TouchableOpacity
+                    key={course.id}
+                    style={styles.purchasedRow}
+                    onPress={() => (navigation as any).navigate('Course', { courseId: course.id })}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.purchasedDot, { backgroundColor: course.color }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.purchasedTitle}>{course.title}</Text>
+                      <Text style={styles.purchasedMeta}>
+                        {course.planName}
+                        {course.purchaseDateIso
+                          ? ` • ${isHindi ? 'खरीदा गया' : 'Purchased'}: ${formatDisplayDate(course.purchaseDateIso)}`
+                          : ''}
+                        {course.expiresAtIso
+                          ? ` • ${course.isExpired ? (isHindi ? 'समाप्त' : 'Expired') : (isHindi ? 'समाप्ति' : 'Expires')}: ${formatDisplayDate(course.expiresAtIso)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.courseDayBadge,
+                        course.isExpired && { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.courseDayBadgeText,
+                          course.isExpired && { color: '#DC2626' },
+                        ]}
+                      >
+                        {course.isExpired
+                          ? isHindi ? 'समाप्त' : 'Expired'
+                          : isHindi ? `दिन ${course.courseDay}` : `Day ${course.courseDay}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+
             <View style={styles.cardGroup}>
               <SettingItem 
                 icon={<MessageCircle size={22} color="#10B981" />} 
@@ -1307,5 +1543,78 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
     color: '#D97706',
+  },
+  purchasedCoursesCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 14,
+  },
+  purchasedHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  purchasedHeaderTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  purchasedManageLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EC4899',
+  },
+  emptyPurchasedBox: {
+    backgroundColor: '#FFF1F2',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  emptyPurchasedText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#BE123C',
+    textAlign: 'center',
+  },
+  purchasedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  purchasedDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  purchasedTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  purchasedMeta: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  courseDayBadge: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  courseDayBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#047857',
   },
 });
