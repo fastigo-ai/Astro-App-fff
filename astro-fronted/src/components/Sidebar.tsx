@@ -20,6 +20,7 @@ import {
   Stethoscope,
   Wrench,
   ShieldCheck,
+  Headphones,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -108,6 +109,12 @@ const NAV_ITEMS: NavItem[] = [
     href: '/dashboard/delivered-babies',
     icon: Baby,
     roles: ['admin', 'super_admin'],
+  },
+  {
+    label: 'Audio & Story Library',
+    href: '/dashboard/audio-story',
+    icon: Headphones,
+    roles: ['course_master', 'admin', 'super_admin'],
   },
   {
     label: 'Content CMS',

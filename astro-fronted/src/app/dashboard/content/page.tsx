@@ -60,8 +60,6 @@ const TABS: { id: CmsType; label: string; icon: any; appLocation: string }[] = [
   { id: 'reviews', label: 'Course Reviews', icon: Star, appLocation: 'Community & Course Reviews' },
   { id: 'dignitaries', label: 'Dignitaries', icon: Award, appLocation: 'Home → Appreciated by Dignitaries' },
   { id: 'professors', label: 'Professors', icon: Users, appLocation: 'Home → All Videos of Experts' },
-  { id: 'stories', label: 'Vedic Stories', icon: BookOpen, appLocation: 'Library → Vedic Stories' },
-  { id: 'audios', label: 'Audio Tracks', icon: Music, appLocation: 'Library → 432Hz Audio Player' },
   { id: 'safety', label: 'Safety Guide', icon: ShieldCheck, appLocation: 'Tools → Pregnancy Safety' },
   { id: 'remedies', label: 'Dadi Ke Nuskhe', icon: Leaf, appLocation: 'Tools → Dadi Ke Nuskhe' },
   { id: 'bump-frames', label: 'Bump Frames', icon: Camera, appLocation: 'Tools → Baby Bump Photo' },
@@ -87,17 +85,17 @@ const COURSE_FILTERS: { id: string; label: string; tabs: CmsType[] }[] = [
   {
     id: 'garbh_sanskar',
     label: 'Garbh Sanskar',
-    tabs: ['shlokas', 'samvad', 'doctor-school', 'mama-guide', 'audios', 'stories', 'safety', 'remedies', 'bump-frames', 'faqs', 'reviews'],
+    tabs: ['shlokas', 'samvad', 'doctor-school', 'mama-guide', 'safety', 'remedies', 'bump-frames', 'faqs', 'reviews'],
   },
   {
     id: 'beej_sanskar',
     label: 'Beej Sanskar / Garbhadhaan',
-    tabs: ['recipes', 'conception-poses', 'audios', 'doctor-school', 'mama-guide', 'faqs', 'reviews'],
+    tabs: ['recipes', 'conception-poses', 'doctor-school', 'mama-guide', 'faqs', 'reviews'],
   },
   {
     id: 'parenting',
     label: 'Parenting (0–3 Yrs)',
-    tabs: ['doctor-school', 'mama-guide', 'audios', 'stories', 'faqs', 'reviews'],
+    tabs: ['doctor-school', 'mama-guide', 'faqs', 'reviews'],
   },
   {
     id: 'prodigy',

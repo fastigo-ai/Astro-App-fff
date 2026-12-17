@@ -712,6 +712,38 @@ class ApiClient {
     });
   }
 
+  async listLibraryCategories(courseId?: string) {
+    const q = courseId && courseId !== 'all' ? `?courseId=${encodeURIComponent(courseId)}` : '';
+    return this.request<{ success: boolean; data: any[] }>(`/content/library-categories${q}`);
+  }
+
+  async createLibraryCategory(payload: {
+    courseId: string;
+    name: string;
+    slug?: string;
+    type?: 'audio' | 'story' | 'both';
+    description?: string;
+    bannerUrl?: string;
+  }) {
+    return this.request<{ success: boolean; data: any }>('/content/library-categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateLibraryCategory(id: string, payload: any) {
+    return this.request<{ success: boolean; data: any }>(`/content/library-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteLibraryCategory(id: string) {
+    return this.request<{ success: boolean; message: string }>(`/content/library-categories/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   async listFertilityUsers(search?: string) {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';
     return this.request<{
