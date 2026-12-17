@@ -2634,7 +2634,7 @@ const SEED_COURSE_TOOLS: ICourseToolRecord[] = [
     emoji: '🧘‍♀️',
     description: 'Fertility yoga asanas, Pranayama, Kumbhaka (breath-retention) therapy & Yoga Nidra guided sessions.',
     toolType: 'conception_poses',
-    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+    linkedCourses: ['beej_sanskar'],
     entries: [
       {
         id: 'ent_cp_1',
@@ -2642,7 +2642,7 @@ const SEED_COURSE_TOOLS: ICourseToolRecord[] = [
         subtitle: 'Pelvic Circulation • 5 mins',
         details: 'Opens hip flexors, improves pelvic blood flow, and relieves lower-back tension during pre-conception preparation.',
         isFeatured: true,
-        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+        linkedCourses: ['beej_sanskar'],
       },
       {
         id: 'ent_cp_2',
@@ -2650,7 +2650,25 @@ const SEED_COURSE_TOOLS: ICourseToolRecord[] = [
         subtitle: 'Restorative + Breath Retention • 10 mins',
         details: 'Calms cortisol levels, balances endocrine hormones, and pairs gentle inversion with guided Nadi Shodhana & Kumbhaka.',
         isFeatured: true,
-        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar'],
+        linkedCourses: ['beej_sanskar'],
+      },
+    ],
+  },
+  {
+    id: 'tool_water_intake',
+    title: 'Water Intake',
+    emoji: '💧',
+    description: 'Daily hydration & warm water tracker for cycle and pregnancy wellness.',
+    toolType: 'water_intake',
+    linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
+    entries: [
+      {
+        id: 'ent_wi_1',
+        title: 'Daily Hydration & Warm Water Goal',
+        subtitle: '8–10 Glasses / Day',
+        details: 'Tracks daily water intake and warm herbal hydration reminders.',
+        isFeatured: true,
+        linkedCourses: ['beej_sanskar', 'garbhdhaan_sanskar', 'garbh_sanskar'],
       },
     ],
   },

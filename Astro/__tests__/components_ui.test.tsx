@@ -138,10 +138,10 @@ describe('UI Components, Card Containers & Minimal Design (R1 Acceptance Criteri
       );
 
       expect(screen.getByText('Beej Sanskar')).toBeTruthy();
-      expect(screen.getByText('Garbhdhaan Sanskar')).toBeTruthy();
+      expect(screen.getByText('Garbhadhan')).toBeTruthy();
       expect(screen.getByText('Garbh Sanskar')).toBeTruthy();
-      expect(screen.getByText('PLANNING')).toBeTruthy();
-      expect(screen.getByText('PRE-PREGNANCY')).toBeTruthy();
+      expect(screen.getByText('150 DAYS')).toBeTruthy();
+      expect(screen.getByText('90 DAYS')).toBeTruthy();
     });
   });
 
@@ -160,7 +160,7 @@ describe('UI Components, Card Containers & Minimal Design (R1 Acceptance Criteri
 
       // Verify concise metrics box items
       expect(screen.getByText(/Gestation:/i)).toBeTruthy();
-      expect(screen.getByText(/Est. Size:/i)).toBeTruthy();
+      expect(screen.getByText(/Est\. Size & Weight:/i)).toBeTruthy();
       expect(screen.getByText(/Stage:/i)).toBeTruthy();
     });
 

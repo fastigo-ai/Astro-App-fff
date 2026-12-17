@@ -141,6 +141,8 @@ export const QuickToolsSection = () => {
             ? 'ConceptionPoses'
             : t.id === 'water_intake'
             ? 'WaterIntake'
+            : t.id === 'music'
+            ? 'GarbhSanskarAudio'
             : t.id === 'mood_therapy'
             ? 'MoodTherapy'
             : (t.route as keyof AppStackParamList) || undefined;

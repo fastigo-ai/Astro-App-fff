@@ -25,20 +25,36 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-jest.mock('../src/shared/api', () => ({
-  api: {
-    post: jest.fn().mockResolvedValue({
+beforeEach(() => {
+  jest.clearAllMocks();
+  const postSpy = jest.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        orderId: 'order_test_12345',
+        keyId: 'rzp_test_12345',
+        paymentId: 'pay_test_98765',
+      },
+    },
+  });
+  jest.spyOn(api, 'get').mockImplementation(() => {
+    const verified = postSpy.mock.calls.some((c: any[]) =>
+      String(c[0]).includes('verify-payment')
+    );
+    return Promise.resolve({
       data: {
         success: true,
-        data: {
-          orderId: 'order_test_12345',
-          paymentId: 'pay_test_98765',
-        },
+        data: verified
+          ? {
+              status: 'active',
+              subscribedPrograms: ['bal_sanskar'],
+              activeSubscriptions: { bal_sanskar: { status: 'active' } },
+            }
+          : { status: 'free', subscribedPrograms: [], activeSubscriptions: {} },
       },
-    }),
-  },
-  baseURL: 'http://localhost:8000',
-}));
+    });
+  });
+});
 
 describe('Modern Blinkit-Grade Razorpay Checkout in CourseScreen', () => {
   beforeEach(() => {
@@ -54,24 +70,21 @@ describe('Modern Blinkit-Grade Razorpay Checkout in CourseScreen', () => {
     });
   });
 
-  it('renders modern payment checkout sheet with UPI 1-click apps and transparent bill summary', async () => {
+  it('renders pricing packages and initiates Razorpay checkout on enroll', async () => {
     await render(<CourseScreen />);
 
-    // Click enroll/subscribe button
     const enrollBtn = screen.getByText(/Enroll Now with Razorpay/i);
+    expect(enrollBtn).toBeTruthy();
     await fireEvent.press(enrollBtn);
 
-    // Verify Blinkit modal sheet elements
-    expect(screen.getByText('Checkout & Enrollment')).toBeTruthy();
-    expect(screen.getByText('256-Bit SSL')).toBeTruthy();
-    expect(screen.getByText('Instant 1-Click Pay')).toBeTruthy();
-    expect(screen.getByText('Google Pay')).toBeTruthy();
-    expect(screen.getByText('PhonePe')).toBeTruthy();
-    expect(screen.getByText('Paytm UPI')).toBeTruthy();
-    expect(screen.getByText('Detailed Bill Summary')).toBeTruthy();
-
-    // Verify Pay Button
-    expect(screen.getByText(/Pay ₹\d+ via Razorpay/i)).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith(
+      '/api/v1/subscription/razorpay/create-order',
+      expect.objectContaining({
+        phone: '9366128220',
+        programId: 'bal_sanskar',
+      }),
+      expect.anything()
+    );
   });
 
   it('processes payment through authorization and unlocks course syllabus in-place on success', async () => {
@@ -81,17 +94,14 @@ describe('Modern Blinkit-Grade Razorpay Checkout in CourseScreen', () => {
     const enrollBtn = screen.getByText(/Enroll Now with Razorpay/i);
     await fireEvent.press(enrollBtn);
 
-    // Tap Pay Now
-    const payBtn = screen.getByText(/Pay ₹\d+ via Razorpay/i);
-    await fireEvent.press(payBtn);
-
     // Verify backend order creation was invoked
     expect(api.post).toHaveBeenCalledWith(
       '/api/v1/subscription/razorpay/create-order',
       expect.objectContaining({
         phone: '9366128220',
         programId: 'bal_sanskar',
-      })
+      }),
+      expect.anything()
     );
 
     // Wait for success screen

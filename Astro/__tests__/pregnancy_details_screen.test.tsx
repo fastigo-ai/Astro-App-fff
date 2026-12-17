@@ -20,6 +20,8 @@ jest.mock('@react-navigation/native', () => {
         navigate: mockNavigate,
       }),
     }),
+    useFocusEffect: jest.fn(),
+    useRoute: () => ({ params: {} }),
   };
 });
 

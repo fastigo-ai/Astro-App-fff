@@ -14,6 +14,8 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     goBack: mockGoBack,
   }),
+  useRoute: () => ({ params: {} }),
+  useFocusEffect: jest.fn(),
 }));
 
 describe('Garbh Sanskar Library & Audio Tests', () => {
@@ -71,9 +73,9 @@ describe('Garbh Sanskar Library & Audio Tests', () => {
 
       await fireEvent.press(readButtons[0]);
 
-      // Story modal shows sanskar moral and fetal benefit
-      expect(screen.getByText(/Sanskar Virtue|संस्कार का संदेश/)).toBeTruthy();
-      expect(screen.getByText(/Fetal Cognitive Benefit|शिशु के मस्तिष्क को लाभ/)).toBeTruthy();
+      // Story modal shows reflection & moral and mark complete button
+      expect(screen.getByText(/Reflection & Moral|✨/i)).toBeTruthy();
+      expect(screen.getByText(/Mark Story as Complete/i)).toBeTruthy();
     });
   });
 

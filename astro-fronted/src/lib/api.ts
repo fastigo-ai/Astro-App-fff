@@ -405,9 +405,10 @@ class ApiClient {
     });
   }
 
-  async claimTicket(ticketId: string) {
+  async claimTicket(ticketId: string, staffName?: string, staffPhone?: string) {
     return this.request<{ success: boolean; data: any }>(`/admin/support/tickets/${ticketId}/claim`, {
       method: 'POST',
+      body: JSON.stringify(staffPhone ? { staffName, staffPhone } : {}),
     });
   }
 
@@ -604,9 +605,10 @@ class ApiClient {
     });
   }
 
-  async claimBeejConsultationRequest(id: string) {
+  async claimBeejConsultationRequest(id: string, staffName?: string, staffPhone?: string) {
     return this.request<{ success: boolean; data: any }>(`/admin/beej-consultations/requests/${id}/claim`, {
       method: 'POST',
+      body: JSON.stringify(staffPhone ? { staffName, staffPhone } : {}),
     });
   }
 

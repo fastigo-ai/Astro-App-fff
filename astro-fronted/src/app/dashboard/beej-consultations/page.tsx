@@ -37,6 +37,10 @@ export default function BeejConsultationsAdminPage() {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [doctors, setDoctors] = useState<any[]>([]);
+
+  const currentUser = api.getStoredUser();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
   // Request edit drafts keyed by request id
   const [drafts, setDrafts] = useState<Record<string, any>>({});
@@ -88,6 +92,16 @@ export default function BeejConsultationsAdminPage() {
 
   useEffect(() => {
     loadAll();
+    if (isAdmin) {
+      api
+        .listStaff()
+        .then((res) => {
+          if (res?.data) {
+            setDoctors(res.data.filter((s: any) => s.role === 'doctor'));
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   useRealtimeSocket(['inbox:doctor:all'], (evt) => {
@@ -466,7 +480,35 @@ export default function BeejConsultationsAdminPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isAdmin && doctors.length > 0 && (
+                          <select
+                            value={req.assignedDoctorPhone || ''}
+                            onChange={async (e) => {
+                              const phone = e.target.value;
+                              const doc = doctors.find((d) => d.phone === phone);
+                              if (!doc) return;
+                              try {
+                                await api.claimBeejConsultationRequest(
+                                  req.id,
+                                  doc.name || doc.phone,
+                                  doc.phone
+                                );
+                                await loadAll();
+                              } catch (err: any) {
+                                setErrorMsg(err?.message || 'Failed to reassign consultation');
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-slate-300 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            <option value="">Reassign Doctor...</option>
+                            {doctors.map((doc) => (
+                              <option key={doc.phone} value={doc.phone}>
+                                {doc.name || doc.phone} ({doc.specialty || 'general'})
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         {req.assignedDoctorName ? (
                           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             Assigned: {req.assignedDoctorName}

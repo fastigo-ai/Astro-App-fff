@@ -23,6 +23,7 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => ({
       params: { courseId: 'beej_sanskar', initialTab: 'pricing' },
     }),
+    useFocusEffect: jest.fn(),
   };
 });
 
@@ -46,7 +47,7 @@ describe('Dynamic Course Pricing Plans & Specific Course Navigation', () => {
   it('navigates directly to Beej Sanskar pricing packages from FertilityTracker unlock button', async () => {
     await render(<FertilityTrackerScreen />);
 
-    const unlockBtn = screen.getByText(/Unlock Beej Sanskar Course →/i);
+    const unlockBtn = screen.getByText(/Unlock Beej Sanskar →/i);
     expect(unlockBtn).toBeTruthy();
 
     fireEvent.press(unlockBtn);
@@ -64,10 +65,8 @@ describe('Dynamic Course Pricing Plans & Specific Course Navigation', () => {
 
     // Must render Beej Sanskar packages
     expect(screen.getByText(/Choose Your Package Scheme/i)).toBeTruthy();
-    expect(screen.getAllByText(/Beej Shuddhi Complete \(Couple\)/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/₹7999/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Beej Sanskar Starter \(30 Days\)/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/₹3499/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Beej Sanskar Complete \(150 Days\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/₹31000/i).length).toBeGreaterThan(0);
   });
 
   it('navigates to specific course pricing when exploring an un-enrolled course in CourseSwitcherModal', async () => {

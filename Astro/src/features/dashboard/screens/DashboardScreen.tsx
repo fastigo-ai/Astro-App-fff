@@ -8,6 +8,7 @@ import { DashboardHeader } from '../components/DashboardHeader';
 import { HomeProfileCard } from '../components/HomeProfileCard';
 import { BabyDailyGrowthTracker } from '../components/BabyDailyGrowthTracker';
 import { PreconceptionCycleTracker } from '../components/PreconceptionCycleTracker';
+import { GarbhadhanPreparationCard } from '../components/GarbhadhanPreparationCard';
 import { InfantMilestoneTracker } from '../components/InfantMilestoneTracker';
 import { ParentingLiveWidget } from '../components/ParentingLiveWidget';
 import { PregnancyPowerPack } from '../components/PregnancyPowerPack';
@@ -351,6 +352,8 @@ export const DashboardScreen = () => {
               </View>
             </TouchableOpacity>
           )
+        ) : activeProgramId === 'garbhdhaan_sanskar' || activeProgramId === 'garbhadhaan' ? (
+          <GarbhadhanPreparationCard />
         ) : isPreconception ? (
           <PreconceptionCycleTracker />
         ) : isBalSanskar ? (

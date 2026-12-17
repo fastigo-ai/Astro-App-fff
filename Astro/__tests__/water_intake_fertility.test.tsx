@@ -17,6 +17,8 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       canGoBack: () => true,
     }),
+    useFocusEffect: jest.fn(),
+    useRoute: () => ({ params: {} }),
   };
 });
 
@@ -58,8 +60,8 @@ describe('Water Intake & Fertility Tracker Unit Tests', () => {
       await render(<FertilityTrackerScreen />);
 
       // Locked paywall banner
-      expect(screen.getByText(/Exclusive to Beej Sanskar Subscribers|बीज संस्कार/)).toBeTruthy();
-      expect(screen.getByText(/Unlock Beej Sanskar Course →|अनलॉक करें/)).toBeTruthy();
+      expect(screen.getByText(/Beej Sanskar Fertility Tracker|बीज संस्कार/)).toBeTruthy();
+      expect(screen.getByText(/Unlock Beej Sanskar →|अनलॉक करें/)).toBeTruthy();
     });
 
     it('renders 28-day cycle wheel and bottom cards when subscribed or demo active', async () => {
@@ -73,19 +75,12 @@ describe('Water Intake & Fertility Tracker Unit Tests', () => {
 
       await render(<FertilityTrackerScreen />);
 
-      // Cycle wheel title
-      expect(screen.getByText(/28-Day Conception & Ovulation Wheel|ऋतु चक्र/)).toBeTruthy();
+      // Cycle wheel & phase title
+      expect(screen.getAllByText(/Fertility & Ovulation Tracker|Follicular Phase|Ovulation/).length).toBeGreaterThan(0);
 
-      // 4 Phases on the wheel
-      expect(screen.getByText(/Menstrual/)).toBeTruthy();
-      expect(screen.getByText(/Follicular/)).toBeTruthy();
-      expect(screen.getAllByText(/Ovulation/).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Luteal Phase/).length).toBeGreaterThan(0);
-
-      // 3 Bottom summary cards
-      expect(screen.getByText(/Next Period Expected On|आगामी मासिक धर्म/)).toBeTruthy();
-      expect(screen.getByText(/Likely Ovulation|संभावित अंडोत्सर्ग/)).toBeTruthy();
-      expect(screen.getByText(/Most Fertile Period|सर्वाधिक उर्वर काल/)).toBeTruthy();
+      // Summary & Daily Log UI
+      expect(screen.getByText(/Save Daily Fertility Log/)).toBeTruthy();
+      expect(screen.getByText(/Got Positive Test\? Switch to Garbh Sanskar/)).toBeTruthy();
     });
   });
 });

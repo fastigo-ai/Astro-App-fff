@@ -18,6 +18,10 @@ export default function SupportTicketsPage() {
   const [sendingReply, setSendingReply] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [doctors, setDoctors] = useState<any[]>([]);
+
+  const currentUser = api.getStoredUser();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
   const loadTickets = async () => {
     try {
@@ -41,6 +45,16 @@ export default function SupportTicketsPage() {
 
   useEffect(() => {
     loadTickets();
+    if (isAdmin) {
+      api
+        .listStaff()
+        .then((res) => {
+          if (res?.data) {
+            setDoctors(res.data.filter((s: any) => s.role === 'doctor'));
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const selectedId = selectedTicket ? getTicketId(selectedTicket) : '';
@@ -209,7 +223,35 @@ export default function SupportTicketsPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin && doctors.length > 0 && selectedTicket.status !== 'resolved' && (
+                    <select
+                      value={selectedTicket.assignedDoctorPhone || ''}
+                      onChange={async (e) => {
+                        const phone = e.target.value;
+                        const doc = doctors.find((d) => d.phone === phone);
+                        if (!doc) return;
+                        try {
+                          await api.claimTicket(
+                            getTicketId(selectedTicket),
+                            doc.name || doc.phone,
+                            doc.phone
+                          );
+                          loadTickets();
+                        } catch (err: any) {
+                          setError(err?.message || 'Failed to reassign ticket');
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Reassign to Doctor...</option>
+                      {doctors.map((doc) => (
+                        <option key={doc.phone} value={doc.phone}>
+                          {doc.name || doc.phone} ({doc.specialty || 'general'})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   {!selectedTicket.assignedDoctorPhone && selectedTicket.status !== 'resolved' && (
                     <button
                       onClick={async () => {

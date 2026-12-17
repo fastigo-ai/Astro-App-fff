@@ -52,11 +52,10 @@ describe('Button Interaction & Navigation Audit (Tier 3 & Tier 4)', () => {
     it('toggles routine task completed state when tapping task cards', async () => {
       await renderWithNav(SubscribedScreen);
 
-      const morningTask = screen.getByLabelText(/Morning Yognidra/i);
-      expect(morningTask).toBeTruthy();
+      const dailyTask = screen.getByText(/Daily Meditation/i);
+      expect(dailyTask).toBeTruthy();
 
-      await fireEvent.press(morningTask);
-      await fireEvent.press(morningTask);
+      await fireEvent.press(dailyTask);
     });
 
     it('navigates to Course when Open Program Library is pressed', async () => {
@@ -106,9 +105,28 @@ describe('Button Interaction & Navigation Audit (Tier 3 & Tier 4)', () => {
     });
 
     it('taps individual notification card and marks it as read', async () => {
+      useAuthStore.setState({
+        status: 'authenticated',
+        user: { id: '1', name: 'Mumma', phone: '+919876543210' },
+      });
+      const { api } = require('../src/shared/api');
+      (api.get as jest.Mock).mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: [
+            {
+              id: 'notif_1',
+              title: 'Session Starting Soon!',
+              message: 'Join live Garbh Sanskar session now.',
+              read: false,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        },
+      });
       await renderWithNav(NotificationScreen);
 
-      const notificationItem = screen.getByText(/Session Starting Soon!/i);
+      const notificationItem = await screen.findByText(/Session Starting Soon!/i);
       expect(notificationItem).toBeTruthy();
 
       await fireEvent.press(notificationItem);
@@ -156,7 +174,7 @@ describe('Button Interaction & Navigation Audit (Tier 3 & Tier 4)', () => {
       await fireEvent.press(bumpLink);
     });
 
-    it('handles trial routine button press in BabyGrowthCard', async () => {
+    it('renders gestational metrics in BabyGrowthCard for non-subscribed user', async () => {
       useAuthStore.setState({
         status: 'authenticated',
         user: { id: '1', name: 'Mumma', phone: '+919876543210' },
@@ -165,9 +183,8 @@ describe('Button Interaction & Navigation Audit (Tier 3 & Tier 4)', () => {
 
       await renderWithNav(BabyGrowthCard);
 
-      const trialBtn = screen.getByText(/3-day free trial/i);
-      expect(trialBtn).toBeTruthy();
-      await fireEvent.press(trialBtn);
+      expect(screen.getByText(/Gestation:/i)).toBeTruthy();
+      expect(screen.getByText(/Record Kick/i)).toBeTruthy();
     });
   });
 

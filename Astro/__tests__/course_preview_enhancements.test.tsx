@@ -42,6 +42,9 @@ describe('CoursePreviewScreen Enhancements', () => {
   beforeEach(async () => {
     lastNavigatedTo = null;
     useAuthStore.getState().resetState();
+    useAuthStore.setState({
+      journeyData: { stage: 'pregnant', confirmed_month: 2 },
+    });
   });
 
   it('removes the top Plans button and shows Month 2 Demo selector for Garbh Sanskar', async () => {
@@ -128,7 +131,7 @@ describe('CoursePreviewScreen Enhancements', () => {
   it('navigates to course-specific pricing tab instead of pregnancy pricing when clicking READ MORE on non-Garbh course', async () => {
     await renderScreen({ courseId: 'bal_sanskar' });
 
-    const readMoreBtn = screen.getByText(/READ MORE.../i);
+    const readMoreBtn = screen.getByText(/Read More/i);
     expect(readMoreBtn).toBeTruthy();
 
     fireEvent.press(readMoreBtn);

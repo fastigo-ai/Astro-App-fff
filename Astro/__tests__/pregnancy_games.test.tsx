@@ -11,6 +11,8 @@ jest.mock('@react-navigation/native', () => ({
     goBack: mockGoBack,
     navigate: jest.fn(),
   }),
+  useRoute: () => ({ params: {} }),
+  useFocusEffect: jest.fn(),
 }));
 
 describe('PregnancyGamesScreen Tests', () => {

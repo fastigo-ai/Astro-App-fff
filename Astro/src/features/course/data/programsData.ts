@@ -208,14 +208,12 @@ export const PROGRAMS_DATA: Record<string, ProgramDetail> = {
       'शुभ मुहूर्त, संकल्प पूजा, वैदिक मंत्र, योग, ध्यान व स्त्रीरोग विशेषज्ञ मार्गदर्शन के साथ ९० दिवसीय गर्भाधान कार्यक्रम।',
     whoIsItFor: 'Couples actively planning conception with Vedic Muhurat & medical support.',
     duration: '90 Days',
-    unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'live'],
+    unlockedModules: ['fertility', 'recipes', 'music', 'water_intake', 'activities', 'live', 'doctor_chat'],
     tools: [
       { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Cycle & Muhurat window alignment', route: 'FertilityTracker' },
       { id: 'recipes', title: 'Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
-      { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '90-day daily routine completion log', route: 'BeejDailyProgress' },
-      { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga & Kumbhaka breathwork', route: 'ConceptionPoses' },
+      { id: 'music', title: 'Music', icon: '🎵', description: 'Special Garbhadhan music & sacred ragas', route: 'GarbhSanskarAudio' },
       { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
-      { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
     ],
     tiers: [
       {

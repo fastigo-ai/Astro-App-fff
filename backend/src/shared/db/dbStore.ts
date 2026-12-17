@@ -1517,14 +1517,11 @@ export const seedDefaultPrograms = () => {
       durationMonths: 3,
       tools: [
         { id: 'fertility_tracker', title: 'Fertility Tracker', icon: '🌸', description: 'Cycle & Muhurat window alignment', route: 'FertilityTracker' },
-        { id: 'recipes', title: 'Conception Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
-        { id: 'daily_progress', title: 'Daily Progress Report', icon: '📊', description: '90-day daily routine completion log', route: 'BeejDailyProgress' },
-        { id: 'conception_poses', title: 'Conception-Helping Poses', icon: '🧘‍♀️', description: 'Fertility yoga & Kumbhaka breathwork', route: 'ConceptionPoses' },
+        { id: 'recipes', title: 'Recipes', icon: '🥣', description: 'Ayurvedic satvik conception foods', route: 'FertilityRecipes' },
+        { id: 'music', title: 'Music', icon: '🎵', description: 'Special Garbhadhan music & sacred ragas', route: 'GarbhSanskarAudio' },
         { id: 'water_intake', title: 'Water Intake', icon: '💧', description: 'Daily hydration & warm water tracker', route: 'WaterIntake' },
-        { id: 'mood_therapy', title: 'Mood & Calm', icon: '🧘', description: 'Mood check-in, breathing & shlokas', route: 'MoodTherapy' },
-        { id: 'music', title: 'Special Garbhadhan Music', icon: '🎵', description: 'Sacred ragas & evening prayer audio', route: 'GarbhSanskarAudio' },
       ],
-      unlockedModules: ['fertility', 'activities', 'diet', 'music', 'doctor_chat', 'live'],
+      unlockedModules: ['fertility', 'recipes', 'music', 'water_intake', 'activities', 'live', 'doctor_chat'],
       status: 'active',
       tiers: [
         {
