@@ -676,21 +676,6 @@ export const GarbhSanskarAudioScreen: React.FC = () => {
           );
         })
         )}
-
-        {/* Bottom Science / Vedic Sound Card */}
-        <View style={styles.soundBenefitCard}>
-          <Sparkles size={20} color="#7C3AED" />
-          <Text style={styles.soundBenefitTitle}>
-            {isHindi
-              ? '432Hz नाद से शिशु को क्या लाभ होता है?'
-              : 'Why 432Hz Frequencies Matter for Baby?'}
-          </Text>
-          <Text style={styles.soundBenefitText}>
-            {isHindi
-              ? '432Hz प्राकृतिक ब्रह्मांडीय आवृत्ति है जो माँ के दिल की धड़कन और सांसों को संतुलित करती है। यह संगीत गर्भ जल में सूक्ष्म शांतिदायक तरंगे उत्पन्न कर शिशु के मस्तिष्क को तनावमुक्त बनाता है।'
-              : '432Hz is the natural harmonic frequency that aligns with maternal resting heartbeat. It transmits gentle acoustic micro-vibrations through the amniotic fluid, nurturing calm neural networks.'}
-          </Text>
-        </View>
       </ScrollView>
         </>
       )}

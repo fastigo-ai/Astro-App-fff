@@ -523,19 +523,6 @@ export const GarbhSanskarLibraryScreen: React.FC = () => {
           );
         })
         )}
-
-        {/* Bottom Sanskrit Subhashita Card */}
-        <View style={styles.subhashitaCard}>
-          <Sparkles size={20} color="#D97706" />
-          <Text style={styles.subhashitaShloka}>
-            &ldquo;माता प्रथमा गुरुः, गर्भस्थे ज्ञानेन वर्धते।&rdquo;
-          </Text>
-          <Text style={styles.subhashitaMeaning}>
-            {isHindi
-              ? 'माँ प्रथम गुरु है; गर्भ में दिया गया ज्ञान शिशु के जीवन भर प्रकाश देता है।'
-              : 'Mother is the foremost Guru; wisdom nurtured in the womb guides the child for an entire lifetime.'}
-          </Text>
-        </View>
       </ScrollView>
 
       {/* Complete Story Reader Modal */}

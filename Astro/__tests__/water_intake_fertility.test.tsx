@@ -43,9 +43,8 @@ describe('Water Intake & Fertility Tracker Unit Tests', () => {
       const add250Btn = screen.getByText('+250 ml');
       await fireEvent.press(add250Btn);
 
-      // Benefits section
-      expect(screen.getByText(/Replenishes Amniotic Fluid|एम्नियोटिक द्रव/)).toBeTruthy();
-      expect(screen.getByText(/Prevents False Contractions|ब्रेक्सटन हिक्स/)).toBeTruthy();
+      // Log history & schedule visible after logging
+      expect(screen.getAllByText(/Today’s Log History|Mid-morning: Coconut water/).length).toBeGreaterThan(0);
     });
   });
 

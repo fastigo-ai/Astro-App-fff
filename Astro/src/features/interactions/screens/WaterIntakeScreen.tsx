@@ -308,60 +308,6 @@ export const WaterIntakeScreen: React.FC = () => {
         </View>
 
         {/* ======================================================== */}
-        {/* 3. MATERNAL HEALTH WHY HYDRATION MATTERS                 */}
-        {/* ======================================================== */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoHeaderRow}>
-            <ShieldCheck size={18} color="#0284C7" />
-            <Text style={styles.infoCardTitle}>
-              {isHindi ? 'गर्भावस्था में जल सेवन का वैज्ञानिक महत्व' : 'Why Hydration Matters for Baby'}
-            </Text>
-          </View>
-
-          <View style={styles.benefitRow}>
-            <Text style={styles.benefitBullet}>🫧</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.benefitTitle}>
-                {isHindi ? 'एम्नियोटिक द्रव का नवीनीकरण' : 'Replenishes Amniotic Fluid'}
-              </Text>
-              <Text style={styles.benefitDesc}>
-                {isHindi
-                  ? 'शिशु का एम्नियोटिक द्रव हर 3 घंटे में पुनः रीसायकल होता है। पर्याप्त जल सेवन इसे स्वच्छ व पर्याप्त रखता है।'
-                  : 'Amniotic fluid is fully exchanged every 3 hours. Proper water intake keeps volume healthy and prevents oligohydramnios.'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.benefitRow}>
-            <Text style={styles.benefitBullet}>🩺</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.benefitTitle}>
-                {isHindi ? 'ब्रेक्सटन हिक्स (फाल्स लेबर) से बचाव' : 'Prevents False Contractions'}
-              </Text>
-              <Text style={styles.benefitDesc}>
-                {isHindi
-                  ? 'गर्भाशय की मांसपेशियों में ऐंठन व समय-पूर्व दर्द का मुख्य कारण निर्जलीकरण (Dehydration) होता है।'
-                  : 'Dehydration causes uterine muscle irritability and painful Braxton Hicks contractions.'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.benefitRow}>
-            <Text style={styles.benefitBullet}>🌿</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.benefitTitle}>
-                {isHindi ? 'वैदिक आयुर्वेदिक नियम' : 'Ayurvedic Water Rule'}
-              </Text>
-              <Text style={styles.benefitDesc}>
-                {isHindi
-                  ? 'हमेशा बैठकर घूंट-घूंट करके गुनगुना या कमरे के तापमान का पानी पिएं। भोजन के तुरंत बाद ठंडा पानी न पिएं।'
-                  : 'Sip warm or room-temperature water slowly while seated. Avoid icy cold water immediately after meals to preserve digestive Agni.'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* ======================================================== */}
         {/* 4. HOURLY HYDRATION SCHEDULE                             */}
         {/* ======================================================== */}
         <View style={styles.scheduleCard}>
