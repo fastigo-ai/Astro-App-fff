@@ -2483,7 +2483,7 @@ router.get('/ui-config', async (_req: Request, res: Response, next: NextFunction
   }
 });
 
-router.put('/ui-config', authMiddleware, requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/ui-config', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const current = AppUiConfigCollection.read().find((c) => c.id === 'global');
     const nextConfig: IAppUiConfig = {
@@ -3063,6 +3063,147 @@ router.delete('/course-tools/:id', authMiddleware, requireCourseManager, async (
     const deleted = await CourseToolsCollection.softDelete({ id: String(req.params.id) });
     if (!deleted) return res.status(404).json({ success: false, error: 'Course tool not found' });
     return res.status(200).json({ success: true, message: 'Course tool deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== AUDIO & STORY CATEGORIES (PER COURSE) ====================
+const DEFAULT_LIBRARY_CATEGORIES = [
+  { id: 'cat_raagas', courseId: 'all', name: '432Hz Raagas', slug: 'raagas', type: 'audio', description: 'Classical ragas & harmonic calming melodies', bannerUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80' },
+  { id: 'cat_mantras', courseId: 'all', name: 'Vedic Mantras', slug: 'mantras', type: 'audio', description: 'Sacred Vedic chants & shlokas', bannerUrl: 'https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=600&q=80' },
+  { id: 'cat_lullabies', courseId: 'all', name: 'Womb Lullabies', slug: 'lullabies', type: 'audio', description: 'Gentle lullabies & soothing voice tracks', bannerUrl: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?w=600&q=80' },
+  { id: 'cat_krishna', courseId: 'all', name: 'Shri Krishna Leela', slug: 'krishna', type: 'story', description: 'Inspiring Krishna stories & divine wisdom', bannerUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=600&q=80' },
+  { id: 'cat_shaurya', courseId: 'all', name: 'Mahabharata & Bravery', slug: 'shaurya', type: 'story', description: 'Valor, resilience & character stories', bannerUrl: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=600&q=80' },
+  { id: 'cat_shakti', courseId: 'all', name: 'Devi & Shakti', slug: 'shakti', type: 'story', description: 'Inner strength, dignity & maternal grace', bannerUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&q=80' },
+];
+
+router.get('/library-categories', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const courseId = String(req.query.courseId || req.query.programId || 'all').trim();
+    const stored = AppUiConfigCollection.read().find((c) => c.id === 'global') as any;
+    let allCats: any[] = Array.isArray(stored?.libraryCategories) ? stored.libraryCategories : [];
+    if (allCats.length === 0) {
+      allCats = DEFAULT_LIBRARY_CATEGORIES;
+    }
+    const filtered =
+      courseId && courseId !== 'all'
+        ? allCats.filter((c) => c.courseId === courseId || c.courseId === 'all')
+        : allCats;
+    return res.status(200).json({ success: true, data: filtered });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/library-categories', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ success: false, error: 'Category name is required' });
+    const courseId = String(req.body.courseId || 'all').trim();
+    const slug =
+      String(req.body.slug || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '') || `cat_${Date.now()}`;
+
+    const current = (AppUiConfigCollection.read().find((c) => c.id === 'global') as any) || {
+      ...DEFAULT_UI_CONFIG,
+      id: 'global',
+    };
+    const existingCats: any[] = Array.isArray(current.libraryCategories) && current.libraryCategories.length > 0
+      ? current.libraryCategories
+      : [...DEFAULT_LIBRARY_CATEGORIES];
+
+    const created = {
+      id: `libcat_${Date.now()}`,
+      courseId,
+      name,
+      slug,
+      type: req.body.type === 'audio' || req.body.type === 'story' ? req.body.type : 'both',
+      description: String(req.body.description || '').trim(),
+      bannerUrl: String(req.body.bannerUrl || '').trim(),
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextConfig: IAppUiConfig = {
+      ...DEFAULT_UI_CONFIG,
+      ...current,
+      id: 'global',
+      libraryCategories: [...existingCats, created],
+      updatedAt: new Date().toISOString(),
+    } as any;
+
+    if (AppUiConfigCollection.read().find((c) => c.id === 'global')) {
+      await AppUiConfigCollection.update('global', nextConfig);
+    } else {
+      await AppUiConfigCollection.insert(nextConfig);
+    }
+    return res.status(201).json({ success: true, data: created });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/library-categories/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const targetId = String(req.params.id);
+    const current = (AppUiConfigCollection.read().find((c) => c.id === 'global') as any) || {
+      ...DEFAULT_UI_CONFIG,
+      id: 'global',
+    };
+    const existingCats: any[] = Array.isArray(current.libraryCategories) && current.libraryCategories.length > 0
+      ? current.libraryCategories
+      : [...DEFAULT_LIBRARY_CATEGORIES];
+
+    const idx = existingCats.findIndex((c) => c.id === targetId);
+    if (idx === -1) return res.status(404).json({ success: false, error: 'Category not found' });
+
+    const updatedCat = {
+      ...existingCats[idx],
+      ...(req.body.name !== undefined ? { name: String(req.body.name).trim() } : {}),
+      ...(req.body.description !== undefined ? { description: String(req.body.description).trim() } : {}),
+      ...(req.body.bannerUrl !== undefined ? { bannerUrl: String(req.body.bannerUrl).trim() } : {}),
+      ...(req.body.type !== undefined ? { type: req.body.type } : {}),
+      ...(req.body.courseId !== undefined ? { courseId: String(req.body.courseId).trim() } : {}),
+    };
+    const nextCats = [...existingCats];
+    nextCats[idx] = updatedCat;
+
+    await AppUiConfigCollection.update('global', {
+      ...DEFAULT_UI_CONFIG,
+      ...current,
+      id: 'global',
+      libraryCategories: nextCats,
+      updatedAt: new Date().toISOString(),
+    } as any);
+    return res.status(200).json({ success: true, data: updatedCat });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/library-categories/:id', authMiddleware, requireCourseManager, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const targetId = String(req.params.id);
+    const current = (AppUiConfigCollection.read().find((c) => c.id === 'global') as any) || {
+      ...DEFAULT_UI_CONFIG,
+      id: 'global',
+    };
+    const existingCats: any[] = Array.isArray(current.libraryCategories) && current.libraryCategories.length > 0
+      ? current.libraryCategories
+      : [...DEFAULT_LIBRARY_CATEGORIES];
+
+    const nextCats = existingCats.filter((c) => c.id !== targetId);
+    await AppUiConfigCollection.update('global', {
+      ...DEFAULT_UI_CONFIG,
+      ...current,
+      id: 'global',
+      libraryCategories: nextCats,
+      updatedAt: new Date().toISOString(),
+    } as any);
+    return res.status(200).json({ success: true, message: 'Category deleted' });
   } catch (error) {
     next(error);
   }
